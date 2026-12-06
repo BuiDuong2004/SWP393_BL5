@@ -58,22 +58,36 @@ public class ForgotPasswordController extends HttpServlet {
         session.removeAttribute(RESET_EXPIRES_AT);
         session.removeAttribute(RESET_ATTEMPTS);
 
+        boolean accountExists;
         try {
-            if (authService.emailExists(email)) {
-                String code = String.format(Locale.ROOT, "%06d", RANDOM.nextInt(1_000_000));
-                emailService.sendPasswordResetCode(email, code);
-                session.setAttribute(RESET_EMAIL, email);
-                session.setAttribute(RESET_CODE_HASH, sha256(code));
-                session.setAttribute(RESET_EXPIRES_AT, System.currentTimeMillis() + 10 * 60 * 1000L);
-                session.setAttribute(LAST_SENT_AT, System.currentTimeMillis());
-            }
+            accountExists = authService.emailExists(email);
+        } catch (SQLException | ClassNotFoundException e) {
+            getServletContext().log("Password reset account lookup failed", e);
+            request.setAttribute("error", "Không thể kiểm tra email trong cơ sở dữ liệu. Hãy kiểm tra kết nối MySQL.");
+            request.getRequestDispatcher("/views/admin/forgot-password.jsp").forward(request, response);
+            return;
+        }
+
+        if (!accountExists) {
+            // Không tiết lộ email có tồn tại hay không.
+            response.sendRedirect(response.encodeRedirectURL(request.getContextPath() + "/reset-password?sent=1"));
+            return;
+        }
+
+        String code = String.format(Locale.ROOT, "%06d", RANDOM.nextInt(1_000_000));
+        try {
+            emailService.sendPasswordResetCode(email, code);
+            session.setAttribute(RESET_EMAIL, email);
+            session.setAttribute(RESET_CODE_HASH, sha256(code));
+            session.setAttribute(RESET_EXPIRES_AT, System.currentTimeMillis() + 10 * 60 * 1000L);
+            session.setAttribute(LAST_SENT_AT, System.currentTimeMillis());
             response.sendRedirect(response.encodeRedirectURL(request.getContextPath() + "/reset-password?sent=1"));
         } catch (IllegalStateException e) {
             request.setAttribute("error", "Chức năng gửi mã chưa được cấu hình. Quản trị viên cần thiết lập email SMTP.");
             request.getRequestDispatcher("/views/admin/forgot-password.jsp").forward(request, response);
-        } catch (SQLException | ClassNotFoundException | IOException e) {
-            getServletContext().log("Password reset email could not be sent", e);
-            request.setAttribute("error", "Chưa gửi được email lúc này. Vui lòng thử lại sau.");
+        } catch (IOException e) {
+            getServletContext().log("Gmail SMTP delivery failed", e);
+            request.setAttribute("error", "Gmail từ chối gửi mã. Hãy kiểm tra App Password, tài khoản Gmail gửi và kết nối mạng.");
             request.getRequestDispatcher("/views/admin/forgot-password.jsp").forward(request, response);
         }
     }
