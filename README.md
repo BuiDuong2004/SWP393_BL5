@@ -1,66 +1,169 @@
-# TÀI LIỆU ĐẶC TẢ NGHIỆP VỤ, KIẾN TRÚC & PHÂN CHIA CÔNG VIỆC
-**Dự án:** Dementia Specialized Care Center Management System (DSCC)  
-**Công nghệ:** Java (NetBeans) + MySQL + Git/GitHub  
-**Kiến trúc phần mềm:** 4-Layer Architecture (`models`, `service`, `controller`, `view`) + Module Isolation  
+# DSCC Care Center
 
----
+> Hệ thống quản lý chăm sóc người sa sút trí tuệ tại trung tâm.
 
-## PHẦN 1: BUSINESS MODEL (MÔ HÌNH NGHIỆP VỤ DỰ ÁN)
+Ứng dụng hỗ trợ quản lý tài khoản, bệnh nhân, chăm sóc y tế và sinh hoạt, ca trực, sự cố an toàn, cơ sở vật chất và thông tin dành cho gia đình.
 
-### 1. Project này làm cái gì? (WHAT)
-**DSCC** là hệ thống phần mềm quản lý và điều phối toàn diện dành cho **Trung tâm chăm sóc chuyên biệt người cao tuổi mắc chứng sa sút trí tuệ (Dementia)** (lấy cảm hứng từ mô hình làng Hogeweyk và Dementia Special Care Unit tại Hà Lan).
-Hệ thống không chỉ dừng lại ở việc lưu trữ hồ sơ hành chính như bệnh viện thông thường, mà tập trung số hóa **6 luồng nghiệp vụ khép kín**:
-* Tiếp nhận bệnh nhân dựa trên năng lực đáp ứng thực tế của trung tâm.
-* Khám, đánh giá mức độ suy giảm nhận thức và kê đơn y tế.
-* Thiết kế **Kế hoạch chăm sóc cá nhân hóa (Personalized Care Plan)** cho từng bệnh nhân.
-* Điều phối nhân sự chuyên biệt (Bác sĩ, Y tá lo y tế; Điều dưỡng lo sinh hoạt) và tổ chức các hoạt động kích thích nhận thức.
-* Giám sát an toàn, cảnh báo và xử lý khẩn cấp các sự cố đặc thù (đi lạc, té ngã, kích động).
-* Kết nối minh bạch giữa trung tâm và gia đình bệnh nhân theo thời gian thực.
+## Mục lục
 
-### 2. Tại sao lại làm dự án này? (WHY)
-* **Tính đặc thù của bệnh sa sút trí tuệ:** Người bệnh Dementia cần được chăm sóc theo thói quen, sở thích cá nhân và môi trường an toàn tuyệt đối (tránh đi lạc, té ngã), điều mà các phần mềm quản lý bệnh viện truyền thống (HIS) không đáp ứng được vì chỉ tập trung vào khám và chữa bệnh cấp tính.
-* **Bài toán xung đột giữa Cơ sở vật chất và Nhân lực:** Một trung tâm có thể còn trống 15 giường bệnh, nhưng nếu số lượng Điều dưỡng (Caregiver) đang trực đã quá tải thì không thể nhận thêm bệnh nhân (vì người bệnh Dementia cần sự theo sát 24/7). Hệ thống giải quyết bài toán tính toán **Sức chứa thực tế (Real Capacity)** thay vì chỉ đếm giường trống.
-* **Sự phối hợp đa vai trò & An tâm cho gia đình:** Phân tách rõ trách nhiệm giữa **Nurse** (chuyên môn y tế) và **Caregiver** (chăm sóc sinh hoạt), đồng thời giúp người nhà (Family) nắm bắt được tình trạng người thân hằng ngày mà không cần gọi điện làm phiền nhân viên y tế.
+1. [Vai trò và phân quyền](#1-vai-trò-và-phân-quyền)
+2. [Phân hệ nghiệp vụ](#2-phân-hệ-nghiệp-vụ)
+3. [Luồng nghiệp vụ chính](#3-luồng-nghiệp-vụ-chính)
+4. [Cấu trúc dự án](#4-cấu-trúc-dự-án)
+5. [Quy chuẩn giao diện](#5-quy-chuẩn-giao-diện)
+6. [Chạy dự án](#6-chạy-dự-án)
+7. [Phân chia công việc](#7-phân-chia-công-việc)
 
-### 3. Làm thế nào để thực hiện? (HOW)
-* **Về mặt Nghiệp vụ:** Chuẩn hóa toàn bộ hoạt động thành **11 nhóm quy trình (BP01 - BP11)** với sự tham gia của **6 Actor** (`Admin`, `Manager`, `Doctor`, `Nurse`, `Caregiver`, `Family`), xoay quanh trung tâm là hồ sơ bệnh nhân và kế hoạch chăm sóc cá nhân.
-* **Về mặt Kỹ thuật:**
-  * Sử dụng **MySQL** để thiết kế cơ sở dữ liệu quan hệ chặt chẽ, đảm bảo tính toàn vẹn dữ liệu giữa y lệnh, ca trực và nhật ký chăm sóc.
-  * Xây dựng ứng dụng trên **Java (NetBeans)** áp dụng mô hình **4 tầng (`models`, `service`, `controller`, `view`)** giúp tách biệt giao diện, luồng điều hướng, logic nghiệp vụ phức tạp (như tính sức chứa, cảnh báo sự cố) và dữ liệu.
-  * Chia nhỏ hệ thống thành **4 Module độc lập** tương ứng với 4 thành viên để phát triển song song, loại bỏ xung đột (conflict) khi làm việc nhóm trên Git.
+## 1. Vai trò và phân quyền
 
----
+| Vai trò | Trách nhiệm chính |
+|---|---|
+| `ADMIN` | Quản lý tài khoản, phê duyệt, khóa/mở khóa và phân quyền. |
+| `MANAGER` | Điều hành trung tâm, tiếp nhận bệnh nhân, phân ca và quản lý cơ sở vật chất. |
+| `DOCTOR` | Khám, quản lý bệnh án, kê đơn và lập kế hoạch chăm sóc. |
+| `NURSE` | Thực hiện y lệnh, cấp phát thuốc, tiêm và theo dõi chỉ số sức khỏe. |
+| `CAREGIVER` | Hỗ trợ sinh hoạt hằng ngày và tổ chức hoạt động nhận thức. |
+| `FAMILY` | Theo dõi chăm sóc người thân và gửi yêu cầu hỗ trợ. |
 
-## PHẦN 2: KIẾN TRÚC DỰ ÁN & CHIẾN LƯỢC CHỐNG CONFLICT (4 THÀNH VIÊN)
+**Nurse** phụ trách chăm sóc y tế; **Caregiver** phụ trách sinh hoạt hằng ngày. Đây là hai vai trò riêng trong phân quyền.
 
-### 1. Cấu trúc thư mục chuẩn (`models`, `service`, `controller`, `view`)
-Để áp dụng chuẩn mô hình 4 tầng mà **4 người push code không bao giờ đụng file của nhau**, nhóm sẽ tổ chức thư mục theo hướng **Tầng trước - Module sau** (hoặc Module trước - Tầng sau). Dưới đây là cấu trúc tối ưu nhất cho NetBeans:
+Hệ thống chỉ có một tài khoản `ADMIN`. Không thể cấp vai trò Admin cho tài khoản khác; tài khoản Admin hiện hữu không thể bị khóa, mở khóa hoặc đổi vai trò trong màn hình quản lý.
+
+## 2. Phân hệ nghiệp vụ
+
+| Mã | Phân hệ | Vai trò liên quan | Kết quả cần đạt |
+|---|---|---|---|
+| `BP01` | Tài khoản và truy cập | Admin, tất cả vai trò | Cấp tài khoản, phê duyệt, khóa/mở khóa và áp dụng RBAC. |
+| `BP02` | Tiếp nhận bệnh nhân | Family, Manager, Doctor | Gửi yêu cầu, đánh giá và duyệt tiếp nhận theo sức chứa thực tế. |
+| `BP03` | Hồ sơ y tế | Doctor, Nurse | Quản lý bệnh án, chẩn đoán, thuốc, y lệnh và kết quả thực hiện. |
+| `BP04` | Kế hoạch chăm sóc cá nhân | Doctor, Manager, Nurse, Caregiver | Lập lịch chăm sóc theo thói quen, sở thích và nguy cơ của bệnh nhân. |
+| `BP05` | Chăm sóc hằng ngày | Caregiver | Ghi nhận ăn uống, vệ sinh, đi lại và giấc ngủ. |
+| `BP06` | Hoạt động nhận thức | Manager, Caregiver, Doctor | Tổ chức hoạt động và ghi nhận mức độ tham gia. |
+| `BP07` | An toàn và sự cố | Caregiver, Nurse, Manager, Doctor, Family | Báo cáo, xử lý sự cố và thông báo cho gia đình. |
+| `BP08` | Nhân sự và ca trực | Manager | Phân ca, giao việc theo tải công việc và năng lực nhân sự. |
+| `BP09` | Cơ sở vật chất và sức chứa | Manager | Quản lý phòng, giường, thiết bị và sức chứa thực tế. |
+| `BP10` | Cổng thông tin gia đình | Family, Manager, Doctor | Theo dõi nhật ký và gửi/theo dõi Care Request. |
+| `BP11` | Báo cáo vận hành | Manager, Doctor | Theo dõi tình hình vận hành và dữ liệu liên quan. |
+
+**Sức chứa thực tế** được tính theo giới hạn thấp hơn giữa số giường trống và năng lực nhân sự ca trực. Còn giường không đồng nghĩa có thể nhận thêm bệnh nhân nếu tải nhân sự đã đạt giới hạn.
+
+## 3. Luồng nghiệp vụ chính
+
+1. **Tiếp nhận (`BP02`, `BP09`):** Family gửi hồ sơ → Manager kiểm tra sức chứa → Doctor đánh giá → Manager duyệt, xếp phòng/giường và liên kết tài khoản Family.
+2. **Lập kế hoạch (`BP04`):** Doctor lập kế hoạch theo hồ sơ và nguy cơ → Manager giao việc cho Nurse và Caregiver → nhân sự cập nhật kết quả → Doctor đánh giá, điều chỉnh.
+3. **Chăm sóc và hoạt động (`BP05`, `BP06`):** Caregiver hỗ trợ theo lịch → ghi nhận sinh hoạt, tương tác và biểu hiện bất thường.
+4. **Chăm sóc y tế (`BP03`):** Doctor cập nhật chẩn đoán, thuốc và y lệnh → Nurse thực hiện → ghi nhận chỉ số sức khỏe để theo dõi.
+5. **Xử lý sự cố (`BP07`):** Caregiver/Nurse báo cáo → Manager điều phối và Doctor/Nurse can thiệp → thông báo Family → đóng sự cố.
+6. **Yêu cầu từ gia đình (`BP10`):** Family theo dõi nhật ký hoặc gửi Care Request → Manager phân loại → Doctor tư vấn/cập nhật kế hoạch → phản hồi Family.
+
+## 4. Cấu trúc dự án
+
+Mở thư mục `SWPBL5` trong NetBeans; đây là thư mục chứa `build.xml` và `nbproject`.
 
 ```text
-src/
- ├── common/                         <-- CHỈ LEADER TẠO LÚC ĐẦU (DBContext, AuthFilter, Constants)
- │
- ├── models/                         <-- Chứa các Entity / DTO ánh xạ bảng MySQL
- │    ├── m1_system/                 (User, Staff, WorkSchedule, Room, Bed, Equipment)
- │    ├── m2_patient_family/         (Patient, FamilyMember, AdmissionRequest, CareRequest)
- │    ├── m3_medical_careplan/       (MedicalRecord, Prescription, VitalSign, CarePlan, CarePlanTask)
- │    └── m4_daily_incident/         (DailyCareLog, Activity, ActivityParticipation, IncidentReport)
- │
- ├── service/                        <-- Xử lý Logic nghiệp vụ & Truy vấn DB (DAO + Business Logic)
- │    ├── m1_system/                 (AuthService, StaffService, FacilityCapacityService, ReportService)
- │    ├── m2_patient_family/         (AdmissionService, PatientService, FamilyRequestService)
- │    ├── m3_medical_careplan/       (MedicalService, CarePlanService, MedicationService)
- │    └── m4_daily_incident/         (DailyCareService, ActivityService, IncidentService)
- │
- └── controller/                     <-- Tiếp nhận Request từ View, gọi Service và trả kết quả
-      ├── m1_system/                 (LoginController, StaffController, FacilityController...)
-      ├── m2_patient_family/         (AdmissionController, PatientController, CareRequestController...)
-      ├── m3_medical_careplan/       (MedicalController, CarePlanController, NurseTaskController...)
-      └── m4_daily_incident/         (DailyCareController, ActivityController, IncidentController...)
+SWPBL5/
+├── src/java/
+│   ├── controller/   # Servlet điều hướng và xử lý yêu cầu
+│   ├── dao/          # Truy vấn cơ sở dữ liệu
+│   ├── service/      # Quy tắc nghiệp vụ
+│   ├── model/        # Đối tượng dữ liệu
+│   └── common/       # Kết nối và thành phần dùng chung
+└── web/
+    ├── views/        # JSP giao diện
+    ├── assets/css/   # Design system dùng chung
+    └── WEB-INF/lib/  # Thư viện JDBC và JSTL
+```
 
-web/views/ (hoặc src/view/ nếu làm Desktop Swing/JavaFX)
- ├── common/                         (header, sidebar, login - Leader quản lý)
- ├── m1_system/                      <-- Giao diện của Thành viên 1
- ├── m2_patient_family/              <-- Giao diện của Thành viên 2
- ├── m3_medical_careplan/            <-- Giao diện của Thành viên 3
- └── m4_daily_incident/              <-- Giao diện của Thành viên 4
+Luồng xử lý thông thường: **JSP → Controller → Service → DAO → MySQL**.
+
+## 5. Quy chuẩn giao diện
+
+### Màu sắc và chữ
+
+Giao diện dùng tông **xanh lá y tế – trắng**, nền xanh rất nhạt và chữ xám đậm để dễ đọc. Token màu chỉ khai báo tại `web/assets/css/dscc-theme.css`:
+
+| Token | Ý nghĩa |
+|---|---|
+| `--bm-primary` | Xanh lá chính cho điều hướng, tiêu đề và nút chính. |
+| `--bm-primary-dark` | Xanh đậm khi hover/focus. |
+| `--bm-teal` | Màu nhấn phụ cho trạng thái chăm sóc. |
+| `--bm-bg` | Nền xanh nhạt của trang. |
+| `--bm-surface` | Nền trắng của card. |
+| `--bm-border` | Viền nhẹ giữa các vùng nội dung. |
+
+Dùng font **Be Vietnam Pro**. Màn hình nhân viên mặc định 14px; Family Portal dùng 16px.
+
+### Thành phần và trạng thái
+
+- Dùng class chung như `card-medical`, `card-medical-header`, `btn-bm-primary` và `btn-bm-teal`.
+- Hoàn thành/an toàn: `badge bg-success-subtle text-success`.
+- Đang thực hiện/chờ duyệt: `badge bg-warning-subtle text-warning-emphasis`.
+- Khẩn cấp: `badge bg-danger`.
+- Nurse: `badge bg-primary-subtle text-primary`; Caregiver: `badge bg-info-subtle text-info-emphasis`.
+- Nút duyệt/mở bị vô hiệu hóa khi tài khoản đã `ACTIVE`; nút khóa bị vô hiệu hóa khi tài khoản đã `LOCKED`.
+
+### Quy tắc JSP
+
+- Trang chức năng phải include `/views/common/header.jsp`, sidebar theo vai trò và `/views/common/footer.jsp`.
+- Không viết lại `<html>`, `<head>`, `<body>` hoặc nhúng CDN riêng trong JSP chức năng.
+- Đặt nội dung nghiệp vụ trong `<main>`; dùng Bootstrap 5 và class design system, tránh CSS inline.
+- Trang xác thực có thể ẩn sidebar; vẫn dùng header, footer và design system chung.
+
+> Mẫu khung JSP:
+
+```jsp
+<%@ page contentType="text/html;charset=UTF-8" language="java" %>
+<%@ taglib prefix="c" uri="jakarta.tags.core" %>
+
+<jsp:include page="/views/common/header.jsp">
+    <jsp:param name="pageTitle" value="Tên chức năng" />
+</jsp:include>
+
+<div class="d-flex dscc-layout">
+    <jsp:include page="/views/common/sidebar.jsp">
+        <jsp:param name="activeMenu" value="ma_menu" />
+    </jsp:include>
+    <main class="flex-grow-1 p-4 dscc-main">
+        <!-- Nội dung chức năng -->
+    </main>
+</div>
+
+<jsp:include page="/views/common/footer.jsp" />
+```
+
+## 6. Chạy dự án
+
+1. Cài JDK 11, Apache Tomcat 10 và MySQL.
+2. Tạo database `dscc_db`, sau đó chạy schema và dữ liệu seed của dự án.
+3. Kiểm tra thông tin kết nối trong `src/java/common/DBContext.java`. Cấu hình hiện tại là MySQL `localhost:3306`, database `dscc_db`, user `root`, password `123456`; đổi cho khớp máy cá nhân nếu cần.
+4. Trong NetBeans, mở thư mục `SWPBL5`, chọn Tomcat 10 làm server và chạy project.
+5. Mở đường dẫn ứng dụng do Tomcat hiển thị, sau đó vào `/login`.
+
+Tài khoản seed trong schema:
+
+| Email đăng nhập | Password | Trạng thái | Ghi chú |
+|---|---|---|---|
+| `admin@dscc.vn` | `123456` | `ACTIVE` | Có thể đăng nhập để quản lý tài khoản. |
+| `an.nguyen@gmail.com` | `123456` | `PENDING` | Không đăng nhập được cho đến khi Admin duyệt. |
+
+Đăng nhập dùng email trong cột `email`. Để tương thích với schema hiện tại (cột `username` vẫn bắt buộc), ứng dụng tự điền email vào cột nội bộ này khi tạo tài khoản mới; người dùng không cần tạo tên đăng nhập riêng.
+
+### Gửi mã đặt lại mật khẩu qua Gmail
+
+Ứng dụng gửi mã qua Gmail SMTP TLS cổng 465. Tạo App Password cho một tài khoản Gmail chuyên gửi thư (Gmail cần bật xác minh hai bước), rồi khai báo hai biến môi trường trước khi khởi động Tomcat:
+
+- `DSCC_SMTP_EMAIL`: địa chỉ Gmail gửi mã.
+- `DSCC_SMTP_APP_PASSWORD`: App Password của Gmail, không phải mật khẩu đăng nhập Gmail.
+
+Mã có 6 chữ số, hiệu lực 10 phút và giới hạn 5 lần nhập sai. Google OAuth chưa bật; khi tích hợp cần tạo OAuth Client ID/Secret và cấu hình callback cho ứng dụng. Email đang là định danh để liên kết tài khoản khi thêm bước đó.
+
+## 7. Phân chia công việc
+
+| Thành viên | Phạm vi chính |
+|---|---|
+| 1 – Core/Admin/Manager | `common/`, `BP01`, `BP08`, `BP09`, `BP11`. |
+| 2 – Admission/Family | Admission controllers/views, `BP02`, `BP10`. |
+| 3 – Doctor/Medical | Doctor controllers/views, `BP03`, `BP04`. |
+| 4 – Nurse/Caregiver/Incident | Care controllers/views, `BP03`, `BP05`, `BP06`, `BP07`. |
+
+Mỗi chức năng nên hoàn thiện theo lớp **model → DAO → service → controller → view** trong phạm vi được giao.

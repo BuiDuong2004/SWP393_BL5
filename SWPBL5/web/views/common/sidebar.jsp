@@ -1,0 +1,244 @@
+<%@ page contentType="text/html;charset=UTF-8" pageEncoding="UTF-8" language="java" %>
+<%@ taglib prefix="c" uri="jakarta.tags.core" %>
+
+<c:set var="userRole" value="${sessionScope.currentUser.roleName}" />
+
+<aside class="offcanvas-lg offcanvas-start dscc-sidebar" tabindex="-1" id="dsccSidebar" aria-labelledby="dsccSidebarLabel">
+    <div class="offcanvas-header border-bottom">
+        <h6 class="offcanvas-title fw-bold text-primary" id="dsccSidebarLabel">
+            <i class="bi bi-hospital-fill me-2"></i>DSCC MENU
+        </h6>
+        <button type="button" class="btn-close" data-bs-dismiss="offcanvas" data-bs-target="#dsccSidebar" aria-label="Đóng"></button>
+    </div>
+
+    <div class="offcanvas-body d-flex flex-column justify-content-between p-0 w-100">
+        <div class="py-2">
+            <c:choose>
+                <%-- 1. ADMIN (BP01 - Account & Access) --%>
+                <c:when test="${userRole == 'ADMIN'}">
+                    <div class="dscc-sidebar-section">Quản trị hệ thống</div>
+                    <ul class="dscc-sidebar-nav">
+                        <li>
+                            <a href="${pageContext.request.contextPath}/admin/users"
+                               class="dscc-sidebar-link ${param.activeMenu == 'admin-users' ? 'active' : ''}">
+                                <i class="bi bi-people-fill"></i>
+                                <span>Quản lý tài khoản</span>
+                            </a>
+                        </li>
+                    </ul>
+                </c:when>
+
+                <%-- 2. MANAGER (BP02, BP06, BP07, BP08, BP09, BP10, BP11) --%>
+                <c:when test="${userRole == 'MANAGER'}">
+                    <div class="dscc-sidebar-section">Điều hành trung tâm</div>
+                    <ul class="dscc-sidebar-nav">
+                        <li>
+                            <a href="${pageContext.request.contextPath}/manager/dashboard"
+                               class="dscc-sidebar-link ${param.activeMenu == 'manager-dashboard' ? 'active' : ''}">
+                                <i class="bi bi-speedometer2"></i>
+                                <span>Dashboard vận hành</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="${pageContext.request.contextPath}/manager/admission"
+                               class="dscc-sidebar-link ${param.activeMenu == 'manager-admission' ? 'active' : ''}">
+                                <i class="bi bi-person-plus-fill"></i>
+                                <span>Tiếp nhận bệnh nhân</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="${pageContext.request.contextPath}/manager/staff"
+                               class="dscc-sidebar-link ${param.activeMenu == 'manager-staff' ? 'active' : ''}">
+                                <i class="bi bi-calendar2-week-fill"></i>
+                                <span>Nhân sự &amp; Ca trực</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="${pageContext.request.contextPath}/manager/facility"
+                               class="dscc-sidebar-link ${param.activeMenu == 'manager-facility' ? 'active' : ''}">
+                                <i class="bi bi-building-check"></i>
+                                <span>Phòng &amp; Sức chứa</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="${pageContext.request.contextPath}/manager/activities"
+                               class="dscc-sidebar-link ${param.activeMenu == 'manager-activities' ? 'active' : ''}">
+                                <i class="bi bi-puzzle-fill"></i>
+                                <span>Hoạt động nhận thức</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="${pageContext.request.contextPath}/manager/incidents"
+                               class="dscc-sidebar-link ${param.activeMenu == 'manager-incidents' ? 'active' : ''}">
+                                <i class="bi bi-exclamation-triangle-fill"></i>
+                                <span>Điều phối sự cố</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="${pageContext.request.contextPath}/manager/care-requests"
+                               class="dscc-sidebar-link ${param.activeMenu == 'manager-requests' ? 'active' : ''}">
+                                <i class="bi bi-chat-dots-fill"></i>
+                                <span>Yêu cầu gia đình</span>
+                            </a>
+                        </li>
+                    </ul>
+                </c:when>
+
+                <%-- 3. DOCTOR (BP03, BP04, BP06, BP07, BP10) --%>
+                <c:when test="${userRole == 'DOCTOR'}">
+                    <div class="dscc-sidebar-section">Chuyên môn y khoa</div>
+                    <ul class="dscc-sidebar-nav">
+                        <li>
+                            <a href="${pageContext.request.contextPath}/doctor/patients"
+                               class="dscc-sidebar-link ${param.activeMenu == 'doctor-patients' ? 'active' : ''}">
+                                <i class="bi bi-file-medical-fill"></i>
+                                <span>Hồ sơ bệnh án</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="${pageContext.request.contextPath}/doctor/care-plans"
+                               class="dscc-sidebar-link ${param.activeMenu == 'doctor-careplan' ? 'active' : ''}">
+                                <i class="bi bi-clipboard2-pulse-fill"></i>
+                                <span>Kế hoạch chăm sóc</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="${pageContext.request.contextPath}/doctor/activities"
+                               class="dscc-sidebar-link ${param.activeMenu == 'doctor-activities' ? 'active' : ''}">
+                                <i class="bi bi-graph-up-arrow"></i>
+                                <span>Đánh giá nhận thức</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="${pageContext.request.contextPath}/doctor/incidents"
+                               class="dscc-sidebar-link ${param.activeMenu == 'doctor-incidents' ? 'active' : ''}">
+                                <i class="bi bi-shield-exclamation"></i>
+                                <span>Cảnh báo sự cố</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="${pageContext.request.contextPath}/doctor/care-requests"
+                               class="dscc-sidebar-link ${param.activeMenu == 'doctor-requests' ? 'active' : ''}">
+                                <i class="bi bi-chat-left-heart-fill"></i>
+                                <span>Tư vấn gia đình</span>
+                            </a>
+                        </li>
+                    </ul>
+                </c:when>
+
+                <%-- 4. NURSE (BP03, BP04, BP07) --%>
+                <c:when test="${userRole == 'NURSE'}">
+                    <div class="dscc-sidebar-section">Điều dưỡng y tế</div>
+                    <ul class="dscc-sidebar-nav">
+                        <li>
+                            <a href="${pageContext.request.contextPath}/care/nurse-orders"
+                               class="dscc-sidebar-link ${param.activeMenu == 'nurse-orders' ? 'active' : ''}">
+                                <i class="bi bi-capsule-pill"></i>
+                                <span>Thực hiện y lệnh</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="${pageContext.request.contextPath}/care/care-plans"
+                               class="dscc-sidebar-link ${param.activeMenu == 'nurse-careplan' ? 'active' : ''}">
+                                <i class="bi bi-journal-medical"></i>
+                                <span>Lịch chăm sóc y tế</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="${pageContext.request.contextPath}/care/incidents"
+                               class="dscc-sidebar-link ${param.activeMenu == 'nurse-incidents' ? 'active' : ''}">
+                                <i class="bi bi-exclamation-octagon-fill"></i>
+                                <span>Báo cáo sự cố</span>
+                            </a>
+                        </li>
+                    </ul>
+                </c:when>
+
+                <%-- 5. CAREGIVER (BP04, BP05, BP06, BP07) --%>
+                <c:when test="${userRole == 'CAREGIVER'}">
+                    <div class="dscc-sidebar-section">Chăm sóc sinh hoạt</div>
+                    <ul class="dscc-sidebar-nav">
+                        <li>
+                            <a href="${pageContext.request.contextPath}/care/daily-care"
+                               class="dscc-sidebar-link ${param.activeMenu == 'caregiver-daily' ? 'active' : ''}">
+                                <i class="bi bi-journal-check"></i>
+                                <span>Nhật ký sinh hoạt</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="${pageContext.request.contextPath}/care/care-plans"
+                               class="dscc-sidebar-link ${param.activeMenu == 'caregiver-careplan' ? 'active' : ''}">
+                                <i class="bi bi-calendar-heart"></i>
+                                <span>Lịch chăm sóc cá nhân</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="${pageContext.request.contextPath}/care/activities"
+                               class="dscc-sidebar-link ${param.activeMenu == 'caregiver-activities' ? 'active' : ''}">
+                                <i class="bi bi-music-note-beamed"></i>
+                                <span>Hoạt động nhận thức</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="${pageContext.request.contextPath}/care/incidents"
+                               class="dscc-sidebar-link ${param.activeMenu == 'caregiver-incidents' ? 'active' : ''}">
+                                <i class="bi bi-exclamation-octagon-fill"></i>
+                                <span>Báo cáo sự cố</span>
+                            </a>
+                        </li>
+                    </ul>
+                </c:when>
+
+                <%-- 6. FAMILY (BP02, BP07, BP10) --%>
+                <c:when test="${userRole == 'FAMILY'}">
+                    <div class="dscc-sidebar-section">Cổng thông tin gia đình</div>
+                    <ul class="dscc-sidebar-nav">
+                        <li>
+                            <a href="${pageContext.request.contextPath}/care/family-portal"
+                               class="dscc-sidebar-link ${param.activeMenu == 'family-portal' ? 'active' : ''}">
+                                <i class="bi bi-house-heart-fill"></i>
+                                <span>Nhật ký người thân</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="${pageContext.request.contextPath}/care/admission-request"
+                               class="dscc-sidebar-link ${param.activeMenu == 'family-admission' ? 'active' : ''}">
+                                <i class="bi bi-file-earmark-plus-fill"></i>
+                                <span>Đăng ký nhập trung tâm</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="${pageContext.request.contextPath}/care/care-requests"
+                               class="dscc-sidebar-link ${param.activeMenu == 'family-requests' ? 'active' : ''}">
+                                <i class="bi bi-chat-square-heart-fill"></i>
+                                <span>Gửi Care Request</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="${pageContext.request.contextPath}/care/incidents"
+                               class="dscc-sidebar-link ${param.activeMenu == 'family-incidents' ? 'active' : ''}">
+                                <i class="bi bi-bell-fill"></i>
+                                <span>Thông báo sự cố</span>
+                            </a>
+                        </li>
+                    </ul>
+                </c:when>
+            </c:choose>
+
+            <div class="dscc-sidebar-section">Tài khoản</div>
+            <ul class="dscc-sidebar-nav">
+                <li>
+                    <a href="${pageContext.request.contextPath}/logout" class="dscc-sidebar-link text-danger">
+                        <i class="bi bi-box-arrow-right text-danger"></i>
+                        <span>Đăng xuất</span>
+                    </a>
+                </li>
+            </ul>
+        </div>
+
+        <div class="dscc-sidebar-footer">
+            <div class="fw-semibold text-primary">DSCC Care System</div>
+            <div>Chuẩn giao diện Y tế Bạch Mai</div>
+        </div>
+    </div>
+</aside>

@@ -1,0 +1,376 @@
+/* ==========================================================================
+   DSCC CARE CENTER - Design System (Phong cách Bệnh viện Bạch Mai)
+   Chuẩn giao diện dùng chung cho toàn dự án - KHÔNG chỉnh sửa cục bộ
+   ========================================================================== */
+
+:root {
+    --bm-primary: #087A45;
+    --bm-primary-dark: #056238;
+    --bm-primary-soft: #E8F4EC;
+    --bm-teal: #1B9270;
+    --bm-teal-soft: #DDF3EB;
+    --bm-bg: #F4F8F5;
+    --bm-surface: #FFFFFF;
+    --bm-border: #D9E6DD;
+    --bm-text: #1E293B;
+    --bm-text-muted: #64748B;
+    --bm-sidebar-width: 260px;
+    --bm-topbar-height: 60px;
+
+    /* Đồng bộ Bootstrap 5 Primary với Bạch Mai Medical Blue */
+    --bs-primary: #087A45;
+    --bs-primary-rgb: 8, 122, 69;
+    --bs-body-bg: #F4F8F5;
+    --bs-body-color: #1E293B;
+    --bs-border-color: #DCE4EC;
+    --bs-font-sans-serif: 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    font-family: 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    font-size: 14px;
+    background-color: var(--bm-bg);
+    color: var(--bm-text);
+    margin: 0;
+    min-height: 100vh;
+}
+
+/* Riêng màn hình Family Portal dùng 16px để người lớn tuổi dễ đọc */
+body.family-portal {
+    font-size: 16px;
+}
+
+/* ==========================================================================
+   Topbar (Header điều hướng trên cùng)
+   ========================================================================== */
+.dscc-topbar {
+    height: var(--bm-topbar-height);
+    background: linear-gradient(90deg, var(--bm-primary) 0%, #056238 100%);
+    color: #FFFFFF;
+    border-bottom: 3px solid var(--bm-teal);
+    position: sticky;
+    top: 0;
+    z-index: 1030;
+    box-shadow: 0 2px 6px rgba(5, 74, 42, 0.12);
+}
+
+.dscc-brand {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    color: #FFFFFF;
+    text-decoration: none;
+    font-weight: 700;
+    letter-spacing: 0.3px;
+}
+
+.dscc-brand:hover {
+    color: #FFFFFF;
+}
+
+.dscc-brand-icon {
+    width: 36px;
+    height: 36px;
+    border-radius: 8px;
+    background-color: rgba(255, 255, 255, 0.16);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.15rem;
+}
+
+.dscc-brand-sub {
+    font-size: 0.72rem;
+    font-weight: 400;
+    opacity: 0.85;
+    display: block;
+    line-height: 1.1;
+}
+
+.dscc-user-pill {
+    background-color: rgba(255, 255, 255, 0.14);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    border-radius: 8px;
+    padding: 0.3rem 0.75rem;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.85rem;
+}
+
+/* ==========================================================================
+   Layout & Sidebar
+   ========================================================================== */
+.dscc-layout {
+    min-height: calc(100vh - var(--bm-topbar-height));
+}
+
+.dscc-sidebar {
+    width: var(--bm-sidebar-width);
+    flex-shrink: 0;
+    background-color: var(--bm-surface);
+    border-right: 1px solid var(--bm-border);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+}
+
+.dscc-sidebar-section {
+    font-size: 0.7rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--bm-text-muted);
+    padding: 1rem 1rem 0.4rem;
+}
+
+.dscc-sidebar-nav {
+    list-style: none;
+    padding: 0 0.65rem;
+    margin: 0;
+}
+
+.dscc-sidebar-link {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    padding: 0.6rem 0.85rem;
+    margin-bottom: 0.2rem;
+    border-radius: 8px;
+    color: var(--bm-text);
+    text-decoration: none;
+    font-weight: 500;
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.dscc-sidebar-link i {
+    font-size: 1.05rem;
+    color: var(--bm-text-muted);
+    transition: color 0.15s ease;
+}
+
+.dscc-sidebar-link:hover {
+    background-color: var(--bm-primary-soft);
+    color: var(--bm-primary);
+}
+
+.dscc-sidebar-link:hover i {
+    color: var(--bm-primary);
+}
+
+.dscc-sidebar-link.active {
+    background-color: var(--bm-primary);
+    color: #FFFFFF;
+    font-weight: 600;
+    box-shadow: 0 2px 6px rgba(8, 122, 69, 0.22);
+}
+
+.dscc-sidebar-link.active i {
+    color: #FFFFFF;
+}
+
+.dscc-sidebar-footer {
+    border-top: 1px solid var(--bm-border);
+    padding: 0.85rem 1rem;
+    font-size: 0.78rem;
+    color: var(--bm-text-muted);
+    background-color: #FAFCFE;
+}
+
+.dscc-main {
+    min-width: 0;
+    background-color: var(--bm-bg);
+}
+
+/* ==========================================================================
+   Card Medical & Components chuẩn Bạch Mai
+   ========================================================================== */
+.card-medical {
+    background-color: var(--bm-surface);
+    border: 1px solid var(--bm-border);
+    border-radius: 8px;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+    overflow: hidden;
+}
+
+.card-medical-header {
+    background-color: #F8FAFC;
+    border-bottom: 1px solid var(--bm-border);
+    border-left: 4px solid var(--bm-primary);
+    padding: 0.85rem 1.1rem;
+    font-weight: 700;
+    color: var(--bm-primary);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    font-size: 0.95rem;
+}
+
+.card-medical-header.teal-accent {
+    border-left-color: var(--bm-teal);
+    color: var(--bm-teal);
+}
+
+/* Stat Cards */
+.stat-card {
+    background-color: var(--bm-surface);
+    border: 1px solid var(--bm-border);
+    border-radius: 8px;
+    padding: 1rem 1.15rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.stat-card:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 10px rgba(8, 122, 69, 0.08);
+}
+
+.stat-card-icon {
+    width: 44px;
+    height: 44px;
+    border-radius: 8px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.25rem;
+    flex-shrink: 0;
+}
+
+/* Buttons */
+.btn-bm-primary {
+    background-color: var(--bm-primary);
+    border-color: var(--bm-primary);
+    color: #FFFFFF;
+    font-weight: 500;
+    border-radius: 8px;
+}
+
+.btn-bm-primary:hover,
+.btn-bm-primary:focus {
+    background-color: var(--bm-primary-dark);
+    border-color: var(--bm-primary-dark);
+    color: #FFFFFF;
+}
+
+.btn-bm-teal {
+    background-color: var(--bm-teal);
+    border-color: var(--bm-teal);
+    color: #FFFFFF;
+    font-weight: 500;
+    border-radius: 8px;
+}
+
+.btn-bm-teal:hover,
+.btn-bm-teal:focus {
+    background-color: #0F766E;
+    border-color: #0F766E;
+    color: #FFFFFF;
+}
+
+/* Tables */
+.table-medical thead th {
+    background-color: #F1F5F9;
+    color: var(--bm-primary);
+    font-weight: 700;
+    font-size: 0.8rem;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    border-bottom: 2px solid var(--bm-border);
+    padding-top: 0.8rem;
+    padding-bottom: 0.8rem;
+    white-space: nowrap;
+}
+
+.table-medical tbody td {
+    border-color: var(--bm-border);
+    padding-top: 0.75rem;
+    padding-bottom: 0.75rem;
+    vertical-align: middle;
+}
+
+.form-control,
+.form-select {
+    border-color: var(--bm-border);
+    border-radius: 8px;
+    font-size: 0.92rem;
+}
+
+.form-control:focus,
+.form-select:focus {
+    border-color: var(--bm-primary);
+    box-shadow: 0 0 0 0.2rem rgba(8, 122, 69, 0.15);
+}
+
+/* ==========================================================================
+   Auth Pages (Login / Register)
+   ========================================================================== */
+body.dscc-auth-body {
+    background: linear-gradient(135deg, #EDF6EF 0%, #F7FAF7 55%, #E8F4EC 100%);
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1.5rem 0;
+}
+
+body.dscc-auth-body.dscc-login-body {
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+    padding: 0;
+}
+
+.dscc-login-body > .container {
+    flex: 1;
+    display: block;
+    width: 100%;
+    padding-top: 1.5rem;
+    padding-bottom: 1.5rem;
+}
+
+.dscc-login-body > .container > .row {
+    min-height: calc(100vh - var(--bm-topbar-height) - 3rem);
+    align-content: center;
+}
+
+.dscc-auth-card {
+    background-color: var(--bm-surface);
+    border: 1px solid var(--bm-border);
+    border-radius: 8px;
+    box-shadow: 0 10px 30px rgba(5, 74, 42, 0.1);
+    overflow: hidden;
+}
+
+.dscc-auth-banner {
+    background: linear-gradient(135deg, var(--bm-primary) 0%, #056238 100%);
+    border-bottom: 3px solid var(--bm-teal);
+    color: #FFFFFF;
+    padding: 1.5rem 1.75rem;
+    text-align: center;
+}
+
+.dscc-auth-logo {
+    width: 52px;
+    height: 52px;
+    border-radius: 8px;
+    background-color: rgba(255, 255, 255, 0.16);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.6rem;
+    margin-bottom: 0.65rem;
+}
+
+.dscc-auth-banner.teal-theme {
+    background: linear-gradient(135deg, var(--bm-teal) 0%, #0F766E 100%);
+    border-bottom-color: var(--bm-primary);
+}
