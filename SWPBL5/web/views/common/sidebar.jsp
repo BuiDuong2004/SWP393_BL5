@@ -57,7 +57,7 @@
                             <a href="${pageContext.request.contextPath}/manager/facility"
                                class="dscc-sidebar-link ${param.activeMenu == 'manager-facility' ? 'active' : ''}">
                                 <i class="bi bi-building-check"></i>
-                                <span>Phòng &amp; Sức chứa</span>
+                                <span>Quản lý phòng &amp; giường</span>
                             </a>
                         </li>
                         <li>

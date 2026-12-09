@@ -58,15 +58,15 @@ public class LoginController extends HttpServlet {
             request.getRequestDispatcher("/views/admin/login.jsp").forward(request, response);
         } catch (SQLException | ClassNotFoundException e) {
             getServletContext().log("Login database access failed", e);
-            request.setAttribute("error", "Không thể truy cập cơ sở dữ liệu. Hãy kiểm tra MySQL, database dscc_db và cấu hình kết nối.");
+            request.setAttribute("error", "Không thể truy cập cơ sở dữ liệu. Hãy kiểm tra MySQL, database dementia_care và cấu hình kết nối.");
             request.getRequestDispatcher("/views/admin/login.jsp").forward(request, response);
         }
     }
 
     private void redirectByRole(User user, HttpServletRequest request, HttpServletResponse response)
             throws IOException {
-        String destination = "ADMIN".equalsIgnoreCase(user.getRoleName())
-                ? "/admin/users" : "/home";
+        String destination = "ADMIN".equalsIgnoreCase(user.getRoleName()) ? "/admin/users"
+                : "MANAGER".equalsIgnoreCase(user.getRoleName()) ? "/manager/facility" : "/home";
         response.sendRedirect(response.encodeRedirectURL(request.getContextPath() + destination));
     }
 }

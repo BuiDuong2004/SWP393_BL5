@@ -1,0 +1,7 @@
+<%@ page pageEncoding="UTF-8" %>
+<button type="button" class="btn btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#roomModal"
+        data-room-id="${room.id}" data-room-code="<c:out value='${room.roomCode}' />" data-room-name="<c:out value='${room.name}' />"
+        data-room-type="${room.roomType}" data-floor-no="${room.floorNo}" data-capacity="${room.capacity}"
+        data-status="${room.status}" data-bed-count="${room.bedCount}" data-occupied-count="${room.occupiedCount}">
+    <i class="bi bi-pencil me-1"></i>Sửa phòng
+</button>

@@ -1,0 +1,31 @@
+.facility-workspace { min-width: 0; }
+.facility-search { width: 230px; max-width: 100%; }
+.facility-room-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 1rem; }
+.facility-room-card { padding: 1.25rem; border: 1px solid var(--bm-border); border-radius: 12px; background: #fff; }
+.facility-room-card:hover { border-color: var(--bm-teal); box-shadow: 0 4px 15px #087a450a; }
+.facility-room-icon { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; color: var(--bm-primary); background: var(--bm-primary-soft); font-size: 1.4rem; }
+.facility-room-metrics { display: flex; flex-wrap: wrap; gap: .5rem 1rem; padding-top: .8rem; border-top: 1px solid var(--bm-border); font-size: .8rem; }
+.facility-room-metrics strong { font-size: .95rem; }
+.facility-room-summary { display: grid; grid-template-columns: repeat(4, 1fr); border: 1px solid var(--bm-border); border-radius: 12px; background: #fff; }
+.facility-room-summary > div { padding: 1rem 1.25rem; }
+.facility-room-summary span { display: block; color: var(--bm-text-muted); font-size: .8rem; margin-bottom: .4rem; }
+.facility-room-summary strong { font-size: 1.5rem; }
+.facility-bed-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 310px), 1fr)); gap: 1rem; }
+.facility-bed-card { border: 1px solid var(--bm-border); border-top: 4px solid #64748b; border-radius: 10px; padding: 1rem; background: #fff; }
+.facility-bed-AVAILABLE { border-top-color: #198754; }
+.facility-bed-OCCUPIED { border-top-color: #087a45; background: #f4faf7; }
+.facility-bed-MAINTENANCE { border-top-color: #d49a13; background: #fffcf3; }
+.facility-bed-patient { min-height: 78px; }
+.facility-context { padding: 1rem; border-radius: 8px; background: var(--bm-primary-soft); overflow-wrap: anywhere; }
+.facility-empty { padding: 3rem 1rem; text-align: center; }
+.facility-empty > i { display: block; font-size: 2.2rem; color: var(--bm-text-muted); margin-bottom: 1rem; }
+.facility-grid-empty { grid-column: 1 / -1; }
+.facility-modal-form { display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+.facility-modal-form .modal-body { overflow-y: auto; }
+.facility-modal-form .modal-footer { flex-shrink: 0; }
+.facility-workspace [hidden] { display: none !important; }
+@media (max-width: 767px) {
+    .facility-room-summary { grid-template-columns: repeat(2, 1fr); }
+    .facility-room-summary > div { padding: .85rem; }
+    .facility-search { width: 100%; }
+}
