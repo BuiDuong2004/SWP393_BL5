@@ -6,25 +6,6 @@
     <jsp:param name="pageTitle" value="Quản lý Tài khoản & Phân quyền" />
 </jsp:include>
 
-<c:set var="totalCount" value="0" />
-<c:set var="activeCount" value="0" />
-<c:set var="pendingCount" value="0" />
-<c:set var="lockedCount" value="0" />
-<c:forEach var="item" items="${userList}">
-    <c:set var="totalCount" value="${totalCount + 1}" />
-    <c:choose>
-        <c:when test="${item.status == 'ACTIVE'}">
-            <c:set var="activeCount" value="${activeCount + 1}" />
-        </c:when>
-        <c:when test="${item.status == 'PENDING'}">
-            <c:set var="pendingCount" value="${pendingCount + 1}" />
-        </c:when>
-        <c:otherwise>
-            <c:set var="lockedCount" value="${lockedCount + 1}" />
-        </c:otherwise>
-    </c:choose>
-</c:forEach>
-
 <div class="d-flex dscc-layout">
     <%-- 2. Nhúng Sidebar phân quyền động theo Session Role --%>
     <jsp:include page="/views/common/sidebar.jsp">
@@ -84,7 +65,7 @@
                 <div class="stat-card">
                     <div>
                         <div class="text-muted small fw-semibold">Đang hoạt động</div>
-                        <div class="fs-4 fw-bold text-success">${activeCount}</div>
+                        <div class="fs-4 fw-bold text-success">${userStats.ACTIVE}</div>
                     </div>
                     <span class="stat-card-icon bg-success-subtle text-success">
                         <i class="bi bi-person-check-fill"></i>
@@ -95,7 +76,7 @@
                 <div class="stat-card">
                     <div>
                         <div class="text-muted small fw-semibold">Chờ phê duyệt</div>
-                        <div class="fs-4 fw-bold text-warning-emphasis">${pendingCount}</div>
+                        <div class="fs-4 fw-bold text-warning-emphasis">${userStats.PENDING}</div>
                     </div>
                     <span class="stat-card-icon bg-warning-subtle text-warning-emphasis">
                         <i class="bi bi-hourglass-split"></i>
@@ -106,7 +87,7 @@
                 <div class="stat-card">
                     <div>
                         <div class="text-muted small fw-semibold">Đã khóa</div>
-                        <div class="fs-4 fw-bold text-danger">${lockedCount}</div>
+                        <div class="fs-4 fw-bold text-danger">${userStats.LOCKED}</div>
                     </div>
                     <span class="stat-card-icon bg-danger-subtle text-danger">
                         <i class="bi bi-person-lock"></i>
@@ -274,6 +255,16 @@
                         </tbody>
                     </table>
                 </div>
+                <nav class="d-flex justify-content-between align-items-center mt-3" aria-label="Phân trang tài khoản">
+                    <span class="small text-muted">Trang ${currentPage} / ${totalPages} · ${totalCount} tài khoản</span>
+                    <ul class="pagination pagination-sm mb-0">
+                        <li class="page-item ${currentPage <= 1 ? 'disabled' : ''}"><a class="page-link" href="${pageContext.request.contextPath}/admin/users?page=${currentPage - 1}" aria-label="Trang trước">‹</a></li>
+                        <c:forEach begin="1" end="${totalPages}" var="p">
+                            <li class="page-item ${p == currentPage ? 'active' : ''}"><a class="page-link" href="${pageContext.request.contextPath}/admin/users?page=${p}">${p}</a></li>
+                        </c:forEach>
+                        <li class="page-item ${currentPage >= totalPages ? 'disabled' : ''}"><a class="page-link" href="${pageContext.request.contextPath}/admin/users?page=${currentPage + 1}" aria-label="Trang sau">›</a></li>
+                    </ul>
+                </nav>
             </div>
         </div>
     </main>

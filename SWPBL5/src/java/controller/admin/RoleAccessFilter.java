@@ -1,0 +1,76 @@
+package controller.admin;
+
+import jakarta.servlet.Filter;
+import jakarta.servlet.FilterChain;
+import jakarta.servlet.FilterConfig;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.annotation.WebFilter;
+import jakarta.servlet.ServletRequest;
+import jakarta.servlet.ServletResponse;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpSession;
+import java.io.IOException;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Collections;
+import java.util.Map;
+import java.util.Set;
+import model.User;
+
+/** Server-side role guard for every role-specific URL namespace. */
+@WebFilter(urlPatterns = {"/admin/*", "/manager/*", "/doctor/*", "/care/*"})
+public class RoleAccessFilter implements Filter {
+    private static final Map<String, Set<String>> ACCESS = new HashMap<>();
+    static {
+        ACCESS.put("/admin/users", roles("ADMIN"));
+        ACCESS.put("/manager/dashboard", roles("MANAGER"));
+        ACCESS.put("/manager/admission", roles("MANAGER"));
+        ACCESS.put("/manager/staff", roles("MANAGER"));
+        ACCESS.put("/manager/facility", roles("MANAGER"));
+        ACCESS.put("/manager/activities", roles("MANAGER"));
+        ACCESS.put("/manager/incidents", roles("MANAGER"));
+        ACCESS.put("/manager/care-requests", roles("MANAGER"));
+        ACCESS.put("/doctor/patients", roles("DOCTOR"));
+        ACCESS.put("/doctor/care-plans", roles("DOCTOR"));
+        ACCESS.put("/doctor/activities", roles("DOCTOR"));
+        ACCESS.put("/doctor/incidents", roles("DOCTOR"));
+        ACCESS.put("/doctor/care-requests", roles("DOCTOR"));
+        ACCESS.put("/care/nurse-orders", roles("NURSE"));
+        ACCESS.put("/care/care-plans", roles("NURSE", "CAREGIVER"));
+        ACCESS.put("/care/incidents", roles("NURSE", "CAREGIVER", "FAMILY", "MANAGER", "DOCTOR"));
+        ACCESS.put("/care/daily-care", roles("CAREGIVER"));
+        ACCESS.put("/care/activities", roles("CAREGIVER"));
+        ACCESS.put("/care/family-portal", roles("FAMILY"));
+        ACCESS.put("/care/admission-request", roles("FAMILY"));
+        ACCESS.put("/care/care-requests", roles("FAMILY", "MANAGER", "DOCTOR"));
+    }
+
+    private static Set<String> roles(String... roleNames) {
+        return Collections.unmodifiableSet(new HashSet<>(Arrays.asList(roleNames)));
+    }
+
+    @Override public void init(FilterConfig config) { }
+    @Override public void destroy() { }
+
+    @Override
+    public void doFilter(ServletRequest request, ServletResponse response, FilterChain chain)
+            throws IOException, ServletException {
+        HttpServletRequest req = (HttpServletRequest) request;
+        HttpServletResponse res = (HttpServletResponse) response;
+        String uri = req.getRequestURI().substring(req.getContextPath().length());
+        HttpSession session = req.getSession(false);
+        User user = session == null ? null : (User) session.getAttribute("currentUser");
+        if (user == null) {
+            res.sendRedirect(res.encodeRedirectURL(req.getContextPath() + "/login"));
+            return;
+        }
+        Set<String> allowed = ACCESS.get(uri);
+        if (allowed == null || !allowed.contains(user.getRoleName())) {
+            res.sendError(HttpServletResponse.SC_FORBIDDEN, "Bạn không có quyền truy cập chức năng này.");
+            return;
+        }
+        chain.doFilter(request, response);
+    }
+}

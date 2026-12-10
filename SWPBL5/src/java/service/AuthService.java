@@ -10,6 +10,7 @@ package service;
  */
 
 import dao.UserDAO;
+import common.PasswordUtil;
 import java.sql.SQLException;
 import java.util.List;
 import model.User;
@@ -22,10 +23,11 @@ public class AuthService {
         if (email == null || email.trim().isEmpty() || password == null || password.isEmpty()) {
             throw new IllegalArgumentException("Vui lòng nhập email và mật khẩu.");
         }
-        User user = userDAO.checkLogin(email.trim().toLowerCase(java.util.Locale.ROOT), password);
-        if (user == null) {
+        User user = userDAO.findForAuthentication(email.trim().toLowerCase(java.util.Locale.ROOT));
+        if (user == null || !PasswordUtil.verify(password, user.getPassword())) {
             throw new IllegalArgumentException("Email hoặc mật khẩu không chính xác.");
         }
+        String storedPassword = user.getPassword();
         if ("PENDING".equalsIgnoreCase(user.getStatus())) {
             throw new IllegalArgumentException("Tài khoản đang chờ Admin phê duyệt.");
         }
@@ -35,6 +37,10 @@ public class AuthService {
         if (!"ACTIVE".equalsIgnoreCase(user.getStatus())) {
             throw new IllegalArgumentException("Tài khoản chưa được kích hoạt. Vui lòng liên hệ quản trị viên.");
         }
+        if (PasswordUtil.needsUpgrade(storedPassword)) {
+            userDAO.updatePasswordByEmail(user.getEmail(), PasswordUtil.hash(password));
+        }
+        user.setPassword(null);
         return user;
     }
 
@@ -50,6 +56,10 @@ public class AuthService {
         user.setEmail(email);
         // Cột username vẫn bắt buộc trong schema hiện tại; lưu email vào đó thay vì yêu cầu người dùng tự đặt.
         user.setUsername(email);
+        if (user.getPassword() == null || user.getPassword().length() < 8) {
+            throw new IllegalArgumentException("Mật khẩu phải có ít nhất 8 ký tự.");
+        }
+        user.setPassword(PasswordUtil.hash(user.getPassword()));
         if (userDAO.isUserExist(email, email)) {
             throw new Exception("Email này đã được đăng ký.");
         }
@@ -61,6 +71,18 @@ public class AuthService {
 
     public List<User> getAllUsersForDashboard() {
         return userDAO.getAllUsers();
+    }
+
+    public List<User> getUsersPage(int limit, int offset) { return userDAO.getUsersPage(limit, offset); }
+    public int countUsers() { return userDAO.countUsers(); }
+    public java.util.Map<String, Integer> countUsersByStatus() { return userDAO.countUsersByStatus(); }
+
+    public boolean updateProfile(int userId, String fullName, String phone) throws SQLException, ClassNotFoundException {
+        String name = fullName == null ? "" : fullName.trim();
+        String normalizedPhone = phone == null ? "" : phone.trim();
+        if (name.length() < 2 || name.length() > 100) return false;
+        if (normalizedPhone.length() > 20 || (!normalizedPhone.isEmpty() && !normalizedPhone.matches("[+0-9 ()-]{8,20}"))) return false;
+        return userDAO.updateProfile(userId, name, normalizedPhone.isEmpty() ? null : normalizedPhone);
     }
 
     public boolean updateAccountStatus(int userId, String status) {
@@ -85,6 +107,7 @@ public class AuthService {
         if (newPassword == null || newPassword.isEmpty()) {
             return false;
         }
-        return userDAO.updatePasswordByEmail(email, newPassword);
+        if (newPassword.length() < 8) return false;
+        return userDAO.updatePasswordByEmail(email, PasswordUtil.hash(newPassword));
     }
 }

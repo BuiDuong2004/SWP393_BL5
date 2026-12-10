@@ -56,6 +56,16 @@ Hệ thống chỉ có một tài khoản `ADMIN`. Không thể cấp vai trò A
 5. **Xử lý sự cố (`BP07`):** Caregiver/Nurse báo cáo → Manager điều phối và Doctor/Nurse can thiệp → thông báo Family → đóng sự cố.
 6. **Yêu cầu từ gia đình (`BP10`):** Family theo dõi nhật ký hoặc gửi Care Request → Manager phân loại → Doctor tư vấn/cập nhật kế hoạch → phản hồi Family.
 
+### Bảo mật tài khoản và kiểm soát truy cập
+
+- Mật khẩu mới được băm bằng `PBKDF2-HMAC-SHA256`, salt ngẫu nhiên riêng cho từng tài khoản và 600.000 vòng lặp; ứng dụng lưu chuỗi hash vào cột `users.password` (không cần đổi kiểu cột `VARCHAR(255)`). Đây là băm một chiều, không phải mã hóa có thể giải ngược.
+- Tài khoản cũ đang có mật khẩu dạng chữ thường vẫn đăng nhập được; sau lần đăng nhập thành công đầu tiên, mật khẩu đó được thay bằng hash. Nên yêu cầu người dùng đổi mật khẩu yếu như `123456`.
+- Mật khẩu đăng ký/đặt lại tối thiểu 8 ký tự. Không hiển thị hoặc đưa hash vào session hay danh sách quản trị.
+- Hồ sơ tại `/profile` cho phép sửa họ tên và số điện thoại. Email đăng nhập được giữ chỉ đọc cho tới khi có luồng xác minh đổi email.
+- `RoleAccessFilter` kiểm tra session và role ở server cho các không gian `/admin/*`, `/manager/*`, `/doctor/*`, `/care/*`; `/admin/users` còn tự kiểm tra quyền tại controller. Các phân hệ ngoài admin chưa có servlet trong project sẽ được bảo vệ ngay khi được triển khai dưới đúng URL prefix.
+- Dashboard admin truy vấn 10 tài khoản mỗi trang; bộ tìm kiếm/lọc trên giao diện hiện lọc trong trang đang mở.
+- JSP dashboard admin đặt trong `WEB-INF`, không thể mở trực tiếp bằng URL; đăng nhập cũng đổi session ID để giảm nguy cơ session fixation, cookie session bật `HttpOnly`.
+
 ## 4. Cấu trúc dự án
 
 Mở thư mục `SWPBL5` trong NetBeans; đây là thư mục chứa `build.xml` và `nbproject`.
@@ -135,9 +145,9 @@ Dùng font **Be Vietnam Pro**. Màn hình nhân viên mặc định 14px; Family
 
 1. Cài JDK 11, Apache Tomcat 10 và MySQL.
 2. Tạo database `dscc_db`, sau đó chạy schema và dữ liệu seed của dự án.
-3. Kiểm tra thông tin kết nối trong `src/java/common/DBContext.java`. Cấu hình hiện tại là MySQL `localhost:3306`, database `dscc_db`, user `root`, password `123456`; đổi cho khớp máy cá nhân nếu cần.
+3. Kiểm tra thông tin kết nối trong `src/java/common/DBContext.java`. Cấu hình hiện tại là MySQL `localhost:3306`, database `dementia_care`, user `root`; đổi URL, tài khoản và mật khẩu cho khớp máy cá nhân/schema đã tạo.
 4. Trong NetBeans, mở thư mục `SWPBL5`, chọn Tomcat 10 làm server và chạy project.
-5. Mở đường dẫn ứng dụng do Tomcat hiển thị, sau đó vào `/login`.
+5. Mở đường dẫn gốc ứng dụng do Tomcat hiển thị để vào trang chủ; chọn **Đăng nhập** hoặc **Đăng ký tài khoản** từ đó.
 
 Tài khoản seed trong schema:
 

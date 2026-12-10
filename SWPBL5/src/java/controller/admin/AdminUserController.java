@@ -12,7 +12,6 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.*;
 import java.io.IOException;
-import java.util.List;
 import model.User;
 import service.AuthService;
 
@@ -31,9 +30,19 @@ public class AdminUserController extends HttpServlet {
             return;
         }
 
-        List<User> userList = authService.getAllUsersForDashboard();
-        request.setAttribute("userList", userList);
-        request.getRequestDispatcher("/views/admin/admin-dashboard.jsp").forward(request, response);
+        int pageSize = 10;
+        int totalUsers = authService.countUsers();
+        int totalPages = Math.max(1, (totalUsers + pageSize - 1) / pageSize);
+        int page = 1;
+        try { page = Integer.parseInt(request.getParameter("page")); } catch (Exception ignored) { }
+        page = Math.max(1, Math.min(page, totalPages));
+        request.setAttribute("userList", authService.getUsersPage(pageSize, (page - 1) * pageSize));
+        request.setAttribute("totalCount", totalUsers);
+        request.setAttribute("userStats", authService.countUsersByStatus());
+        request.setAttribute("currentPage", page);
+        request.setAttribute("totalPages", totalPages);
+        request.setAttribute("pageSize", pageSize);
+        request.getRequestDispatcher("/WEB-INF/views/admin/admin-dashboard.jsp").forward(request, response);
     }
 
     @Override

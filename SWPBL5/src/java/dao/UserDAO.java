@@ -12,25 +12,11 @@ import common.DBContext;
 import java.sql.*;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.HashMap;
+import java.util.Map;
 import model.User;
 
 public class UserDAO {
-
-    // Đăng nhập bằng email; username cũ được giữ lại trong DB để tương thích schema hiện tại.
-    public User checkLogin(String email, String password) throws SQLException, ClassNotFoundException {
-        String sql = "SELECT u.*, r.role_name FROM users u "
-                + "JOIN roles r ON u.role_id = r.role_id "
-                + "WHERE LOWER(u.email) = LOWER(?) AND u.password = ?";
-        try (Connection conn = DBContext.getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setString(1, email);
-            ps.setString(2, password);
-            ResultSet rs = ps.executeQuery();
-            if (rs.next()) {
-                return mapUser(rs);
-            }
-        }
-        return null;
-    }
 
     public User findByEmail(String email) throws SQLException, ClassNotFoundException {
         String sql = "SELECT u.*, r.role_name FROM users u JOIN roles r ON u.role_id = r.role_id "
@@ -43,6 +29,19 @@ public class UserDAO {
         }
     }
 
+    public User findForAuthentication(String email) throws SQLException, ClassNotFoundException {
+        String sql = "SELECT u.*, r.role_name FROM users u JOIN roles r ON u.role_id = r.role_id WHERE LOWER(u.email) = LOWER(?)";
+        try (Connection conn = DBContext.getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, email);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (!rs.next()) return null;
+                User user = mapUser(rs);
+                user.setPassword(rs.getString("password"));
+                return user;
+            }
+        }
+    }
+
     public boolean updatePasswordByEmail(String email, String password) throws SQLException, ClassNotFoundException {
         String sql = "UPDATE users SET password = ? WHERE LOWER(email) = LOWER(?)";
         try (Connection conn = DBContext.getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
@@ -50,6 +49,42 @@ public class UserDAO {
             ps.setString(2, email);
             return ps.executeUpdate() > 0;
         }
+    }
+
+    public boolean updateProfile(int userId, String fullName, String phone) throws SQLException, ClassNotFoundException {
+        String sql = "UPDATE users SET full_name = ?, phone = ? WHERE user_id = ?";
+        try (Connection conn = DBContext.getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, fullName); ps.setString(2, phone); ps.setInt(3, userId);
+            return ps.executeUpdate() > 0;
+        }
+    }
+
+    public int countUsers() {
+        String sql = "SELECT COUNT(*) FROM users";
+        try (Connection conn = DBContext.getConnection(); PreparedStatement ps = conn.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) { return rs.next() ? rs.getInt(1) : 0; }
+        catch (Exception e) { e.printStackTrace(); return 0; }
+    }
+
+    public Map<String, Integer> countUsersByStatus() {
+        Map<String, Integer> counts = new HashMap<>();
+        counts.put("ACTIVE", 0); counts.put("PENDING", 0); counts.put("LOCKED", 0);
+        String sql = "SELECT status, COUNT(*) AS total FROM users GROUP BY status";
+        try (Connection conn = DBContext.getConnection(); PreparedStatement ps = conn.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) counts.put(rs.getString("status"), rs.getInt("total"));
+        } catch (Exception e) { e.printStackTrace(); }
+        return counts;
+    }
+
+    public List<User> getUsersPage(int limit, int offset) {
+        List<User> list = new ArrayList<>();
+        String sql = "SELECT u.*, r.role_name FROM users u JOIN roles r ON u.role_id = r.role_id ORDER BY u.created_at DESC, u.user_id DESC LIMIT ? OFFSET ?";
+        try (Connection conn = DBContext.getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, limit); ps.setInt(2, offset);
+            try (ResultSet rs = ps.executeQuery()) { while (rs.next()) list.add(mapUser(rs)); }
+        } catch (Exception e) { e.printStackTrace(); }
+        return list;
     }
 
     // 2. Kiểm tra username hoặc email đã tồn tại chưa
