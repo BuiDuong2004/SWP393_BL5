@@ -374,3 +374,95 @@ body.dscc-auth-body.dscc-login-body {
     background: linear-gradient(135deg, var(--bm-teal) 0%, #0F766E 100%);
     border-bottom-color: var(--bm-primary);
 }
+
+/* ==========================================================================
+   Admission & Nursing Home Showcase
+   ========================================================================== */
+.dscc-admission-hero {
+    background: linear-gradient(135deg, #F0F9F4 0%, #FFFFFF 60%, #ECFDF5 100%);
+    border: 1px solid var(--bm-border);
+    border-radius: 12px;
+    padding: 1.35rem 1.5rem;
+    box-shadow: 0 4px 14px rgba(8, 122, 69, 0.06);
+}
+
+.dscc-hero-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    background-color: #E6F4EC;
+    color: var(--bm-primary-dark);
+    font-size: 0.78rem;
+    font-weight: 700;
+    padding: 0.3rem 0.75rem;
+    border-radius: 999px;
+}
+
+.dscc-step-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    background-color: #FFFFFF;
+    border: 1px solid var(--bm-border);
+    border-radius: 999px;
+    padding: 0.32rem 0.8rem;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--bm-ink);
+}
+
+.dscc-step-num {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background-color: var(--bm-primary);
+    color: #FFFFFF;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.75rem;
+    font-weight: 700;
+    flex-shrink: 0;
+}
+
+.dscc-hero-photo {
+    width: 100%;
+    height: 175px;
+    object-fit: cover;
+    object-position: center 22%;
+    border-radius: 10px;
+    border: 2px solid #FFFFFF;
+    box-shadow: 0 6px 16px rgba(5, 74, 42, 0.14);
+}
+
+.dscc-form-section {
+    background-color: #F9FCFA;
+    border: 1px solid var(--bm-border);
+    border-radius: 10px;
+    padding: 1.35rem;
+}
+
+.dscc-form-section.is-clean {
+    background-color: #FFFFFF;
+}
+
+.dscc-life-photo {
+    width: 100%;
+    height: 220px;
+    object-fit: cover;
+    object-position: center 25%;
+    display: block;
+}
+
+.dscc-highlight-icon {
+    width: 36px;
+    height: 36px;
+    border-radius: 8px;
+    background-color: #E6F4EC;
+    color: var(--bm-primary);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1rem;
+    flex-shrink: 0;
+}

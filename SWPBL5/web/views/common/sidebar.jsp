@@ -47,6 +47,13 @@
                             </a>
                         </li>
                         <li>
+                            <a href="${pageContext.request.contextPath}/manager/patients"
+                               class="dscc-sidebar-link ${param.activeMenu == 'manager-patients' ? 'active' : ''}">
+                                <i class="bi bi-person-lines-fill"></i>
+                                <span>Hồ sơ bệnh nhân</span>
+                            </a>
+                        </li>
+                        <li>
                             <a href="${pageContext.request.contextPath}/manager/staff"
                                class="dscc-sidebar-link ${param.activeMenu == 'manager-staff' ? 'active' : ''}">
                                 <i class="bi bi-calendar2-week-fill"></i>
@@ -204,14 +211,21 @@
                             <a href="${pageContext.request.contextPath}/care/admission-request"
                                class="dscc-sidebar-link ${param.activeMenu == 'family-admission' ? 'active' : ''}">
                                 <i class="bi bi-file-earmark-plus-fill"></i>
-                                <span>Đăng ký nhập trung tâm</span>
+                                <span>Đăng ký bệnh nhân mới</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="${pageContext.request.contextPath}/care/care-request"
+                               class="dscc-sidebar-link ${param.activeMenu == 'family-care-request' ? 'active' : ''}">
+                                <i class="bi bi-chat-square-heart-fill"></i>
+                                <span>Gửi Care Request</span>
                             </a>
                         </li>
                         <li>
                             <a href="${pageContext.request.contextPath}/care/care-requests"
                                class="dscc-sidebar-link ${param.activeMenu == 'family-requests' ? 'active' : ''}">
-                                <i class="bi bi-chat-square-heart-fill"></i>
-                                <span>Gửi Care Request</span>
+                                <i class="bi bi-list-check"></i>
+                                <span>Yêu cầu của tôi</span>
                             </a>
                         </li>
                         <li>

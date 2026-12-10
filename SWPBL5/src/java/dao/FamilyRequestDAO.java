@@ -1,0 +1,327 @@
+package dao;
+
+import common.AuthGuard;
+import common.DBContext;
+import common.MedicalFileStorage;
+import java.sql.*;
+import java.util.ArrayList;
+import java.util.List;
+import model.FamilyRequest;
+
+public class FamilyRequestDAO {
+
+    private static final String BASE_SELECT =
+            "SELECT fr.*, fu.full_name AS family_name, fu.email AS family_email, fu.phone AS family_phone, "
+            + "p.patient_code, p.full_name AS linked_patient_name, "
+            + "um.full_name AS manager_name, ud.full_name AS doctor_name, us.full_name AS assigned_staff_name "
+            + "FROM family_request fr "
+            + "JOIN users fu ON fr.family_user_id = fu.user_id "
+            + "LEFT JOIN patient p ON fr.patient_id = p.id "
+            + "LEFT JOIN staff sm ON fr.received_by = sm.id LEFT JOIN users um ON sm.user_id = um.user_id "
+            + "LEFT JOIN staff sd ON fr.doctor_id = sd.id LEFT JOIN users ud ON sd.user_id = ud.user_id "
+            + "LEFT JOIN staff ss ON fr.assigned_staff_id = ss.id LEFT JOIN users us ON ss.user_id = us.user_id ";
+
+    public int insert(FamilyRequest req) throws SQLException, ClassNotFoundException {
+        String sql = "INSERT INTO family_request "
+                + "(request_type, family_user_id, patient_id, patient_name, patient_dob, patient_gender, "
+                + "desired_admit_date, title, content, status) "
+                + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'SUBMITTED')";
+        try (Connection conn = DBContext.getConnection();
+                PreparedStatement ps = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
+            ps.setString(1, req.getRequestType());
+            ps.setInt(2, req.getFamilyUserId());
+            setNullableInt(ps, 3, req.getPatientId());
+            setNullableString(ps, 4, req.getPatientName());
+            setNullableDate(ps, 5, req.getPatientDob());
+            setNullableString(ps, 6, req.getPatientGender());
+            setNullableDate(ps, 7, req.getDesiredAdmitDate());
+            ps.setString(8, req.getTitle());
+            ps.setString(9, req.getContent());
+            ps.executeUpdate();
+            try (ResultSet keys = ps.getGeneratedKeys()) {
+                return keys.next() ? keys.getInt(1) : 0;
+            }
+        }
+    }
+
+    public List<FamilyRequest> findByFamilyUserId(int familyUserId, String typeFilter, String statusFilter)
+            throws SQLException, ClassNotFoundException {
+        List<FamilyRequest> list = new ArrayList<>();
+        StringBuilder sql = new StringBuilder(BASE_SELECT).append("WHERE fr.family_user_id = ? ");
+        List<Object> params = new ArrayList<>();
+        params.add(familyUserId);
+        appendTypeStatusFilters(sql, params, typeFilter, statusFilter);
+        sql.append("ORDER BY fr.created_at DESC, fr.id DESC");
+        return executeQuery(sql.toString(), params, list);
+    }
+
+    public List<FamilyRequest> findQueue(String typeFilter, String statusFilter, String keyword)
+            throws SQLException, ClassNotFoundException {
+        List<FamilyRequest> list = new ArrayList<>();
+        StringBuilder sql = new StringBuilder(BASE_SELECT).append("WHERE 1=1 ");
+        List<Object> params = new ArrayList<>();
+        appendTypeStatusFilters(sql, params, typeFilter, statusFilter);
+        if (keyword != null && !keyword.trim().isEmpty()) {
+            String like = "%" + keyword.trim() + "%";
+            sql.append("AND (fr.title LIKE ? OR fr.patient_name LIKE ? OR fu.full_name LIKE ? OR p.full_name LIKE ? OR p.patient_code LIKE ?) ");
+            for (int i = 0; i < 5; i++) {
+                params.add(like);
+            }
+        }
+        sql.append("ORDER BY fr.created_at DESC, fr.id DESC");
+        return executeQuery(sql.toString(), params, list);
+    }
+
+    public List<FamilyRequest> findAdmissionDecisions(String statusFilter)
+            throws SQLException, ClassNotFoundException {
+        List<FamilyRequest> list = new ArrayList<>();
+        StringBuilder sql = new StringBuilder(BASE_SELECT)
+                .append("WHERE fr.request_type = 'ADMISSION' ");
+        List<Object> params = new ArrayList<>();
+        if (statusFilter != null && !statusFilter.trim().isEmpty()) {
+            sql.append("AND fr.status = ? ");
+            params.add(statusFilter.trim());
+        }
+        sql.append("ORDER BY fr.created_at DESC, fr.id DESC");
+        return executeQuery(sql.toString(), params, list);
+    }
+
+    public List<FamilyRequest> findForDoctor(Integer doctorStaffId, String typeFilter, String statusFilter)
+            throws SQLException, ClassNotFoundException {
+        List<FamilyRequest> list = new ArrayList<>();
+        StringBuilder sql = new StringBuilder(BASE_SELECT)
+                .append("WHERE (");
+        List<Object> params = new ArrayList<>();
+        if (doctorStaffId != null) {
+            sql.append("fr.doctor_id = ? OR (fr.doctor_id IS NULL AND fr.request_type = 'ADMISSION' AND fr.status IN ('SUBMITTED','RECEIVED','ASSESSING'))");
+            params.add(doctorStaffId);
+        } else {
+            sql.append("fr.request_type = 'ADMISSION' OR fr.status IN ('ASSESSING','RECEIVED','IN_PROGRESS')");
+        }
+        sql.append(") ");
+        appendTypeStatusFilters(sql, params, typeFilter, statusFilter);
+        sql.append("ORDER BY fr.created_at DESC, fr.id DESC");
+        return executeQuery(sql.toString(), params, list);
+    }
+
+    public FamilyRequest findById(int id) throws SQLException, ClassNotFoundException {
+        String sql = BASE_SELECT + "WHERE fr.id = ?";
+        try (Connection conn = DBContext.getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, id);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? mapRow(rs) : null;
+            }
+        }
+    }
+
+    public boolean receiveAndAssign(int requestId, Integer managerStaffId, Integer doctorStaffId,
+            Integer assignedStaffId, String newStatus, String capacityNote, String managerResponse)
+            throws SQLException, ClassNotFoundException {
+        String sql = "UPDATE family_request SET "
+                + "received_by = COALESCE(?, received_by), "
+                + "doctor_id = ?, "
+                + "assigned_staff_id = ?, "
+                + "status = ?, "
+                + "capacity_note = COALESCE(NULLIF(?, ''), capacity_note), "
+                + "response = COALESCE(NULLIF(?, ''), response), "
+                + "responded_at = CASE WHEN NULLIF(?, '') IS NOT NULL THEN NOW() ELSE responded_at END "
+                + "WHERE id = ?";
+        try (Connection conn = DBContext.getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
+            setNullableInt(ps, 1, managerStaffId);
+            setNullableInt(ps, 2, doctorStaffId);
+            setNullableInt(ps, 3, assignedStaffId);
+            ps.setString(4, newStatus);
+            ps.setString(5, capacityNote == null ? "" : capacityNote.trim());
+            String resp = managerResponse == null ? "" : managerResponse.trim();
+            ps.setString(6, resp);
+            ps.setString(7, resp);
+            ps.setInt(8, requestId);
+            return ps.executeUpdate() > 0;
+        }
+    }
+
+    public boolean saveDoctorAssessment(int requestId, Integer doctorStaffId, String assessmentNote,
+            String responseNote, String nextStatus) throws SQLException, ClassNotFoundException {
+        String sql = "UPDATE family_request SET "
+                + "doctor_id = COALESCE(?, doctor_id), "
+                + "assessment_note = ?, "
+                + "assessed_at = NOW(), "
+                + "response = COALESCE(NULLIF(?, ''), response), "
+                + "responded_at = CASE WHEN NULLIF(?, '') IS NOT NULL THEN NOW() ELSE responded_at END, "
+                + "status = ? "
+                + "WHERE id = ?";
+        try (Connection conn = DBContext.getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
+            setNullableInt(ps, 1, doctorStaffId);
+            ps.setString(2, assessmentNote);
+            String resp = responseNote == null ? "" : responseNote.trim();
+            ps.setString(3, resp);
+            ps.setString(4, resp);
+            ps.setString(5, nextStatus);
+            ps.setInt(6, requestId);
+            return ps.executeUpdate() > 0;
+        }
+    }
+
+    public boolean rejectRequest(int requestId, Integer managerStaffId, String capacityNote, String response)
+            throws SQLException, ClassNotFoundException {
+        String sql = "UPDATE family_request SET "
+                + "received_by = COALESCE(?, received_by), "
+                + "capacity_note = COALESCE(NULLIF(?, ''), capacity_note), "
+                + "response = ?, "
+                + "responded_at = NOW(), "
+                + "status = 'REJECTED' "
+                + "WHERE id = ? AND status NOT IN ('ACCEPTED','REJECTED','CLOSED')";
+        try (Connection conn = DBContext.getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
+            setNullableInt(ps, 1, managerStaffId);
+            ps.setString(2, capacityNote == null ? "" : capacityNote.trim());
+            ps.setString(3, response);
+            ps.setInt(4, requestId);
+            return ps.executeUpdate() > 0;
+        }
+    }
+
+    public boolean updateByFamily(FamilyRequest req) throws SQLException, ClassNotFoundException {
+        String sql = "UPDATE family_request SET "
+                + "request_type = ?, patient_id = ?, patient_name = ?, patient_dob = ?, "
+                + "patient_gender = ?, desired_admit_date = ?, title = ?, content = ? "
+                + "WHERE id = ? AND family_user_id = ? AND status = 'SUBMITTED'";
+        try (Connection conn = DBContext.getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, req.getRequestType());
+            setNullableInt(ps, 2, req.getPatientId());
+            setNullableString(ps, 3, req.getPatientName());
+            setNullableDate(ps, 4, req.getPatientDob());
+            setNullableString(ps, 5, req.getPatientGender());
+            setNullableDate(ps, 6, req.getDesiredAdmitDate());
+            ps.setString(7, req.getTitle());
+            ps.setString(8, req.getContent());
+            ps.setInt(9, req.getId());
+            ps.setInt(10, req.getFamilyUserId());
+            return ps.executeUpdate() > 0;
+        }
+    }
+
+    public boolean cancelByFamily(int requestId, int familyUserId) throws SQLException, ClassNotFoundException {
+        String sql = "UPDATE family_request SET "
+                + "status = 'CLOSED', "
+                + "response = 'Gia đình đã hủy yêu cầu.', "
+                + "responded_at = NOW() "
+                + "WHERE id = ? AND family_user_id = ? AND status IN ('SUBMITTED','RECEIVED','ASSESSING','IN_PROGRESS')";
+        try (Connection conn = DBContext.getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, requestId);
+            ps.setInt(2, familyUserId);
+            return ps.executeUpdate() > 0;
+        }
+    }
+
+    public boolean completeOutpatientConsultation(int requestId, Integer managerStaffId, String responseMessage)
+            throws SQLException, ClassNotFoundException {
+        String sql = "UPDATE family_request SET "
+                + "received_by = COALESCE(?, received_by), "
+                + "response = ?, "
+                + "responded_at = NOW(), "
+                + "status = 'RESOLVED' "
+                + "WHERE id = ? AND request_type = 'ADMISSION' AND status NOT IN ('ACCEPTED','REJECTED','CLOSED')";
+        try (Connection conn = DBContext.getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
+            setNullableInt(ps, 1, managerStaffId);
+            ps.setString(2, responseMessage);
+            ps.setInt(3, requestId);
+            return ps.executeUpdate() > 0;
+        }
+    }
+
+    private void appendTypeStatusFilters(StringBuilder sql, List<Object> params,
+            String typeFilter, String statusFilter) {
+        if (typeFilter != null && !typeFilter.trim().isEmpty()) {
+            sql.append("AND fr.request_type = ? ");
+            params.add(typeFilter.trim());
+        }
+        if (statusFilter != null && !statusFilter.trim().isEmpty()) {
+            sql.append("AND fr.status = ? ");
+            params.add(statusFilter.trim());
+        }
+    }
+
+    private List<FamilyRequest> executeQuery(String sql, List<Object> params, List<FamilyRequest> list)
+            throws SQLException, ClassNotFoundException {
+        try (Connection conn = DBContext.getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
+            for (int i = 0; i < params.size(); i++) {
+                ps.setObject(i + 1, params.get(i));
+            }
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    list.add(mapRow(rs));
+                }
+            }
+        }
+        return list;
+    }
+
+    private FamilyRequest mapRow(ResultSet rs) throws SQLException {
+        FamilyRequest fr = new FamilyRequest();
+        fr.setId(rs.getInt("id"));
+        fr.setRequestType(rs.getString("request_type"));
+        fr.setFamilyUserId(rs.getInt("family_user_id"));
+        fr.setPatientId(getNullableInt(rs, "patient_id"));
+        fr.setPatientName(rs.getString("patient_name"));
+        fr.setPatientDob(AuthGuard.readDate(rs, "patient_dob"));
+        fr.setPatientGender(rs.getString("patient_gender"));
+        fr.setDesiredAdmitDate(AuthGuard.readDate(rs, "desired_admit_date"));
+        fr.setTitle(rs.getString("title"));
+        fr.setContent(rs.getString("content"));
+        fr.setStatus(rs.getString("status"));
+        fr.setReceivedBy(getNullableInt(rs, "received_by"));
+        fr.setDoctorId(getNullableInt(rs, "doctor_id"));
+        fr.setAssignedStaffId(getNullableInt(rs, "assigned_staff_id"));
+        fr.setCapacityNote(rs.getString("capacity_note"));
+        fr.setAssessmentNote(rs.getString("assessment_note"));
+        fr.setAssessedAt(AuthGuard.readTimestamp(rs, "assessed_at"));
+        fr.setResponse(rs.getString("response"));
+        fr.setRespondedAt(AuthGuard.readTimestamp(rs, "responded_at"));
+        fr.setCreatedAt(AuthGuard.readTimestamp(rs, "created_at"));
+        fr.setUpdatedAt(AuthGuard.readTimestamp(rs, "updated_at"));
+
+        fr.setFamilyName(rs.getString("family_name"));
+        fr.setFamilyEmail(rs.getString("family_email"));
+        fr.setFamilyPhone(rs.getString("family_phone"));
+        fr.setPatientCode(rs.getString("patient_code"));
+        fr.setLinkedPatientName(rs.getString("linked_patient_name"));
+        fr.setManagerName(rs.getString("manager_name"));
+        fr.setDoctorName(rs.getString("doctor_name"));
+        fr.setAssignedStaffName(rs.getString("assigned_staff_name"));
+        boolean hasPdf = MedicalFileStorage.hasPdf(fr.getId());
+        fr.setHasAttachment(hasPdf);
+        if (hasPdf) {
+            fr.setAttachmentName(MedicalFileStorage.getOriginalFilename(fr.getId()));
+        }
+        return fr;
+    }
+
+    private static Integer getNullableInt(ResultSet rs, String col) throws SQLException {
+        int val = rs.getInt(col);
+        return rs.wasNull() ? null : val;
+    }
+
+    private static void setNullableInt(PreparedStatement ps, int idx, Integer val) throws SQLException {
+        if (val == null) {
+            ps.setNull(idx, Types.INTEGER);
+        } else {
+            ps.setInt(idx, val);
+        }
+    }
+
+    private static void setNullableString(PreparedStatement ps, int idx, String val) throws SQLException {
+        if (val == null || val.trim().isEmpty()) {
+            ps.setNull(idx, Types.VARCHAR);
+        } else {
+            ps.setString(idx, val.trim());
+        }
+    }
+
+    private static void setNullableDate(PreparedStatement ps, int idx, Date val) throws SQLException {
+        if (val == null) {
+            ps.setNull(idx, Types.DATE);
+        } else {
+            ps.setDate(idx, val);
+        }
+    }
+}
