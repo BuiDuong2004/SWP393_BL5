@@ -51,7 +51,7 @@ public class FamilyRequestController extends HttpServlet {
             prepareCareRequestForm(request, currentUser.getUserId(), defaultType);
             request.getRequestDispatcher("/views/family/care-request-create.jsp").forward(request, response);
         } else {
-            request.setAttribute("todayDate", LocalDate.now().toString());
+            prepareAdmissionForm(request);
             request.getRequestDispatcher("/views/family/admission-request.jsp").forward(request, response);
         }
     }
@@ -79,6 +79,7 @@ public class FamilyRequestController extends HttpServlet {
         String desiredAdmitDate = request.getParameter("desiredAdmitDate");
         String stayType = request.getParameter("stayType");
         String expectedDepartureDate = request.getParameter("expectedDepartureDate");
+        Integer preferredBedId = parseOptionalInt(request.getParameter("preferredBedId"));
         String title = request.getParameter("title");
         String content = request.getParameter("content");
 
@@ -87,7 +88,7 @@ public class FamilyRequestController extends HttpServlet {
             int createdId = service.submitFamilyRequest(
                     currentUser.getUserId(), requestType, patientId,
                     patientName, patientDob, patientGender, desiredAdmitDate, stayType, expectedDepartureDate,
-                    title, content, pdfPart
+                    preferredBedId, title, content, pdfPart
             );
             response.sendRedirect(response.encodeRedirectURL(
                     request.getContextPath() + "/care/care-requests?msg=submitted&reqId=" + createdId));
@@ -125,6 +126,7 @@ public class FamilyRequestController extends HttpServlet {
                         request.getParameter("desiredAdmitDate"),
                         request.getParameter("stayType"),
                         request.getParameter("expectedDepartureDate"),
+                        parseOptionalInt(request.getParameter("preferredBedId")),
                         request.getParameter("title"),
                         request.getParameter("content"),
                         pdfPart
@@ -160,11 +162,20 @@ public class FamilyRequestController extends HttpServlet {
     private void forwardOnError(HttpServletRequest request, HttpServletResponse response,
             int familyUserId, String requestType, boolean isAdmission) throws ServletException, IOException {
         if (isAdmission) {
-            request.setAttribute("todayDate", LocalDate.now().toString());
+            prepareAdmissionForm(request);
             request.getRequestDispatcher("/views/family/admission-request.jsp").forward(request, response);
         } else {
             prepareCareRequestForm(request, familyUserId, requestType);
             request.getRequestDispatcher("/views/family/care-request-create.jsp").forward(request, response);
+        }
+    }
+
+    private void prepareAdmissionForm(HttpServletRequest request) {
+        request.setAttribute("todayDate", LocalDate.now().toString());
+        try {
+            request.setAttribute("availableBeds", service.getAvailableBeds());
+        } catch (SQLException | ClassNotFoundException e) {
+            getServletContext().log("Load available beds failed", e);
         }
     }
 
@@ -183,12 +194,25 @@ public class FamilyRequestController extends HttpServlet {
     private void loadMyRequests(HttpServletRequest request, int familyUserId) {
         String typeFilter = request.getParameter("filterType");
         String statusFilter = request.getParameter("filterStatus");
+        String fromDate = request.getParameter("fromDate");
+        String toDate = request.getParameter("toDate");
         request.setAttribute("filterType", typeFilter);
         request.setAttribute("filterStatus", statusFilter);
+        request.setAttribute("fromDate", fromDate != null ? fromDate.trim() : "");
+        request.setAttribute("toDate", toDate != null ? toDate.trim() : "");
         request.setAttribute("todayDate", LocalDate.now().toString());
         try {
-            request.setAttribute("myRequests", service.getFamilyRequests(familyUserId, typeFilter, statusFilter));
+            request.setAttribute("myRequests", service.getFamilyRequests(familyUserId, typeFilter, statusFilter, fromDate, toDate));
             request.setAttribute("linkedPatients", service.getLinkedPatientsForFamily(familyUserId));
+            request.setAttribute("availableBeds", service.getAvailableBeds());
+        } catch (IllegalArgumentException e) {
+            request.setAttribute("error", e.getMessage());
+            try {
+                request.setAttribute("myRequests", service.getFamilyRequests(familyUserId, typeFilter, statusFilter));
+                request.setAttribute("linkedPatients", service.getLinkedPatientsForFamily(familyUserId));
+            } catch (SQLException | ClassNotFoundException ex) {
+                getServletContext().log("Load family requests fallback failed", ex);
+            }
         } catch (SQLException | ClassNotFoundException e) {
             getServletContext().log("Load family requests failed", e);
             request.setAttribute("error", "Không thể tải danh sách yêu cầu từ cơ sở dữ liệu.");

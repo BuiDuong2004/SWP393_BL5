@@ -13,8 +13,7 @@
 
     <main class="flex-grow-1 p-4 dscc-main">
         <div class="mb-4">
-            <h4 class="fw-bold text-primary mb-1">CỔNG FAMILY &mdash; TÌNH TRẠNG NGƯỜI THÂN</h4>
-            <p class="text-muted mb-0">Theo dõi sức khỏe, chăm sóc hằng ngày và các thông báo mới nhất từ trung tâm.</p>
+            <h4 class="fw-bold text-primary mb-0">CỔNG FAMILY &mdash; TÌNH TRẠNG NGƯỜI THÂN</h4>
         </div>
 
         <c:if test="${not empty error}">

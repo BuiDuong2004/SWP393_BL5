@@ -14,8 +14,7 @@
     <main class="flex-grow-1 p-4 dscc-main">
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
             <div>
-                <h4 class="fw-bold text-primary mb-1">HÀNG ĐỢI YÊU CẦU GIA ĐÌNH</h4>
-                <p class="text-muted mb-0">Tiếp nhận, phân loại và chuyển yêu cầu cho Bác sĩ hoặc nhân viên phụ trách.</p>
+                <h4 class="fw-bold text-primary mb-0">HÀNG ĐỢI YÊU CẦU GIA ĐÌNH</h4>
             </div>
             <a href="${pageContext.request.contextPath}/manager/admission" class="btn btn-bm-primary">
                 <i class="bi bi-person-plus-fill me-1"></i>Quyết định tiếp nhận
@@ -176,6 +175,9 @@
                                                         <c:if test="${req.expectedDepartureDate != null}">
                                                             | Ngày đi: <strong><fmt:formatDate value="${req.expectedDepartureDate}" pattern="dd/MM/yyyy" /></strong>
                                                         </c:if>
+                                                        <c:if test="${not empty req.preferredBedLabel}">
+                                                            | Đặt trước: <strong><c:out value="${req.preferredBedLabel}" /></strong>
+                                                        </c:if>
                                                     </div>
                                                 </c:if>
                                                 <c:if test="${not empty req.linkedPatientName and req.requestType != 'ADMISSION'}">
@@ -249,8 +251,8 @@
                                                                 <div class="col-12">
                                                                     <label class="form-label fw-semibold small">Trạng thái mới</label>
                                                                     <select name="nextStatus" class="form-select">
-                                                                        <option value="RECEIVED" ${req.status == 'RECEIVED' ? 'selected' : ''}>RECEIVED (Duyệt lịch / Đã tiếp nhận)</option>
-                                                                        <option value="ASSESSING" ${req.requestType == 'ADMISSION' or req.status == 'ASSESSING' ? 'selected' : ''}>ASSESSING (Duyệt lịch khám &amp; Chuyển Bác sĩ)</option>
+                                                                        <option value="RECEIVED" ${req.status == 'RECEIVED' ? 'selected' : ''}>RECEIVED (Đã tiếp nhận hồ sơ)</option>
+                                                                        <option value="ASSESSING" ${req.requestType == 'ADMISSION' or req.status == 'ASSESSING' ? 'selected' : ''}>ASSESSING (Chuyển Bác sĩ đánh giá)</option>
                                                                         <option value="IN_PROGRESS" ${req.status == 'IN_PROGRESS' ? 'selected' : ''}>IN_PROGRESS (Đang xử lý)</option>
                                                                         <option value="RESOLVED" ${req.status == 'RESOLVED' ? 'selected' : ''}>RESOLVED (Hoàn tất tư vấn / Phản hồi)</option>
                                                                         <option value="CLOSED">CLOSED (Đóng yêu cầu &mdash; kết thúc)</option>

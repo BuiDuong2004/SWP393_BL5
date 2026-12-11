@@ -46,11 +46,24 @@ public class FamilyRequestDAO {
 
     public List<FamilyRequest> findByFamilyUserId(int familyUserId, String typeFilter, String statusFilter)
             throws SQLException, ClassNotFoundException {
+        return findByFamilyUserId(familyUserId, typeFilter, statusFilter, null, null);
+    }
+
+    public List<FamilyRequest> findByFamilyUserId(int familyUserId, String typeFilter, String statusFilter,
+            Date fromDate, Date toDate) throws SQLException, ClassNotFoundException {
         List<FamilyRequest> list = new ArrayList<>();
         StringBuilder sql = new StringBuilder(BASE_SELECT).append("WHERE fr.family_user_id = ? ");
         List<Object> params = new ArrayList<>();
         params.add(familyUserId);
         appendTypeStatusFilters(sql, params, typeFilter, statusFilter);
+        if (fromDate != null) {
+            sql.append("AND fr.created_at >= ? ");
+            params.add(Timestamp.valueOf(fromDate.toLocalDate().atStartOfDay()));
+        }
+        if (toDate != null) {
+            sql.append("AND fr.created_at < ? ");
+            params.add(Timestamp.valueOf(toDate.toLocalDate().plusDays(1).atStartOfDay()));
+        }
         sql.append("ORDER BY fr.created_at DESC, fr.id DESC");
         return executeQuery(sql.toString(), params, list);
     }
@@ -79,8 +92,17 @@ public class FamilyRequestDAO {
                 .append("WHERE fr.request_type = 'ADMISSION' ");
         List<Object> params = new ArrayList<>();
         if (statusFilter != null && !statusFilter.trim().isEmpty()) {
-            sql.append("AND fr.status = ? ");
-            params.add(statusFilter.trim());
+            String st = statusFilter.trim();
+            if ("ACTIVE".equals(st)) {
+                sql.append("AND fr.status IN ('RECEIVED','ASSESSING','IN_PROGRESS') ");
+            } else if ("DONE".equals(st)) {
+                sql.append("AND fr.status IN ('ACCEPTED','RESOLVED') ");
+            } else if ("ENDED".equals(st)) {
+                sql.append("AND fr.status IN ('REJECTED','CLOSED') ");
+            } else {
+                sql.append("AND fr.status = ? ");
+                params.add(st);
+            }
         }
         sql.append("ORDER BY fr.created_at DESC, fr.id DESC");
         return executeQuery(sql.toString(), params, list);
@@ -236,8 +258,17 @@ public class FamilyRequestDAO {
             params.add(typeFilter.trim());
         }
         if (statusFilter != null && !statusFilter.trim().isEmpty()) {
-            sql.append("AND fr.status = ? ");
-            params.add(statusFilter.trim());
+            String st = statusFilter.trim();
+            if ("ACTIVE".equals(st)) {
+                sql.append("AND fr.status IN ('RECEIVED','ASSESSING','IN_PROGRESS') ");
+            } else if ("DONE".equals(st)) {
+                sql.append("AND fr.status IN ('ACCEPTED','RESOLVED') ");
+            } else if ("ENDED".equals(st)) {
+                sql.append("AND fr.status IN ('REJECTED','CLOSED') ");
+            } else {
+                sql.append("AND fr.status = ? ");
+                params.add(st);
+            }
         }
     }
 

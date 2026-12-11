@@ -13,8 +13,7 @@
     <main class="flex-grow-1 p-4 dscc-main">
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
             <div>
-                <h4 class="fw-bold text-primary mb-1">DANH SÁCH &amp; HỒ SƠ BỆNH NHÂN</h4>
-                <p class="text-muted mb-0">Tìm kiếm bệnh nhân, xem tình trạng nội trú, mức độ nhận thức và liên kết tài khoản Family.</p>
+                <h4 class="fw-bold text-primary mb-0">DANH SÁCH &amp; HỒ SƠ BỆNH NHÂN</h4>
             </div>
             <c:if test="${sessionScope.currentUser.roleName == 'MANAGER'}">
                 <a href="${pageContext.request.contextPath}/manager/admission" class="btn btn-bm-primary">

@@ -18,19 +18,25 @@
                     <span class="dscc-hero-badge mb-2">
                         <i class="bi bi-heart-pulse-fill"></i>Dưỡng lão &amp; Chăm sóc Sa sút trí tuệ DSCC
                     </span>
-                    <h4 class="fw-bold text-primary mb-2">ĐĂNG KÝ BỆNH NHÂN MỚI &amp; ĐẶT LỊCH KHÁM</h4>
-                    <p class="text-muted mb-3">
-                        Gia đình điền thông tin người thân và đặt lịch hẹn khám để trung tâm tiếp nhận, Bác sĩ thăm khám gửi kết quả về và tư vấn lựa chọn nội trú, ngắn ngày hoặc chăm sóc tại nhà.
-                    </p>
-                    <div class="d-flex flex-wrap gap-2">
-                        <span class="dscc-step-pill"><span class="dscc-step-num">1</span>Điền hồ sơ &amp; lịch lưu trú</span>
-                        <span class="dscc-step-pill"><span class="dscc-step-num">2</span>Bác sĩ thăm khám đánh giá</span>
-                        <span class="dscc-step-pill"><span class="dscc-step-num">3</span>Chọn nội trú / ngắn ngày / về nhà</span>
+                    <h4 class="fw-bold text-primary mb-2">ĐĂNG KÝ BỆNH NHÂN MỚI</h4>
+                    <div class="dscc-hero-stats">
+                        <div class="dscc-hero-stat">
+                            <span class="dscc-hero-stat-icon"><i class="bi bi-shield-plus"></i></span>
+                            <div class="fw-semibold small text-dark">Chăm sóc 24/7</div>
+                        </div>
+                        <div class="dscc-hero-stat">
+                            <span class="dscc-hero-stat-icon"><i class="bi bi-calendar-heart"></i></span>
+                            <div class="fw-semibold small text-dark">Lưu trú linh hoạt</div>
+                        </div>
+                        <div class="dscc-hero-stat">
+                            <span class="dscc-hero-stat-icon"><i class="bi bi-clipboard2-check"></i></span>
+                            <div class="fw-semibold small text-dark">Duyệt nhanh chóng</div>
+                        </div>
                     </div>
                 </div>
                 <div class="col-lg-4">
                     <img src="${pageContext.request.contextPath}/assets/img/senior-care-garden.jpg"
-                         alt="Người cao tuổi vui vẻ đi dạo cùng điều dưỡng trong sân vườn trung tâm"
+                         alt="Ông bà và gia đình vui vẻ bên nhau trên thảm cỏ xanh"
                          class="dscc-hero-photo">
                 </div>
             </div>
@@ -54,7 +60,7 @@
                             <div class="dscc-form-section mb-4">
                                 <div class="d-flex align-items-center gap-2 fw-semibold text-primary mb-3">
                                     <span class="dscc-step-num">1</span>
-                                    <span>Thông tin người bệnh &amp; lịch hẹn khám</span>
+                                    <span>Thông tin người bệnh &amp; thời gian lưu trú</span>
                                 </div>
                                 <div class="row g-3">
                                     <div class="col-md-6">
@@ -97,7 +103,7 @@
                                     </div>
 
                                     <div class="col-md-4">
-                                        <label for="desiredAdmitDateDisplay" class="form-label fw-semibold">Ngày hẹn khám / dự kiến vào <span class="text-danger">*</span></label>
+                                        <label for="desiredAdmitDateDisplay" class="form-label fw-semibold">Ngày dự kiến vào viện <span class="text-danger">*</span></label>
                                         <div class="input-group has-validation">
                                             <input type="text" id="desiredAdmitDateDisplay" class="form-control dscc-date-text"
                                                    maxlength="10" inputmode="numeric" autocomplete="off"
@@ -106,8 +112,8 @@
                                                    data-picker-id="desiredAdmitDatePicker"
                                                    data-error-id="desiredAdmitDateError"
                                                    data-min="${todayDate}" data-max="2099-12-31"
-                                                   data-min-msg="Ngày hẹn khám không được ở quá khứ."
-                                                   data-max-msg="Năm hẹn khám tối đa là 2099."
+                                                   data-min-msg="Ngày dự kiến vào viện không được ở quá khứ."
+                                                   data-max-msg="Năm dự kiến vào viện tối đa là 2099."
                                                    data-required="true">
                                             <button type="button" class="btn btn-outline-secondary dscc-date-btn" tabindex="-1" title="Chọn từ lịch">
                                                 <i class="bi bi-calendar3"></i>
@@ -115,7 +121,7 @@
                                             <input type="date" id="desiredAdmitDatePicker" class="visually-hidden"
                                                    min="${todayDate}" max="2099-12-31" tabindex="-1" aria-hidden="true">
                                             <div id="desiredAdmitDateError" class="invalid-feedback">
-                                                Ngày hẹn khám phải từ hôm nay đến năm 2099.
+                                                Ngày dự kiến vào viện phải từ hôm nay đến năm 2099.
                                             </div>
                                         </div>
                                         <input type="hidden" id="desiredAdmitDateInput" name="desiredAdmitDate"
@@ -145,7 +151,7 @@
                                                    data-error-id="expectedDepartureError"
                                                    data-min="${todayDate}" data-max="2099-12-31"
                                                    data-after-id="desiredAdmitDateInput"
-                                                   data-after-msg="Ngày đón về / rời viện phải bằng hoặc sau ngày hẹn khám / dự kiến vào."
+                                                   data-after-msg="Ngày đón về / rời viện phải bằng hoặc sau ngày dự kiến vào viện."
                                                    data-min-msg="Ngày đón về không được ở quá khứ."
                                                    data-max-msg="Năm tối đa là 2099."
                                                    data-required="false">
@@ -163,7 +169,27 @@
                                         <div class="form-text">Tùy chọn nếu ở lâu dài; bắt buộc nhập nếu gửi ngắn ngày.</div>
                                     </div>
 
-                                    <div class="col-12">
+                                    <div class="col-md-6">
+                                        <label for="preferredBedSelect" class="form-label fw-semibold">
+                                            Chọn phòng / giường còn trống
+                                        </label>
+                                        <select id="preferredBedSelect" name="preferredBedId" class="form-select">
+                                            <option value="">-- Để Quản lý sắp xếp phù hợp --</option>
+                                            <c:forEach var="b" items="${availableBeds}">
+                                                <option value="${b.id}" ${param.preferredBedId == b.id ? 'selected' : ''}>
+                                                    <c:out value="${b.label}" />
+                                                </option>
+                                            </c:forEach>
+                                        </select>
+                                        <div class="form-text">
+                                            <c:choose>
+                                                <c:when test="${empty availableBeds}">Hiện các giường đều đã có người ở; Quản lý sẽ sắp xếp khi có chỗ trống.</c:when>
+                                                <c:otherwise>Chọn phòng/giường đang trống nếu muốn đặt trước (Quản lý sẽ duyệt khi tiếp nhận).</c:otherwise>
+                                            </c:choose>
+                                        </div>
+                                    </div>
+
+                                    <div class="col-md-6">
                                         <label for="medicalFileInput" class="form-label fw-semibold">
                                             Upload hồ sơ bệnh án đính kèm (PDF, tối đa 10MB)
                                         </label>
@@ -182,13 +208,13 @@
                             <div class="dscc-form-section is-clean mb-4">
                                 <div class="d-flex align-items-center gap-2 fw-semibold text-primary mb-3">
                                     <span class="dscc-step-num">2</span>
-                                    <span>Tình trạng sức khỏe &amp; lý do đăng ký khám</span>
+                                    <span>Tình trạng sức khỏe &amp; lý do đăng ký vào viện</span>
                                 </div>
                                 <div class="mb-3">
                                     <label for="titleInput" class="form-label fw-semibold">Tiêu đề hồ sơ <span class="text-danger">*</span></label>
                                     <input type="text" id="titleInput" name="title" class="form-control" required maxlength="200"
                                            value="<c:out value='${param.title}' />"
-                                           placeholder="VD: Đặt lịch khám đánh giá sa sút trí tuệ cho ông Nguyễn Văn A">
+                                           placeholder="VD: Đăng ký tiếp nhận ông Nguyễn Văn A vào viện dưỡng lão">
                                 </div>
 
                                 <div>
@@ -200,7 +226,7 @@
 
                             <div class="d-flex justify-content-end pt-1">
                                 <button type="submit" class="btn btn-bm-primary px-4">
-                                    <i class="bi bi-send-check me-2"></i>Gửi hồ sơ &amp; Đặt lịch khám
+                                    <i class="bi bi-send-check me-2"></i>Gửi hồ sơ đăng ký
                                 </button>
                             </div>
                         </form>
@@ -211,7 +237,7 @@
             <div class="col-xl-4 col-lg-5">
                 <div class="card-medical shadow-sm overflow-hidden">
                     <img src="${pageContext.request.contextPath}/assets/img/senior-care-activity.jpg"
-                         alt="Các cụ vui vẻ tham gia trò chơi rèn luyện trí nhớ cùng điều dưỡng"
+                         alt="Điều dưỡng ân cần cùng cụ bà đọc sách thư giãn"
                          class="dscc-life-photo">
                     <div class="p-4">
                         <span class="dscc-hero-badge mb-2">
@@ -239,7 +265,7 @@
                             <span class="dscc-highlight-icon"><i class="bi bi-calendar2-check"></i></span>
                             <div>
                                 <div class="fw-semibold small">Linh hoạt thời gian lưu trú</div>
-                                <div class="text-muted small">Gia đình có thể chọn ở lâu dài, gửi ngắn ngày có ngày đón về hoặc chăm sóc ngoại trú tại nhà.</div>
+                                <div class="text-muted small">Gia đình có thể lựa chọn ở dài hạn (lâu dài) hoặc gửi ngắn ngày có ngày đón về linh hoạt.</div>
                             </div>
                         </div>
                     </div>

@@ -37,9 +37,11 @@ public class FamilyRequest {
     private String doctorName;
     private String assignedStaffName;
 
-    // Parsed stay type & expected departure date (stored cleanly inside content for nursing-home model)
+    // Parsed stay type, expected departure date & preferred room/bed (stored cleanly inside content)
     private String stayType = "LONG_TERM"; // LONG_TERM or SHORT_TERM
     private Date expectedDepartureDate;
+    private Integer preferredBedId;
+    private String preferredBedLabel;
     private String contentBody;
 
     // Parsed clinical evaluation fields (stored inside assessmentNote for ADMISSION)
@@ -141,6 +143,8 @@ public class FamilyRequest {
     private void parseStayMetadata(String raw) {
         this.stayType = "LONG_TERM";
         this.expectedDepartureDate = null;
+        this.preferredBedId = null;
+        this.preferredBedLabel = null;
         this.contentBody = raw;
         if (raw == null) {
             return;
@@ -169,6 +173,21 @@ public class FamilyRequest {
                         // ignore invalid
                     }
                 }
+            } else if (p.startsWith("Giường mong muốn:")) {
+                String val = p.substring("Giường mong muốn:".length()).trim();
+                if (val.startsWith("#")) {
+                    int dash = val.indexOf(" - ");
+                    if (dash > 1) {
+                        String idPart = val.substring(1, dash).trim();
+                        String lblPart = val.substring(dash + 3).trim().replaceAll("\\s*\\([^)]*\\)", "").trim();
+                        if (idPart.matches("\\d+")) {
+                            this.preferredBedId = Integer.parseInt(idPart);
+                        }
+                        if (!lblPart.isEmpty()) {
+                            this.preferredBedLabel = lblPart;
+                        }
+                    }
+                }
             }
         }
         this.contentBody = body;
@@ -180,6 +199,14 @@ public class FamilyRequest {
 
     public Date getExpectedDepartureDate() {
         return expectedDepartureDate;
+    }
+
+    public Integer getPreferredBedId() {
+        return preferredBedId;
+    }
+
+    public String getPreferredBedLabel() {
+        return preferredBedLabel;
     }
 
     public String getContentBody() {

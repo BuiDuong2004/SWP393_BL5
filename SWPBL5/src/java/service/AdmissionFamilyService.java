@@ -10,6 +10,7 @@ import java.io.IOException;
 import java.sql.Date;
 import java.sql.SQLException;
 import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
@@ -51,7 +52,7 @@ public class AdmissionFamilyService {
     public int submitFamilyRequest(int familyUserId, String requestType, Integer patientId,
             String patientName, String patientDobStr, String patientGender,
             String desiredAdmitDateStr, String stayType, String expectedDepartureDateStr,
-            String title, String content, Part pdfPart)
+            Integer preferredBedId, String title, String content, Part pdfPart)
             throws SQLException, ClassNotFoundException, IOException {
         if (!VALID_REQUEST_TYPES.contains(requestType)) {
             throw new IllegalArgumentException("Loại yêu cầu không hợp lệ.");
@@ -73,9 +74,9 @@ public class AdmissionFamilyService {
             }
             req.setPatientGender(patientGender);
             Date admitDate = parseRequiredFutureOrCurrentDate(desiredAdmitDateStr,
-                    "Vui lòng chọn ngày hẹn khám / dự kiến vào hợp lệ (từ hôm nay đến năm 2099).");
+                    "Vui lòng chọn ngày dự kiến vào viện hợp lệ (từ hôm nay đến năm 2099).");
             req.setDesiredAdmitDate(admitDate);
-            req.setContent(buildStayContent(stayType, admitDate, expectedDepartureDateStr, cleanContent));
+            req.setContent(buildStayContent(stayType, admitDate, expectedDepartureDateStr, preferredBedId, cleanContent));
             req.setPatientId(null);
             MedicalFileStorage.validatePdfPart(pdfPart);
         } else {
@@ -96,7 +97,7 @@ public class AdmissionFamilyService {
     public void editFamilyRequest(int requestId, int familyUserId, String requestType, Integer patientId,
             String patientName, String patientDobStr, String patientGender,
             String desiredAdmitDateStr, String stayType, String expectedDepartureDateStr,
-            String title, String content, Part pdfPart)
+            Integer preferredBedId, String title, String content, Part pdfPart)
             throws SQLException, ClassNotFoundException, IOException {
         FamilyRequest existing = requestDAO.findById(requestId);
         if (existing == null || existing.getFamilyUserId() != familyUserId) {
@@ -127,9 +128,9 @@ public class AdmissionFamilyService {
             }
             updated.setPatientGender(patientGender);
             Date admitDate = parseRequiredFutureOrCurrentDate(desiredAdmitDateStr,
-                    "Vui lòng chọn ngày hẹn khám / dự kiến vào hợp lệ (từ hôm nay đến năm 2099).");
+                    "Vui lòng chọn ngày dự kiến vào viện hợp lệ (từ hôm nay đến năm 2099).");
             updated.setDesiredAdmitDate(admitDate);
-            updated.setContent(buildStayContent(stayType, admitDate, expectedDepartureDateStr, cleanContent));
+            updated.setContent(buildStayContent(stayType, admitDate, expectedDepartureDateStr, preferredBedId, cleanContent));
             updated.setPatientId(null);
             MedicalFileStorage.validatePdfPart(pdfPart);
         } else {
@@ -146,7 +147,8 @@ public class AdmissionFamilyService {
         }
     }
 
-    private static String buildStayContent(String stayType, Date admitDate, String departureDateStr, String cleanContent) {
+    private String buildStayContent(String stayType, Date admitDate, String departureDateStr,
+            Integer preferredBedId, String cleanContent) throws SQLException, ClassNotFoundException {
         boolean shortTerm = "SHORT_TERM".equals(stayType);
         StringBuilder header = new StringBuilder("Hình thức lưu trú: ")
                 .append(shortTerm ? "Ngắn ngày" : "Lâu dài");
@@ -159,9 +161,23 @@ public class AdmissionFamilyService {
             Date depDate = parseRequiredFutureOrCurrentDate(departureDateStr,
                     "Ngày dự kiến đón về / rời viện không hợp lệ (năm tối đa 2099).");
             if (admitDate != null && depDate.toLocalDate().isBefore(admitDate.toLocalDate())) {
-                throw new IllegalArgumentException("Ngày dự kiến đón về / rời viện phải bằng hoặc sau ngày đến / hẹn khám.");
+                throw new IllegalArgumentException("Ngày dự kiến đón về / rời viện phải bằng hoặc sau ngày dự kiến vào viện.");
             }
             header.append(" | Dự kiến rời viện: ").append(depDate.toLocalDate().toString());
+        }
+        if (preferredBedId != null) {
+            String bedLabel = null;
+            for (OptionItem bed : capacityDAO.findAvailableBeds()) {
+                if (bed.getId() == preferredBedId) {
+                    bedLabel = bed.getLabel();
+                    break;
+                }
+            }
+            if (bedLabel == null) {
+                throw new IllegalArgumentException("Phòng / giường bạn chọn hiện không còn trống. Vui lòng chọn giường khác hoặc để Quản lý sắp xếp.");
+            }
+            header.append(" | Giường mong muốn: #").append(preferredBedId)
+                    .append(" - ").append(bedLabel.replace("|", "-"));
         }
         return header.append("\n").append(cleanContent).toString();
     }
@@ -200,6 +216,27 @@ public class AdmissionFamilyService {
     public List<FamilyRequest> getFamilyRequests(int familyUserId, String typeFilter, String statusFilter)
             throws SQLException, ClassNotFoundException {
         return requestDAO.findByFamilyUserId(familyUserId, typeFilter, statusFilter);
+    }
+
+    public List<FamilyRequest> getFamilyRequests(int familyUserId, String typeFilter, String statusFilter,
+            String fromDateStr, String toDateStr) throws SQLException, ClassNotFoundException {
+        Date fromDate = parseOptionalFilterDate(fromDateStr, "Từ ngày không hợp lệ.");
+        Date toDate = parseOptionalFilterDate(toDateStr, "Đến ngày không hợp lệ.");
+        if (fromDate != null && toDate != null && fromDate.toLocalDate().isAfter(toDate.toLocalDate())) {
+            throw new IllegalArgumentException("Mốc 'Đến ngày' phải bằng hoặc sau 'Từ ngày'.");
+        }
+        return requestDAO.findByFamilyUserId(familyUserId, typeFilter, statusFilter, fromDate, toDate);
+    }
+
+    private static Date parseOptionalFilterDate(String raw, String errMsg) {
+        if (raw == null || raw.trim().isEmpty()) {
+            return null;
+        }
+        try {
+            return Date.valueOf(LocalDate.parse(raw.trim()));
+        } catch (DateTimeParseException e) {
+            throw new IllegalArgumentException(errMsg);
+        }
     }
 
     // ==================== B3: MANAGER QUEUE ====================
@@ -563,7 +600,7 @@ public class AdmissionFamilyService {
         }
         String trimmed = val.trim();
         if (!trimmed.matches("^\\d{4}-\\d{2}-\\d{2}$")) {
-            throw new IllegalArgumentException("Ngày hẹn khám không đúng định dạng (năm phải gồm 4 chữ số).");
+            throw new IllegalArgumentException("Ngày dự kiến không đúng định dạng (năm phải gồm 4 chữ số).");
         }
         LocalDate local;
         try {
@@ -572,7 +609,7 @@ public class AdmissionFamilyService {
             throw new IllegalArgumentException(message);
         }
         if (local.isBefore(LocalDate.now())) {
-            throw new IllegalArgumentException("Ngày hẹn khám không được trước ngày hôm nay.");
+            throw new IllegalArgumentException("Ngày dự kiến không được trước ngày hôm nay.");
         }
         if (local.getYear() > 2099) {
             throw new IllegalArgumentException(message);

@@ -13,10 +13,9 @@
     <main class="flex-grow-1 p-4 dscc-main">
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
             <div>
-                <h4 class="fw-bold text-primary mb-1">
+                <h4 class="fw-bold text-primary mb-0">
                     HỒ SƠ BỆNH NHÂN: <c:out value="${patient.fullName}" /> (<c:out value="${patient.patientCode}" />)
                 </h4>
-                <p class="text-muted mb-0">Cập nhật thông tin hành chính, mức độ sa sút trí tuệ, trạng thái nội trú và liên kết tài khoản Family.</p>
             </div>
             <a href="${pageContext.request.contextPath}${basePath}" class="btn btn-outline-secondary">
                 <i class="bi bi-arrow-left me-1"></i>Quay lại danh sách

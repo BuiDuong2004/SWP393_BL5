@@ -14,8 +14,7 @@
     <main class="flex-grow-1 p-4 dscc-main">
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
             <div>
-                <h4 class="fw-bold text-primary mb-1">ĐÁNH GIÁ &amp; QUYẾT ĐỊNH TIẾP NHẬN</h4>
-                <p class="text-muted mb-0">Kiểm tra sức chứa thực tế (giường + nhân lực Caregiver), xem đánh giá Bác sĩ và quyết định tiếp nhận.</p>
+                <h4 class="fw-bold text-primary mb-0">ĐÁNH GIÁ &amp; QUYẾT ĐỊNH TIẾP NHẬN</h4>
             </div>
             <div class="d-flex gap-2">
                 <a href="${pageContext.request.contextPath}/manager/care-requests" class="btn btn-outline-primary">
@@ -30,15 +29,8 @@
         <c:if test="${param.msg == 'approved'}">
             <div class="alert alert-success alert-dismissible fade show mb-4">
                 <i class="bi bi-check-circle-fill me-2"></i>
-                Đã phê duyệt tiếp nhận, tạo hồ sơ bệnh nhân &amp; liên kết Family!
+                Đã tiếp nhận người cao tuổi, tạo hồ sơ &amp; xếp giường thành công!
                 <a href="${pageContext.request.contextPath}/manager/patients?id=${param.patientId}" class="alert-link ms-2">Xem hồ sơ vừa tạo &rarr;</a>
-                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng"></button>
-            </div>
-        </c:if>
-        <c:if test="${param.msg == 'outpatient'}">
-            <div class="alert alert-info alert-dismissible fade show mb-4">
-                <i class="bi bi-check-circle-fill me-2"></i>
-                Đã chốt tư vấn <strong>Không nhập nội trú</strong> và gửi kết quả khám về cho Family!
                 <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng"></button>
             </div>
         </c:if>
@@ -71,7 +63,7 @@
                 <div class="col-sm-6 col-xl-3">
                     <div class="stat-card">
                         <div>
-                            <div class="text-muted small fw-semibold">Bệnh nhân nội trú</div>
+                            <div class="text-muted small fw-semibold">Đang lưu trú tại viện</div>
                             <div class="fs-4 fw-bold text-info">${capacity.activePatients}</div>
                             <small class="text-muted">Định mức Caregiver: ${capacity.caregiverSlots}</small>
                         </div>
@@ -136,7 +128,7 @@
                             <tr>
                                 <th>Trạng thái</th>
                                 <th>Người bệnh &amp; Gia đình</th>
-                                <th>Đánh giá của Bác sĩ</th>
+                                <th>Nội dung &amp; Tiền sử</th>
                                 <th>Kết quả / Phản hồi</th>
                                 <th class="text-end">Quyết định</th>
                             </tr>
@@ -170,6 +162,11 @@
                                                         | Ngày đi: <strong><fmt:formatDate value="${req.expectedDepartureDate}" pattern="dd/MM/yyyy" /></strong>
                                                     </c:if>
                                                 </div>
+                                                <c:if test="${not empty req.preferredBedLabel}">
+                                                    <div class="small text-success">
+                                                        <i class="bi bi-door-open me-1"></i>Đặt trước: <strong><c:out value="${req.preferredBedLabel}" /></strong>
+                                                    </div>
+                                                </c:if>
                                                 <div class="small mt-1">Family: <strong><c:out value="${req.familyName}" /></strong> (<c:out value="${req.familyEmail}" />)</div>
                                                 <c:if test="${req.hasAttachment}">
                                                     <div class="mt-1">
@@ -181,37 +178,20 @@
                                                 </c:if>
                                             </td>
                                             <td>
-                                                <c:choose>
-                                                    <c:when test="${not empty req.assessmentNote}">
-                                                        <div class="small fw-semibold text-success">
-                                                            <c:out value="${req.doctorName}" />
-                                                            <c:if test="${req.assessedAt != null}">
-                                                                (<fmt:formatDate value="${req.assessedAt}" pattern="dd/MM/yyyy HH:mm" />)
-                                                            </c:if>
-                                                        </div>
+                                                <div class="fw-semibold text-dark"><c:out value="${req.title}" /></div>
+                                                <div class="small text-muted"><c:out value="${req.contentBody}" /></div>
+                                                <c:if test="${not empty req.assessmentNote}">
+                                                    <div class="border-top pt-1 mt-1 small">
+                                                        <span class="fw-semibold text-success">BS <c:out value="${req.doctorName}" />:</span>
                                                         <c:if test="${req.hasClinicalScores}">
-                                                            <div class="d-flex flex-wrap gap-1 my-1">
-                                                                <span class="badge bg-primary-subtle text-primary">${req.cognitiveLevel}</span>
-                                                                <c:if test="${req.mmseScore != null}">
-                                                                    <span class="badge bg-info-subtle text-info-emphasis">MMSE: ${req.mmseScore}/30</span>
-                                                                </c:if>
-                                                                <c:if test="${req.admissionAdvice == 'INPATIENT'}">
-                                                                    <span class="badge bg-success-subtle text-success">Đề xuất: Nội trú</span>
-                                                                </c:if>
-                                                                <c:if test="${req.admissionAdvice == 'OUTPATIENT'}">
-                                                                    <span class="badge bg-secondary-subtle text-secondary-emphasis">Đề xuất: Tại nhà</span>
-                                                                </c:if>
-                                                            </div>
+                                                            <span class="badge bg-primary-subtle text-primary">${req.cognitiveLevel}</span>
+                                                            <c:if test="${req.mmseScore != null}">
+                                                                <span class="badge bg-info-subtle text-info-emphasis">MMSE: ${req.mmseScore}/30</span>
+                                                            </c:if>
                                                         </c:if>
-                                                        <div class="small"><c:out value="${req.clinicalNoteBody}" /></div>
-                                                    </c:when>
-                                                    <c:otherwise>
-                                                        <span class="badge bg-warning-subtle text-warning-emphasis">Chưa có đánh giá của Bác sĩ</span>
-                                                        <c:if test="${not empty req.doctorName}">
-                                                            <div class="small text-muted mt-1">Đã giao BS: <c:out value="${req.doctorName}" /></div>
-                                                        </c:if>
-                                                    </c:otherwise>
-                                                </c:choose>
+                                                        <span><c:out value="${req.clinicalNoteBody}" /></span>
+                                                    </div>
+                                                </c:if>
                                             </td>
                                             <td class="small">
                                                 <c:if test="${not empty req.patientCode}">
@@ -231,11 +211,7 @@
                                                     <c:when test="${req.status != 'REJECTED' and req.status != 'RESOLVED' and req.status != 'CLOSED'}">
                                                         <button type="button" class="btn btn-sm btn-bm-primary"
                                                                 data-bs-toggle="modal" data-bs-target="#approveModal-${req.id}">
-                                                            <i class="bi bi-check2-circle me-1"></i>Ở nội trú
-                                                        </button>
-                                                        <button type="button" class="btn btn-sm btn-bm-teal"
-                                                                data-bs-toggle="modal" data-bs-target="#outpatientModal-${req.id}">
-                                                            Không nội trú
+                                                            <i class="bi bi-check2-circle me-1"></i>Duyệt tiếp nhận
                                                         </button>
                                                         <button type="button" class="btn btn-sm btn-outline-danger"
                                                                 data-bs-toggle="modal" data-bs-target="#rejectModal-${req.id}">
@@ -265,12 +241,12 @@
                                                                     Cần có giường trống (<code>bed AVAILABLE</code>) và nhân sự <code>CAREGIVER</code> còn tải trước khi phê duyệt.
                                                                 </div>
                                                             </c:if>
-                                                            <div class="border rounded p-3 mb-3 bg-light small">
-                                                                <div class="fw-semibold text-primary mb-2">
-                                                                    <i class="bi bi-clipboard2-pulse me-1"></i>Kết quả thăm khám chỉ số của Bác sĩ
-                                                                </div>
-                                                                <c:choose>
-                                                                    <c:when test="${req.hasClinicalScores}">
+                                                            <c:if test="${req.hasClinicalScores or not empty req.clinicalNoteBody}">
+                                                                <div class="border rounded p-3 mb-3 bg-light small">
+                                                                    <div class="fw-semibold text-primary mb-2">
+                                                                        <i class="bi bi-clipboard2-pulse me-1"></i>Đánh giá chuyên môn của Bác sĩ
+                                                                    </div>
+                                                                    <c:if test="${req.hasClinicalScores}">
                                                                         <div class="row g-2 mb-2">
                                                                             <div class="col-md-4"><span class="text-muted">Nhận thức:</span> <strong>${req.cognitiveLevel}</strong></div>
                                                                             <div class="col-md-4"><span class="text-muted">MMSE:</span> <strong>${req.mmseScore != null ? req.mmseScore : '--'}/30</strong></div>
@@ -279,33 +255,50 @@
                                                                             <div class="col-md-4"><span class="text-muted">Nguy cơ đi lạc:</span> <strong>${req.wanderingRisk}</strong></div>
                                                                             <div class="col-md-4"><span class="text-muted">Nguy cơ té ngã:</span> <strong>${req.fallRisk}</strong></div>
                                                                         </div>
-                                                                        <c:if test="${not empty req.clinicalNoteBody}">
-                                                                            <div class="border-top pt-2 text-success">
-                                                                                <strong>Kết luận BS:</strong> <c:out value="${req.clinicalNoteBody}" />
-                                                                            </div>
-                                                                        </c:if>
-                                                                    </c:when>
-                                                                    <c:otherwise>
-                                                                        <div class="text-warning-emphasis">
-                                                                            <i class="bi bi-exclamation-circle me-1"></i>
-                                                                            Bác sĩ chưa nhập các chỉ số thăm khám cho hồ sơ này. Nếu duyệt ngay, hệ thống sẽ áp dụng mức mặc định (<code>MODERATE / ASSISTED / PARTIAL / MEDIUM</code>) để tạo hồ sơ.
+                                                                    </c:if>
+                                                                    <c:if test="${not empty req.clinicalNoteBody}">
+                                                                        <div class="text-success">
+                                                                            <strong>Kết luận BS:</strong> <c:out value="${req.clinicalNoteBody}" />
                                                                         </div>
-                                                                        <c:if test="${not empty req.clinicalNoteBody}">
-                                                                            <div class="border-top pt-2 mt-2"><c:out value="${req.clinicalNoteBody}" /></div>
-                                                                        </c:if>
-                                                                    </c:otherwise>
-                                                                </c:choose>
-                                                            </div>
+                                                                    </c:if>
+                                                                </div>
+                                                            </c:if>
 
+                                                            <input type="hidden" name="capacityNote"
+                                                                   value="Giường trống: ${capacity != null ? capacity.freeBeds : 0}, Slot Caregiver: ${capacity != null ? capacity.freeCaregiverSlots : 0}">
                                                             <div class="row g-3">
+                                                                <c:set var="preferredStillFree" value="false" />
+                                                                <c:if test="${req.preferredBedId != null}">
+                                                                    <c:forEach var="b" items="${availableBeds}">
+                                                                        <c:if test="${req.preferredBedId == b.id}">
+                                                                            <c:set var="preferredStillFree" value="true" />
+                                                                        </c:if>
+                                                                    </c:forEach>
+                                                                </c:if>
                                                                 <div class="col-md-6">
-                                                                    <label class="form-label small fw-semibold">Xếp giường trống (<code>bed</code> AVAILABLE) *</label>
-                                                                    <select name="bedId" class="form-select" required>
-                                                                        <option value="">-- Chọn giường trống để bố trí --</option>
-                                                                        <c:forEach var="b" items="${availableBeds}">
-                                                                            <option value="${b.id}"><c:out value="${b.label}" /></option>
-                                                                        </c:forEach>
-                                                                    </select>
+                                                                    <label class="form-label small fw-semibold">Phòng / giường tiếp nhận *</label>
+                                                                    <c:choose>
+                                                                        <c:when test="${preferredStillFree}">
+                                                                            <input type="hidden" name="bedId" value="${req.preferredBedId}">
+                                                                            <div class="border rounded px-3 py-2 bg-success-subtle text-success small fw-semibold">
+                                                                                <i class="bi bi-door-open-fill me-1"></i><c:out value="${req.preferredBedLabel}" />
+                                                                            </div>
+                                                                            <div class="form-text text-success">Gia đình đã chọn trước phòng/giường này.</div>
+                                                                        </c:when>
+                                                                        <c:otherwise>
+                                                                            <select name="bedId" class="form-select" required>
+                                                                                <option value="">-- Chọn phòng / giường trống --</option>
+                                                                                <c:forEach var="b" items="${availableBeds}">
+                                                                                    <option value="${b.id}"><c:out value="${b.label}" /></option>
+                                                                                </c:forEach>
+                                                                            </select>
+                                                                            <c:if test="${req.preferredBedId != null}">
+                                                                                <div class="form-text text-warning-emphasis">
+                                                                                    Giường đặt trước (<c:out value="${req.preferredBedLabel}" />) vừa hết trống, vui lòng chọn giường khác.
+                                                                                </div>
+                                                                            </c:if>
+                                                                        </c:otherwise>
+                                                                    </c:choose>
                                                                 </div>
                                                                 <div class="col-md-6">
                                                                     <label class="form-label small fw-semibold">Quan hệ với Family *</label>
@@ -329,17 +322,9 @@
                                                                         </c:forEach>
                                                                     </select>
                                                                 </div>
-
-                                                                <div class="col-md-12">
-                                                                    <label class="form-label small fw-semibold">Ghi chú sức chứa</label>
-                                                                    <input type="text" name="capacityNote" class="form-control"
-                                                                           value="Giường trống: ${capacity != null ? capacity.freeBeds : 0}, Slot Caregiver: ${capacity != null ? capacity.freeCaregiverSlots : 0}">
-                                                                </div>
-                                                                <div class="col-md-12">
-                                                                    <label class="form-label small fw-semibold">Thông báo xác nhận gửi Family *</label>
-                                                                    <textarea name="responseMessage" rows="2" class="form-control" required>Hồ sơ tiếp nhận đã được chấp thuận. Gia đình có thể theo dõi tình trạng người thân tại Cổng Family.</textarea>
-                                                                </div>
                                                             </div>
+                                                            <input type="hidden" name="responseMessage"
+                                                                   value="Hồ sơ tiếp nhận đã được chấp thuận. Gia đình có thể theo dõi tình trạng người thân tại Cổng Family.">
                                                         </div>
                                                         <div class="modal-footer">
                                                             <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Hủy</button>
@@ -347,35 +332,6 @@
                                                                     ${capacity == null or capacity.canAdmitMore <= 0 ? 'disabled' : ''}>
                                                                 Xác nhận tiếp nhận &amp; Tạo hồ sơ
                                                             </button>
-                                                        </div>
-                                                    </form>
-                                                </div>
-                                            </div>
-                                        </div>
-
-                                        <!-- Modal Tư vấn không nhập nội trú (chăm sóc tại nhà) -->
-                                        <div class="modal fade" id="outpatientModal-${req.id}" tabindex="-1" aria-hidden="true">
-                                            <div class="modal-dialog">
-                                                <div class="modal-content">
-                                                    <form action="${pageContext.request.contextPath}/manager/admission" method="post">
-                                                        <input type="hidden" name="requestId" value="${req.id}">
-                                                        <input type="hidden" name="action" value="outpatient">
-                                                        <div class="modal-header">
-                                                            <h5 class="modal-title fw-bold text-primary">Tư vấn không nhập nội trú: <c:out value="${req.patientName}" /></h5>
-                                                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
-                                                        </div>
-                                                        <div class="modal-body">
-                                                            <p class="small text-muted mb-3">
-                                                                Sau khi nhận hồ sơ kết quả khám từ Bác sĩ và tư vấn cùng gia đình, chọn xác nhận nếu người bệnh <strong>không cần nhập nội trú</strong> (chăm sóc tại nhà, không xếp giường).
-                                                            </p>
-                                                            <div>
-                                                                <label class="form-label small fw-semibold">Nội dung tư vấn gửi Family *</label>
-                                                                <textarea name="responseMessage" rows="3" class="form-control" required>Đã hoàn tất thăm khám và tư vấn cùng gia đình. Người bệnh hiện không cần nhập nội trú, tiếp tục theo dõi và chăm sóc tại nhà theo hướng dẫn của Bác sĩ.</textarea>
-                                                            </div>
-                                                        </div>
-                                                        <div class="modal-footer">
-                                                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Đóng</button>
-                                                            <button type="submit" class="btn btn-bm-teal">Xác nhận không nhập nội trú</button>
                                                         </div>
                                                     </form>
                                                 </div>

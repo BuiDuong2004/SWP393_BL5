@@ -14,8 +14,7 @@
     <main class="flex-grow-1 p-4 dscc-main">
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
             <div>
-                <h4 class="fw-bold text-primary mb-1">ĐÁNH GIÁ TIẾP NHẬN &amp; TƯ VẤN GIA ĐÌNH</h4>
-                <p class="text-muted mb-0">Bác sĩ ghi đánh giá chuyên môn cho hồ sơ xin tiếp nhận và phản hồi câu hỏi / thay đổi hành vi.</p>
+                <h4 class="fw-bold text-primary mb-0">ĐÁNH GIÁ TIẾP NHẬN &amp; TƯ VẤN GIA ĐÌNH</h4>
             </div>
             <a href="${pageContext.request.contextPath}/doctor/patients" class="btn btn-bm-teal">
                 <i class="bi bi-file-medical-fill me-1"></i>Hồ sơ bệnh nhân
@@ -230,10 +229,10 @@
                                                                             </select>
                                                                         </div>
                                                                         <div class="col-12">
-                                                                            <label class="form-label small fw-semibold">Đề xuất sau khám gửi về Quản lý &amp; Gia đình *</label>
+                                                                            <label class="form-label small fw-semibold">Đánh giá điều kiện tiếp nhận vào viện dưỡng lão *</label>
                                                                             <select name="admissionAdvice" class="form-select" required>
-                                                                                <option value="INPATIENT" ${req.admissionAdvice != 'OUTPATIENT' ? 'selected' : ''}>Đề xuất nhập nội trú tại trung tâm (INPATIENT)</option>
-                                                                                <option value="OUTPATIENT" ${req.admissionAdvice == 'OUTPATIENT' ? 'selected' : ''}>Không cần nội trú — Tư vấn chăm sóc tại nhà (OUTPATIENT)</option>
+                                                                                <option value="INPATIENT" ${req.admissionAdvice != 'OUTPATIENT' ? 'selected' : ''}>Đủ điều kiện tiếp nhận vào viện dưỡng lão</option>
+                                                                                <option value="OUTPATIENT" ${req.admissionAdvice == 'OUTPATIENT' ? 'selected' : ''}>Chưa phù hợp / Cần gia đình theo dõi thêm</option>
                                                                             </select>
                                                                         </div>
                                                                     </div>
@@ -242,7 +241,7 @@
                                                             <div class="mb-3">
                                                                 <label class="form-label fw-semibold small">Kết quả khám / kết luận chuyên môn gửi về *</label>
                                                                 <textarea name="assessmentNote" rows="4" class="form-control" required
-                                                                          placeholder="VD: Kết quả khám MMSE, tình trạng sa sút trí tuệ, chỉ định chăm sóc nội trú hay theo dõi tại nhà..."><c:out value="${req.clinicalNoteBody}" /></textarea>
+                                                                          placeholder="VD: Kết quả khám MMSE, tình trạng sức khỏe, khả năng sinh hoạt và đề xuất mức độ chăm sóc tại viện..."><c:out value="${req.clinicalNoteBody}" /></textarea>
                                                             </div>
                                                             <c:if test="${req.requestType != 'ADMISSION'}">
                                                                 <div class="row g-3">

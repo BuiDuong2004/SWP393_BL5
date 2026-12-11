@@ -68,7 +68,7 @@ public class CapacityDAO {
                 ResultSet rs = ps.executeQuery()) {
             while (rs.next()) {
                 String floor = rs.getObject("floor_no") == null ? "" : ("Tầng " + rs.getInt("floor_no") + " - ");
-                String label = floor + rs.getString("room_name") + " (" + rs.getString("room_code") + ") - Giường " + rs.getString("bed_number");
+                String label = floor + rs.getString("room_name") + " - Giường " + rs.getString("bed_number");
                 list.add(new OptionItem(rs.getInt("id"), rs.getString("room_code"), label, rs.getString("bed_number"), null));
             }
         }
@@ -88,12 +88,17 @@ public class CapacityDAO {
             }
             placeholders.append("?");
         }
-        String sql = "SELECT vw.staff_id, vw.full_name, vw.role, vw.max_patients, vw.current_patients, st.user_id "
-                + "FROM v_staff_workload vw "
-                + "JOIN staff st ON vw.staff_id = st.id "
+        String sql = "SELECT st.id AS staff_id, u.full_name, r.role_name AS role, st.max_patients, "
+                + "COUNT(pa.id) AS current_patients, st.user_id "
+                + "FROM staff st "
                 + "JOIN users u ON st.user_id = u.user_id "
-                + "WHERE u.status = 'ACTIVE' AND vw.role IN (" + placeholders + ") "
-                + "ORDER BY vw.role ASC, vw.current_patients ASC, vw.full_name ASC";
+                + "JOIN roles r ON u.role_id = r.role_id "
+                + "LEFT JOIN patient_assignment pa ON pa.staff_id = st.id "
+                + "  AND pa.to_date IS NULL AND pa.assign_type = r.role_name "
+                + "WHERE st.employment_status = 'WORKING' AND u.status = 'ACTIVE' "
+                + "  AND r.role_name IN (" + placeholders + ") "
+                + "GROUP BY st.id, u.full_name, r.role_name, st.max_patients, st.user_id "
+                + "ORDER BY r.role_name ASC, current_patients ASC, u.full_name ASC";
         try (Connection conn = DBContext.getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
             for (int i = 0; i < roles.length; i++) {
                 ps.setString(i + 1, roles[i]);
