@@ -52,9 +52,14 @@
             <div class="col-lg-7">
                 <div class="card-medical">
                     <div class="card-medical-header">
-                        <span><i class="bi bi-file-medical-fill me-2"></i>THÔNG TIN HỒ SƠ &amp; LÂM SÀNG</span>
+                        <span><i class="bi bi-person-vcard-fill me-2"></i>THÔNG TIN HÀNH CHÍNH BỆNH NHÂN</span>
                         <span class="badge ${patient.admissionStatus == 'ADMITTED' ? 'bg-success-subtle text-success' : 'bg-secondary-subtle text-secondary-emphasis'}">
-                            <c:out value="${patient.admissionStatus}" />
+                            <c:choose>
+                                <c:when test="${patient.admissionStatus == 'ADMITTED'}">Đang nội trú</c:when>
+                                <c:when test="${patient.admissionStatus == 'DISCHARGED'}">Đã xuất viện</c:when>
+                                <c:when test="${patient.admissionStatus == 'DECEASED'}">Đã mất</c:when>
+                                <c:otherwise><c:out value="${patient.admissionStatus}" /></c:otherwise>
+                            </c:choose>
                         </span>
                     </div>
                     <div class="p-4">
@@ -92,91 +97,28 @@
                                 <div class="col-md-3">
                                     <label class="form-label small fw-semibold">Giới tính</label>
                                     <select name="gender" class="form-select">
-                                        <option value="M" ${patient.gender == 'M' ? 'selected' : ''}>Nam (M)</option>
-                                        <option value="F" ${patient.gender == 'F' ? 'selected' : ''}>Nữ (F)</option>
-                                        <option value="O" ${patient.gender == 'O' ? 'selected' : ''}>Khác (O)</option>
+                                        <option value="M" ${patient.gender == 'M' ? 'selected' : ''}>Nam</option>
+                                        <option value="F" ${patient.gender == 'F' ? 'selected' : ''}>Nữ</option>
+                                        <option value="O" ${patient.gender == 'O' ? 'selected' : ''}>Khác</option>
                                     </select>
                                 </div>
 
                                 <div class="col-md-4">
                                     <label class="form-label small fw-semibold">CCCD / CMND</label>
-                                    <input type="text" name="idCardNo" class="form-control" value="<c:out value='${patient.idCardNo}' />">
+                                    <input type="text" name="idCardNo" class="form-control" maxlength="12" inputmode="numeric" value="<c:out value='${patient.idCardNo}' />" placeholder="12 chữ số">
                                 </div>
                                 <div class="col-md-8">
                                     <label class="form-label small fw-semibold">Địa chỉ</label>
-                                    <input type="text" name="address" class="form-control" value="<c:out value='${patient.address}' />">
+                                    <input type="text" name="address" class="form-control" maxlength="255" value="<c:out value='${patient.address}' />" placeholder="Địa chỉ thường trú / liên hệ">
                                 </div>
 
                                 <div class="col-md-4">
                                     <label class="form-label small fw-semibold">Trạng thái nội trú</label>
                                     <select name="admissionStatus" class="form-select">
-                                        <option value="ADMITTED" ${patient.admissionStatus == 'ADMITTED' ? 'selected' : ''}>ADMITTED (Nội trú)</option>
-                                        <option value="DISCHARGED" ${patient.admissionStatus == 'DISCHARGED' ? 'selected' : ''}>DISCHARGED (Xuất viện)</option>
-                                        <option value="DECEASED" ${patient.admissionStatus == 'DECEASED' ? 'selected' : ''}>DECEASED (Đã mất)</option>
+                                        <option value="ADMITTED" ${patient.admissionStatus == 'ADMITTED' ? 'selected' : ''}>Đang nội trú</option>
+                                        <option value="DISCHARGED" ${patient.admissionStatus == 'DISCHARGED' ? 'selected' : ''}>Đã xuất viện</option>
+                                        <option value="DECEASED" ${patient.admissionStatus == 'DECEASED' ? 'selected' : ''}>Đã mất</option>
                                     </select>
-                                </div>
-                                <div class="col-md-4">
-                                    <label class="form-label small fw-semibold">Mức độ nhận thức</label>
-                                    <select name="cognitiveLevel" class="form-select">
-                                        <option value="MILD" ${patient.cognitiveLevel == 'MILD' ? 'selected' : ''}>MILD (Nhẹ)</option>
-                                        <option value="MODERATE" ${patient.cognitiveLevel == 'MODERATE' ? 'selected' : ''}>MODERATE (Trung bình)</option>
-                                        <option value="SEVERE" ${patient.cognitiveLevel == 'SEVERE' ? 'selected' : ''}>SEVERE (Nặng)</option>
-                                    </select>
-                                </div>
-                                <div class="col-md-4">
-                                    <label class="form-label small fw-semibold">Điểm MMSE (0-30)</label>
-                                    <input type="number" name="mmseScore" min="0" max="30" class="form-control" value="${patient.mmseScore}">
-                                </div>
-
-                                <div class="col-md-3">
-                                    <label class="form-label small fw-semibold">Di chuyển</label>
-                                    <select name="mobilityLevel" class="form-select">
-                                        <option value="INDEPENDENT" ${patient.mobilityLevel == 'INDEPENDENT' ? 'selected' : ''}>INDEPENDENT</option>
-                                        <option value="ASSISTED" ${patient.mobilityLevel == 'ASSISTED' ? 'selected' : ''}>ASSISTED</option>
-                                        <option value="WHEELCHAIR" ${patient.mobilityLevel == 'WHEELCHAIR' ? 'selected' : ''}>WHEELCHAIR</option>
-                                        <option value="BEDRIDDEN" ${patient.mobilityLevel == 'BEDRIDDEN' ? 'selected' : ''}>BEDRIDDEN</option>
-                                    </select>
-                                </div>
-                                <div class="col-md-3">
-                                    <label class="form-label small fw-semibold">Tự chăm sóc</label>
-                                    <select name="selfCareLevel" class="form-select">
-                                        <option value="INDEPENDENT" ${patient.selfCareLevel == 'INDEPENDENT' ? 'selected' : ''}>INDEPENDENT</option>
-                                        <option value="PARTIAL" ${patient.selfCareLevel == 'PARTIAL' ? 'selected' : ''}>PARTIAL</option>
-                                        <option value="FULL_ASSISTANCE" ${patient.selfCareLevel == 'FULL_ASSISTANCE' ? 'selected' : ''}>FULL_ASSISTANCE</option>
-                                    </select>
-                                </div>
-                                <div class="col-md-3">
-                                    <label class="form-label small fw-semibold">Nguy cơ đi lạc</label>
-                                    <select name="wanderingRisk" class="form-select">
-                                        <option value="LOW" ${patient.wanderingRisk == 'LOW' ? 'selected' : ''}>LOW</option>
-                                        <option value="MEDIUM" ${patient.wanderingRisk == 'MEDIUM' ? 'selected' : ''}>MEDIUM</option>
-                                        <option value="HIGH" ${patient.wanderingRisk == 'HIGH' ? 'selected' : ''}>HIGH</option>
-                                    </select>
-                                </div>
-                                <div class="col-md-3">
-                                    <label class="form-label small fw-semibold">Nguy cơ té ngã</label>
-                                    <select name="fallRisk" class="form-select">
-                                        <option value="LOW" ${patient.fallRisk == 'LOW' ? 'selected' : ''}>LOW</option>
-                                        <option value="MEDIUM" ${patient.fallRisk == 'MEDIUM' ? 'selected' : ''}>MEDIUM</option>
-                                        <option value="HIGH" ${patient.fallRisk == 'HIGH' ? 'selected' : ''}>HIGH</option>
-                                    </select>
-                                </div>
-
-                                <div class="col-md-6">
-                                    <label class="form-label small fw-semibold">Tiền sử bệnh lý</label>
-                                    <textarea name="medicalHistory" rows="2" class="form-control"><c:out value="${patient.medicalHistory}" /></textarea>
-                                </div>
-                                <div class="col-md-6">
-                                    <label class="form-label small fw-semibold">Dị ứng</label>
-                                    <textarea name="allergies" rows="2" class="form-control"><c:out value="${patient.allergies}" /></textarea>
-                                </div>
-                                <div class="col-md-6">
-                                    <label class="form-label small fw-semibold">Thói quen ăn uống</label>
-                                    <textarea name="dietHabits" rows="2" class="form-control"><c:out value="${patient.dietHabits}" /></textarea>
-                                </div>
-                                <div class="col-md-6">
-                                    <label class="form-label small fw-semibold">Sở thích / Thói quen sinh hoạt</label>
-                                    <textarea name="hobbies" rows="2" class="form-control"><c:out value="${patient.hobbies}" /></textarea>
                                 </div>
                             </div>
 
@@ -209,8 +151,8 @@
                             </strong>
                         </div>
                         <div class="mb-2"><span class="text-muted">Bác sĩ:</span> <strong class="ms-1"><c:out value="${not empty patient.doctorName ? patient.doctorName : 'Chưa phân công'}" /></strong></div>
-                        <div class="mb-2"><span class="text-muted">Điều dưỡng:</span> <strong class="ms-1"><c:out value="${not empty patient.nurseName ? patient.nurseName : 'Chưa phân công'}" /></strong></div>
-                        <div><span class="text-muted">Caregiver:</span> <strong class="ms-1"><c:out value="${not empty patient.caregiverName ? patient.caregiverName : 'Chưa phân công'}" /></strong></div>
+                        <div class="mb-2"><span class="text-muted">Y tá:</span> <strong class="ms-1"><c:out value="${not empty patient.nurseName ? patient.nurseName : 'Chưa phân công'}" /></strong></div>
+                        <div><span class="text-muted">Nhân viên chăm sóc:</span> <strong class="ms-1"><c:out value="${not empty patient.caregiverName ? patient.caregiverName : 'Chưa phân công'}" /></strong></div>
                     </div>
                 </div>
 
@@ -236,7 +178,16 @@
                                                     </c:if>
                                                 </div>
                                                 <div class="text-muted"><c:out value="${fl.relationship}" /> &bull; <c:out value="${fl.familyEmail}" /></div>
-                                                <div class="text-muted">Thông báo: <span class="badge bg-light text-dark">${fl.notifyLevel}</span></div>
+                                                <div class="text-muted">Thông báo:
+                                                    <span class="badge bg-light text-dark">
+                                                        <c:choose>
+                                                            <c:when test="${fl.notifyLevel == 'ALL'}">Tất cả</c:when>
+                                                            <c:when test="${fl.notifyLevel == 'INCIDENT_ONLY'}">Chỉ sự cố</c:when>
+                                                            <c:when test="${fl.notifyLevel == 'NONE'}">Không nhận</c:when>
+                                                            <c:otherwise><c:out value="${fl.notifyLevel}" /></c:otherwise>
+                                                        </c:choose>
+                                                    </span>
+                                                </div>
                                             </div>
                                             <form action="${pageContext.request.contextPath}${basePath}" method="post" class="m-0">
                                                 <input type="hidden" name="action" value="unlinkFamily">
@@ -259,7 +210,7 @@
                             <div class="fw-semibold small text-primary mb-2">Thêm / Cập nhật liên kết Family</div>
                             <div class="mb-2">
                                 <select name="familyUserId" class="form-select form-select-sm" required>
-                                    <option value="">-- Chọn tài khoản Family (ACTIVE) --</option>
+                                    <option value="">-- Chọn tài khoản gia đình --</option>
                                     <c:forEach var="fu" items="${familyUsers}">
                                         <option value="${fu.id}"><c:out value="${fu.label}" /> (<c:out value="${fu.code}" />)</option>
                                     </c:forEach>
@@ -271,9 +222,9 @@
                                 </div>
                                 <div class="col-6">
                                     <select name="notifyLevel" class="form-select form-select-sm">
-                                        <option value="ALL">ALL (Tất cả)</option>
-                                        <option value="INCIDENT_ONLY">INCIDENT_ONLY</option>
-                                        <option value="NONE">NONE</option>
+                                        <option value="ALL">Tất cả thông báo</option>
+                                        <option value="INCIDENT_ONLY">Chỉ báo sự cố</option>
+                                        <option value="NONE">Không nhận</option>
                                     </select>
                                 </div>
                             </div>

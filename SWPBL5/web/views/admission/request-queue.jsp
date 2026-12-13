@@ -16,9 +16,6 @@
             <div>
                 <h4 class="fw-bold text-primary mb-0">HÀNG ĐỢI YÊU CẦU GIA ĐÌNH</h4>
             </div>
-            <a href="${pageContext.request.contextPath}/manager/admission" class="btn btn-bm-primary">
-                <i class="bi bi-person-plus-fill me-1"></i>Quyết định tiếp nhận
-            </a>
         </div>
 
         <c:if test="${param.msg == 'updated'}">
@@ -40,40 +37,36 @@
             <div class="alert alert-danger mb-4"><c:out value="${error}" /></div>
         </c:if>
 
-        <!-- Thanh tóm tắt sức chứa v_admission_capacity -->
-        <c:if test="${capacity != null}">
-            <div class="row g-3 mb-4">
-                <div class="col-md-4">
-                    <div class="stat-card">
-                        <div>
-                            <div class="text-muted small fw-semibold">Giường trống</div>
-                            <div class="fs-4 fw-bold text-primary">${capacity.freeBeds} / ${capacity.totalBeds}</div>
-                        </div>
-                        <span class="stat-card-icon bg-primary-subtle text-primary"><i class="bi bi-hospital"></i></span>
+        <!-- Thống kê số lượng yêu cầu gia đình -->
+        <div class="row g-3 mb-4">
+            <div class="col-md-4">
+                <div class="stat-card">
+                    <div>
+                        <div class="text-muted small fw-semibold">Mới gửi</div>
+                        <div class="fs-4 fw-bold text-primary">${submittedCount != null ? submittedCount : 0} yêu cầu</div>
                     </div>
-                </div>
-                <div class="col-md-4">
-                    <div class="stat-card">
-                        <div>
-                            <div class="text-muted small fw-semibold">Slot Caregiver còn trống</div>
-                            <div class="fs-4 fw-bold text-success">${capacity.freeCaregiverSlots} / ${capacity.caregiverSlots}</div>
-                        </div>
-                        <span class="stat-card-icon bg-success-subtle text-success"><i class="bi bi-people"></i></span>
-                    </div>
-                </div>
-                <div class="col-md-4">
-                    <div class="stat-card">
-                        <div>
-                            <div class="text-muted small fw-semibold">Tiếp nhận thêm tối đa</div>
-                            <div class="fs-4 fw-bold ${capacity.canAdmitMore > 0 ? 'text-success' : 'text-danger'}">${capacity.canAdmitMore} bệnh nhân</div>
-                        </div>
-                        <span class="stat-card-icon ${capacity.canAdmitMore > 0 ? 'bg-success-subtle text-success' : 'bg-danger-subtle text-danger'}">
-                            <i class="bi bi-check2-square"></i>
-                        </span>
-                    </div>
+                    <span class="stat-card-icon bg-primary-subtle text-primary"><i class="bi bi-inbox-fill"></i></span>
                 </div>
             </div>
-        </c:if>
+            <div class="col-md-4">
+                <div class="stat-card">
+                    <div>
+                        <div class="text-muted small fw-semibold">Đang xử lý</div>
+                        <div class="fs-4 fw-bold text-warning-emphasis">${inProgressCount != null ? inProgressCount : 0} yêu cầu</div>
+                    </div>
+                    <span class="stat-card-icon bg-warning-subtle text-warning-emphasis"><i class="bi bi-hourglass-split"></i></span>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="stat-card">
+                    <div>
+                        <div class="text-muted small fw-semibold">Đã phản hồi</div>
+                        <div class="fs-4 fw-bold text-success">${resolvedCount != null ? resolvedCount : 0} yêu cầu</div>
+                    </div>
+                    <span class="stat-card-icon bg-success-subtle text-success"><i class="bi bi-check2-circle"></i></span>
+                </div>
+            </div>
+        </div>
 
         <div class="card-medical">
             <div class="card-medical-header">
@@ -92,7 +85,6 @@
                         <label class="form-label small fw-medium mb-1">Loại yêu cầu</label>
                         <select name="filterType" class="form-select form-select-sm">
                             <option value="">Tất cả loại</option>
-                            <option value="ADMISSION" ${filterType == 'ADMISSION' ? 'selected' : ''}>Xin tiếp nhận</option>
                             <option value="CARE_REQUEST" ${filterType == 'CARE_REQUEST' ? 'selected' : ''}>Yêu cầu chăm sóc</option>
                             <option value="QUESTION" ${filterType == 'QUESTION' ? 'selected' : ''}>Câu hỏi</option>
                             <option value="BEHAVIOR_CHANGE" ${filterType == 'BEHAVIOR_CHANGE' ? 'selected' : ''}>Thay đổi hành vi</option>
@@ -103,13 +95,9 @@
                         <select name="filterStatus" class="form-select form-select-sm">
                             <option value="">Tất cả trạng thái</option>
                             <option value="SUBMITTED" ${filterStatus == 'SUBMITTED' ? 'selected' : ''}>Mới gửi</option>
-                            <option value="RECEIVED" ${filterStatus == 'RECEIVED' ? 'selected' : ''}>Đã tiếp nhận</option>
-                            <option value="ASSESSING" ${filterStatus == 'ASSESSING' ? 'selected' : ''}>Đang đánh giá</option>
-                            <option value="IN_PROGRESS" ${filterStatus == 'IN_PROGRESS' ? 'selected' : ''}>Đang xử lý</option>
-                            <option value="ACCEPTED" ${filterStatus == 'ACCEPTED' ? 'selected' : ''}>Đã chấp nhận</option>
+                            <option value="ACTIVE" ${filterStatus == 'ACTIVE' ? 'selected' : ''}>Đang xử lý</option>
                             <option value="RESOLVED" ${filterStatus == 'RESOLVED' ? 'selected' : ''}>Đã phản hồi</option>
-                            <option value="REJECTED" ${filterStatus == 'REJECTED' ? 'selected' : ''}>Từ chối</option>
-                            <option value="CLOSED" ${filterStatus == 'CLOSED' ? 'selected' : ''}>Đã đóng</option>
+                            <option value="ENDED" ${filterStatus == 'ENDED' ? 'selected' : ''}>Từ chối / Đã đóng</option>
                         </select>
                     </div>
                     <div class="col-md-2 d-flex gap-1">
@@ -165,22 +153,7 @@
                                             </td>
                                             <td>
                                                 <div class="fw-bold"><c:out value="${req.title}" /></div>
-                                                <c:if test="${req.requestType == 'ADMISSION'}">
-                                                    <div class="small text-primary">
-                                                        BN: <strong><c:out value="${req.patientName}" /></strong> (<fmt:formatDate value="${req.patientDob}" pattern="dd/MM/yyyy" />)
-                                                        <c:if test="${req.desiredAdmitDate != null}">
-                                                            | Ngày vào: <strong><fmt:formatDate value="${req.desiredAdmitDate}" pattern="dd/MM/yyyy" /></strong>
-                                                        </c:if>
-                                                        | <span>${req.stayType == 'SHORT_TERM' ? 'Ngắn ngày' : 'Ở lâu dài'}</span>
-                                                        <c:if test="${req.expectedDepartureDate != null}">
-                                                            | Ngày đi: <strong><fmt:formatDate value="${req.expectedDepartureDate}" pattern="dd/MM/yyyy" /></strong>
-                                                        </c:if>
-                                                        <c:if test="${not empty req.preferredBedLabel}">
-                                                            | Đặt trước: <strong><c:out value="${req.preferredBedLabel}" /></strong>
-                                                        </c:if>
-                                                    </div>
-                                                </c:if>
-                                                <c:if test="${not empty req.linkedPatientName and req.requestType != 'ADMISSION'}">
+                                                <c:if test="${not empty req.linkedPatientName}">
                                                     <div class="small text-primary">
                                                         BN: <strong><c:out value="${req.linkedPatientName}" /></strong> (<c:out value="${req.patientCode}" />)
                                                     </div>
@@ -202,32 +175,17 @@
                                                 <c:if test="${not empty req.assignedStaffName}">
                                                     <div><i class="bi bi-person-badge text-teal me-1"></i>NV: <strong><c:out value="${req.assignedStaffName}" /></strong></div>
                                                 </c:if>
-                                                <c:if test="${not empty req.capacityNote}">
-                                                    <div class="text-muted">Sức chứa: <c:out value="${req.capacityNote}" /></div>
-                                                </c:if>
                                                 <c:if test="${not empty req.assessmentNote}">
                                                     <div class="text-success mt-1"><i class="bi bi-clipboard-check me-1"></i>BS đã ghi đánh giá</div>
                                                 </c:if>
                                             </td>
                                             <td class="text-end text-nowrap">
-                                                <c:choose>
-                                                    <c:when test="${req.status == 'ACCEPTED' and req.patientId != null}">
-                                                        <a href="${pageContext.request.contextPath}/manager/patients?id=${req.patientId}" class="btn btn-sm btn-outline-success">
-                                                            <i class="bi bi-person-vcard me-1"></i>Xem hồ sơ
-                                                        </a>
-                                                    </c:when>
-                                                    <c:when test="${req.status != 'ACCEPTED' and req.status != 'REJECTED' and req.status != 'CLOSED'}">
-                                                        <button type="button" class="btn btn-sm btn-bm-teal"
-                                                                data-bs-toggle="modal" data-bs-target="#assignModal-${req.id}">
-                                                            <i class="bi bi-sliders2-vertical me-1"></i>Xử lý yêu cầu
-                                                        </button>
-                                                        <c:if test="${req.requestType == 'ADMISSION'}">
-                                                            <a href="${pageContext.request.contextPath}/manager/admission" class="btn btn-sm btn-outline-primary">
-                                                                Quyết định tiếp nhận
-                                                            </a>
-                                                        </c:if>
-                                                    </c:when>
-                                                </c:choose>
+                                                <c:if test="${req.status != 'ACCEPTED' and req.status != 'REJECTED' and req.status != 'CLOSED'}">
+                                                    <button type="button" class="btn btn-sm btn-bm-teal"
+                                                            data-bs-toggle="modal" data-bs-target="#assignModal-${req.id}">
+                                                        <i class="bi bi-sliders2-vertical me-1"></i>Xử lý yêu cầu
+                                                    </button>
+                                                </c:if>
                                             </td>
                                         </tr>
 
@@ -251,11 +209,8 @@
                                                                 <div class="col-12">
                                                                     <label class="form-label fw-semibold small">Trạng thái mới</label>
                                                                     <select name="nextStatus" class="form-select">
-                                                                        <option value="RECEIVED" ${req.status == 'RECEIVED' ? 'selected' : ''}>RECEIVED (Đã tiếp nhận hồ sơ)</option>
-                                                                        <option value="ASSESSING" ${req.requestType == 'ADMISSION' or req.status == 'ASSESSING' ? 'selected' : ''}>ASSESSING (Chuyển Bác sĩ đánh giá)</option>
-                                                                        <option value="IN_PROGRESS" ${req.status == 'IN_PROGRESS' ? 'selected' : ''}>IN_PROGRESS (Đang xử lý)</option>
-                                                                        <option value="RESOLVED" ${req.status == 'RESOLVED' ? 'selected' : ''}>RESOLVED (Hoàn tất tư vấn / Phản hồi)</option>
-                                                                        <option value="CLOSED">CLOSED (Đóng yêu cầu &mdash; kết thúc)</option>
+                                                                        <option value="IN_PROGRESS" ${req.status == 'SUBMITTED' or req.status == 'RECEIVED' or req.status == 'IN_PROGRESS' ? 'selected' : ''}>Đang xử lý</option>
+                                                                        <option value="RESOLVED" ${req.status == 'RESOLVED' ? 'selected' : ''}>Đã phản hồi</option>
                                                                     </select>
                                                                 </div>
                                                                 <div class="col-md-6">

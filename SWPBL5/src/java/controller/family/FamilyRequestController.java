@@ -76,6 +76,8 @@ public class FamilyRequestController extends HttpServlet {
         String patientName = request.getParameter("patientName");
         String patientDob = request.getParameter("patientDob");
         String patientGender = request.getParameter("patientGender");
+        String idCardNo = request.getParameter("idCardNo");
+        String address = request.getParameter("address");
         String desiredAdmitDate = request.getParameter("desiredAdmitDate");
         String stayType = request.getParameter("stayType");
         String expectedDepartureDate = request.getParameter("expectedDepartureDate");
@@ -87,7 +89,8 @@ public class FamilyRequestController extends HttpServlet {
             Part pdfPart = safeGetPart(request, "medicalFile");
             int createdId = service.submitFamilyRequest(
                     currentUser.getUserId(), requestType, patientId,
-                    patientName, patientDob, patientGender, desiredAdmitDate, stayType, expectedDepartureDate,
+                    patientName, patientDob, patientGender, idCardNo, address,
+                    desiredAdmitDate, stayType, expectedDepartureDate,
                     preferredBedId, title, content, pdfPart
             );
             response.sendRedirect(response.encodeRedirectURL(
@@ -123,6 +126,8 @@ public class FamilyRequestController extends HttpServlet {
                         request.getParameter("patientName"),
                         request.getParameter("patientDob"),
                         request.getParameter("patientGender"),
+                        request.getParameter("idCardNo"),
+                        request.getParameter("address"),
                         request.getParameter("desiredAdmitDate"),
                         request.getParameter("stayType"),
                         request.getParameter("expectedDepartureDate"),

@@ -195,25 +195,27 @@ public class CapacityDAO {
                 String patientCode = generateNextPatientCode(conn);
                 int newPatientId;
                 String insertPatientSql = "INSERT INTO patient "
-                        + "(patient_code, full_name, date_of_birth, gender, admission_status, admitted_at, "
+                        + "(patient_code, full_name, date_of_birth, gender, id_card_no, address, admission_status, admitted_at, "
                         + "cognitive_level, mmse_score, medical_history, mobility_level, self_care_level, wandering_risk, fall_risk) "
-                        + "VALUES (?, ?, ?, ?, 'ADMITTED', NOW(), ?, ?, ?, ?, ?, ?, ?)";
+                        + "VALUES (?, ?, ?, ?, ?, ?, 'ADMITTED', NOW(), ?, ?, ?, ?, ?, ?, ?)";
                 try (PreparedStatement ps = conn.prepareStatement(insertPatientSql, Statement.RETURN_GENERATED_KEYS)) {
                     ps.setString(1, patientCode);
                     ps.setString(2, req.getPatientName());
                     ps.setDate(3, req.getPatientDob());
                     ps.setString(4, req.getPatientGender() == null ? "O" : req.getPatientGender());
-                    ps.setString(5, cognitiveLevel);
+                    setNullableString(ps, 5, req.getIdCardNo());
+                    setNullableString(ps, 6, req.getAddress());
+                    ps.setString(7, cognitiveLevel);
                     if (mmseScore == null) {
-                        ps.setNull(6, Types.INTEGER);
+                        ps.setNull(8, Types.INTEGER);
                     } else {
-                        ps.setInt(6, mmseScore);
+                        ps.setInt(8, mmseScore);
                     }
-                    ps.setString(7, req.getContentBody());
-                    ps.setString(8, mobilityLevel);
-                    ps.setString(9, selfCareLevel);
-                    ps.setString(10, wanderingRisk);
-                    ps.setString(11, fallRisk);
+                    ps.setString(9, req.getContentBody());
+                    ps.setString(10, mobilityLevel);
+                    ps.setString(11, selfCareLevel);
+                    ps.setString(12, wanderingRisk);
+                    ps.setString(13, fallRisk);
                     ps.executeUpdate();
                     try (ResultSet keys = ps.getGeneratedKeys()) {
                         if (!keys.next()) {
@@ -335,6 +337,14 @@ public class CapacityDAO {
             ps.setNull(idx, Types.INTEGER);
         } else {
             ps.setInt(idx, val);
+        }
+    }
+
+    private static void setNullableString(PreparedStatement ps, int idx, String val) throws SQLException {
+        if (val == null || val.trim().isEmpty()) {
+            ps.setNull(idx, Types.VARCHAR);
+        } else {
+            ps.setString(idx, val.trim());
         }
     }
 }

@@ -103,6 +103,19 @@
                                     </div>
 
                                     <div class="col-md-4">
+                                        <label for="patientIdCardInput" class="form-label fw-semibold">Số CCCD (12 số) <span class="text-danger">*</span></label>
+                                        <input type="text" id="patientIdCardInput" name="idCardNo" class="form-control"
+                                               maxlength="12" pattern="\d{12}" inputmode="numeric" required
+                                               value="<c:out value='${param.idCardNo}' />" placeholder="Ví dụ: 001050123456">
+                                    </div>
+                                    <div class="col-md-8">
+                                        <label for="patientAddressInput" class="form-label fw-semibold">Địa chỉ <span class="text-danger">*</span></label>
+                                        <input type="text" id="patientAddressInput" name="address" class="form-control"
+                                               maxlength="255" required
+                                               value="<c:out value='${param.address}' />" placeholder="Số nhà, đường, phường/xã, quận/huyện, tỉnh/thành phố">
+                                    </div>
+
+                                    <div class="col-md-4">
                                         <label for="desiredAdmitDateDisplay" class="form-label fw-semibold">Ngày dự kiến vào viện <span class="text-danger">*</span></label>
                                         <div class="input-group has-validation">
                                             <input type="text" id="desiredAdmitDateDisplay" class="form-control dscc-date-text"

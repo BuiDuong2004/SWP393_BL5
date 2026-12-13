@@ -3,7 +3,7 @@
 <%@ taglib prefix="fmt" uri="jakarta.tags.fmt" %>
 
 <jsp:include page="/views/common/header.jsp">
-    <jsp:param name="pageTitle" value="Đánh giá &amp; Quyết định tiếp nhận" />
+    <jsp:param name="pageTitle" value="Đánh giá & Quyết định tiếp nhận" />
 </jsp:include>
 
 <div class="d-flex dscc-layout">
@@ -55,7 +55,6 @@
                         <div>
                             <div class="text-muted small fw-semibold">Giường trống</div>
                             <div class="fs-4 fw-bold text-primary">${capacity.freeBeds} / ${capacity.totalBeds}</div>
-                            <small class="text-muted">Đang có người: ${capacity.occupiedBeds}</small>
                         </div>
                         <span class="stat-card-icon bg-primary-subtle text-primary"><i class="bi bi-hospital-fill"></i></span>
                     </div>
@@ -65,7 +64,6 @@
                         <div>
                             <div class="text-muted small fw-semibold">Đang lưu trú tại viện</div>
                             <div class="fs-4 fw-bold text-info">${capacity.activePatients}</div>
-                            <small class="text-muted">Định mức Caregiver: ${capacity.caregiverSlots}</small>
                         </div>
                         <span class="stat-card-icon bg-info-subtle text-info-emphasis"><i class="bi bi-person-check-fill"></i></span>
                     </div>
@@ -73,7 +71,7 @@
                 <div class="col-sm-6 col-xl-3">
                     <div class="stat-card">
                         <div>
-                            <div class="text-muted small fw-semibold">Slot Caregiver trống</div>
+                            <div class="text-muted small fw-semibold">Suất chăm sóc còn trống</div>
                             <div class="fs-4 fw-bold text-success">${capacity.freeCaregiverSlots}</div>
                         </div>
                         <span class="stat-card-icon bg-success-subtle text-success"><i class="bi bi-people-fill"></i></span>
@@ -82,9 +80,9 @@
                 <div class="col-sm-6 col-xl-3">
                     <div class="stat-card">
                         <div>
-                            <div class="text-muted small fw-semibold">Nhận thêm tối đa</div>
+                            <div class="text-muted small fw-semibold">Có thể tiếp nhận thêm</div>
                             <div class="fs-4 fw-bold ${capacity.canAdmitMore > 0 ? 'text-success' : 'text-danger'}">
-                                ${capacity.canAdmitMore} BN
+                                ${capacity.canAdmitMore} bệnh nhân
                             </div>
                         </div>
                         <span class="stat-card-icon ${capacity.canAdmitMore > 0 ? 'bg-success-subtle text-success' : 'bg-danger-subtle text-danger'}">
@@ -98,9 +96,9 @@
                 <div class="alert alert-warning d-flex align-items-center mb-4 small">
                     <i class="bi bi-exclamation-triangle-fill me-2 fs-5"></i>
                     <div>
-                        <strong>Cảnh báo sức chứa (<code>v_admission_capacity</code>):</strong> Hiện tại <code>can_admit_more = 0</code>
-                        (Giường trống: ${capacity.freeBeds}, Slot Caregiver còn: ${capacity.freeCaregiverSlots}).
-                        Hãy kiểm tra phòng/giường và nhân sự trước khi chấp nhận hồ sơ mới.
+                        <strong>Cảnh báo sức chứa:</strong> Trung tâm hiện chưa thể tiếp nhận thêm bệnh nhân mới
+                        (Giường trống: <strong>${capacity.freeBeds}</strong>, Suất chăm sóc còn: <strong>${capacity.freeCaregiverSlots}</strong>).
+                        Vui lòng kiểm tra phòng/giường hoặc phân bổ thêm nhân sự trước khi duyệt tiếp nhận.
                     </div>
                 </div>
             </c:if>
@@ -127,10 +125,10 @@
                         <thead>
                             <tr>
                                 <th>Trạng thái</th>
-                                <th>Người bệnh &amp; Gia đình</th>
+                                <th>Người bệnh</th>
                                 <th>Nội dung &amp; Tiền sử</th>
                                 <th>Kết quả / Phản hồi</th>
-                                <th class="text-end">Quyết định</th>
+                                <th class="text-end">Thao tác</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -153,6 +151,13 @@
                                             <td>
                                                 <div class="fw-bold text-primary"><c:out value="${req.patientName}" /></div>
                                                 <div class="small">Sinh: <fmt:formatDate value="${req.patientDob}" pattern="dd/MM/yyyy" /> | Giới tính: <c:out value="${req.patientGender}" /></div>
+                                                <c:if test="${not empty req.idCardNo or not empty req.address}">
+                                                    <div class="small text-muted">
+                                                        <c:if test="${not empty req.idCardNo}">CCCD: <c:out value="${req.idCardNo}" /></c:if>
+                                                        <c:if test="${not empty req.idCardNo and not empty req.address}"> | </c:if>
+                                                        <c:if test="${not empty req.address}">Đ/c: <c:out value="${req.address}" /></c:if>
+                                                    </div>
+                                                </c:if>
                                                 <c:if test="${req.desiredAdmitDate != null}">
                                                     <div class="small text-muted">Dự kiến vào: <fmt:formatDate value="${req.desiredAdmitDate}" pattern="dd/MM/yyyy" /></div>
                                                 </c:if>
@@ -162,12 +167,6 @@
                                                         | Ngày đi: <strong><fmt:formatDate value="${req.expectedDepartureDate}" pattern="dd/MM/yyyy" /></strong>
                                                     </c:if>
                                                 </div>
-                                                <c:if test="${not empty req.preferredBedLabel}">
-                                                    <div class="small text-success">
-                                                        <i class="bi bi-door-open me-1"></i>Đặt trước: <strong><c:out value="${req.preferredBedLabel}" /></strong>
-                                                    </div>
-                                                </c:if>
-                                                <div class="small mt-1">Family: <strong><c:out value="${req.familyName}" /></strong> (<c:out value="${req.familyEmail}" />)</div>
                                                 <c:if test="${req.hasAttachment}">
                                                     <div class="mt-1">
                                                         <a href="${pageContext.request.contextPath}/care/medical-file?requestId=${req.id}"
@@ -265,7 +264,7 @@
                                                             </c:if>
 
                                                             <input type="hidden" name="capacityNote"
-                                                                   value="Giường trống: ${capacity != null ? capacity.freeBeds : 0}, Slot Caregiver: ${capacity != null ? capacity.freeCaregiverSlots : 0}">
+                                                                   value="Giường trống: ${capacity != null ? capacity.freeBeds : 0}, Suất chăm sóc còn: ${capacity != null ? capacity.freeCaregiverSlots : 0}">
                                                             <div class="row g-3">
                                                                 <c:set var="preferredStillFree" value="false" />
                                                                 <c:if test="${req.preferredBedId != null}">
@@ -314,7 +313,7 @@
                                                                     </select>
                                                                 </div>
                                                                 <div class="col-md-6">
-                                                                    <label class="form-label small fw-semibold">Caregiver phụ trách</label>
+                                                                    <label class="form-label small fw-semibold">Nhân viên chăm sóc phụ trách</label>
                                                                     <select name="caregiverStaffId" class="form-select">
                                                                         <option value="">-- Chọn sau --</option>
                                                                         <c:forEach var="cg" items="${caregivers}">

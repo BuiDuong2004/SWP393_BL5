@@ -28,6 +28,9 @@ public class ManagerRequestQueueController extends HttpServlet {
         }
 
         String filterType = request.getParameter("filterType");
+        if ("ADMISSION".equals(filterType)) {
+            filterType = null;
+        }
         String filterStatus = request.getParameter("filterStatus");
         String keyword = request.getParameter("keyword");
         request.setAttribute("filterType", filterType);
@@ -36,7 +39,10 @@ public class ManagerRequestQueueController extends HttpServlet {
 
         try {
             request.setAttribute("requests", service.getManagerQueue(filterType, filterStatus, keyword));
-            request.setAttribute("capacity", service.getAdmissionCapacity());
+            int[] summary = service.getCareRequestSummaryCounts();
+            request.setAttribute("submittedCount", summary[0]);
+            request.setAttribute("inProgressCount", summary[1]);
+            request.setAttribute("resolvedCount", summary[2]);
             request.setAttribute("doctors", service.getDoctorOptions());
             request.setAttribute("clinicalStaff", service.getAllClinicalStaffOptions());
         } catch (SQLException | ClassNotFoundException e) {

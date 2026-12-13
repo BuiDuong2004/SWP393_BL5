@@ -14,9 +14,9 @@ import model.User;
 import service.AdmissionFamilyService;
 
 /**
- * B5 (Danh sách & hồ sơ bệnh nhân) cho Manager và Doctor.
+ * B5 (Danh sách &amp; hồ sơ hành chính bệnh nhân) cho Manager.
  */
-@WebServlet(name = "PatientProfileController", urlPatterns = {"/manager/patients", "/doctor/patients"})
+@WebServlet(name = "PatientProfileController", urlPatterns = {"/manager/patients"})
 public class PatientProfileController extends HttpServlet {
 
     private final AdmissionFamilyService service = new AdmissionFamilyService();
@@ -24,14 +24,14 @@ public class PatientProfileController extends HttpServlet {
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
-        User currentUser = AuthGuard.requireRole(request, response, "MANAGER", "DOCTOR");
+        User currentUser = AuthGuard.requireRole(request, response, "MANAGER");
         if (currentUser == null) {
             return;
         }
 
-        String basePath = "/doctor/patients".equals(request.getServletPath()) ? "/doctor/patients" : "/manager/patients";
+        String basePath = "/manager/patients";
         request.setAttribute("basePath", basePath);
-        request.setAttribute("activeMenu", "DOCTOR".equalsIgnoreCase(currentUser.getRoleName()) ? "doctor-patients" : "manager-patients");
+        request.setAttribute("activeMenu", "manager-patients");
 
         String idParam = request.getParameter("id");
         if (idParam != null && !idParam.trim().isEmpty()) {
@@ -46,9 +46,6 @@ public class PatientProfileController extends HttpServlet {
                 request.setAttribute("todayDate", LocalDate.now().toString());
                 request.setAttribute("familyLinks", service.getPatientFamilies(patientId));
                 request.setAttribute("familyUsers", service.getActiveFamilyUsers());
-                request.setAttribute("recentHealth", service.getRecentHealthRecords(patientId, 5));
-                request.setAttribute("recentTasks", service.getRecentCareTasks(patientId, 5));
-                request.setAttribute("recentIncidents", service.getRecentIncidents(patientId, 5));
                 request.getRequestDispatcher("/views/admission/patient-detail.jsp").forward(request, response);
                 return;
             } catch (NumberFormatException e) {
@@ -76,13 +73,13 @@ public class PatientProfileController extends HttpServlet {
     @Override
     protected void doPost(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
-        User currentUser = AuthGuard.requireRole(request, response, "MANAGER", "DOCTOR");
+        User currentUser = AuthGuard.requireRole(request, response, "MANAGER");
         if (currentUser == null) {
             return;
         }
         request.setCharacterEncoding("UTF-8");
 
-        String basePath = "/doctor/patients".equals(request.getServletPath()) ? "/doctor/patients" : "/manager/patients";
+        String basePath = "/manager/patients";
         String action = request.getParameter("action");
         int patientId;
         try {
@@ -101,17 +98,7 @@ public class PatientProfileController extends HttpServlet {
                         request.getParameter("gender"),
                         request.getParameter("idCardNo"),
                         request.getParameter("address"),
-                        request.getParameter("admissionStatus"),
-                        request.getParameter("cognitiveLevel"),
-                        request.getParameter("mmseScore"),
-                        request.getParameter("medicalHistory"),
-                        request.getParameter("allergies"),
-                        request.getParameter("mobilityLevel"),
-                        request.getParameter("selfCareLevel"),
-                        request.getParameter("dietHabits"),
-                        request.getParameter("hobbies"),
-                        request.getParameter("wanderingRisk"),
-                        request.getParameter("fallRisk")
+                        request.getParameter("admissionStatus")
                 );
                 response.sendRedirect(response.encodeRedirectURL(
                         request.getContextPath() + basePath + "?id=" + patientId + "&msg=saved"));

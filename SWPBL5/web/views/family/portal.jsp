@@ -87,11 +87,11 @@
                                         <div class="fw-medium"><c:out value="${not empty selectedPatient.doctorName ? selectedPatient.doctorName : 'Chưa phân công'}" /></div>
                                     </div>
                                     <div class="col-md-4">
-                                        <div class="small text-muted">Điều dưỡng (Nurse)</div>
+                                        <div class="small text-muted">Y tá phụ trách</div>
                                         <div class="fw-medium"><c:out value="${not empty selectedPatient.nurseName ? selectedPatient.nurseName : 'Chưa phân công'}" /></div>
                                     </div>
                                     <div class="col-md-4">
-                                        <div class="small text-muted">Chăm sóc (Caregiver)</div>
+                                        <div class="small text-muted">Nhân viên chăm sóc</div>
                                         <div class="fw-medium"><c:out value="${not empty selectedPatient.caregiverName ? selectedPatient.caregiverName : 'Chưa phân công'}" /></div>
                                     </div>
                                 </div>

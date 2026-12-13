@@ -3,7 +3,7 @@
 <%@ taglib prefix="fmt" uri="jakarta.tags.fmt" %>
 
 <jsp:include page="/views/common/header.jsp">
-    <jsp:param name="pageTitle" value="Đánh giá tiếp nhận &amp; Tư vấn gia đình" />
+    <jsp:param name="pageTitle" value="Đánh giá tiếp nhận & Tư vấn gia đình" />
 </jsp:include>
 
 <div class="d-flex dscc-layout">
@@ -16,9 +16,6 @@
             <div>
                 <h4 class="fw-bold text-primary mb-0">ĐÁNH GIÁ TIẾP NHẬN &amp; TƯ VẤN GIA ĐÌNH</h4>
             </div>
-            <a href="${pageContext.request.contextPath}/doctor/patients" class="btn btn-bm-teal">
-                <i class="bi bi-file-medical-fill me-1"></i>Hồ sơ bệnh nhân
-            </a>
         </div>
 
         <c:if test="${param.msg == 'saved'}">

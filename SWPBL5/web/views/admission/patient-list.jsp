@@ -2,7 +2,7 @@
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
 
 <jsp:include page="/views/common/header.jsp">
-    <jsp:param name="pageTitle" value="Danh sách &amp; Hồ sơ bệnh nhân" />
+    <jsp:param name="pageTitle" value="Danh sách & Hồ sơ bệnh nhân" />
 </jsp:include>
 
 <div class="d-flex dscc-layout">
@@ -46,9 +46,9 @@
                         <label class="form-label small fw-medium mb-1">Trạng thái nội trú</label>
                         <select name="status" class="form-select form-select-sm">
                             <option value="">Tất cả trạng thái</option>
-                            <option value="ADMITTED" ${status == 'ADMITTED' ? 'selected' : ''}>Đang nội trú (ADMITTED)</option>
-                            <option value="DISCHARGED" ${status == 'DISCHARGED' ? 'selected' : ''}>Đã xuất viện (DISCHARGED)</option>
-                            <option value="DECEASED" ${status == 'DECEASED' ? 'selected' : ''}>Đã mất (DECEASED)</option>
+                            <option value="ADMITTED" ${status == 'ADMITTED' ? 'selected' : ''}>Đang nội trú</option>
+                            <option value="DISCHARGED" ${status == 'DISCHARGED' ? 'selected' : ''}>Đã xuất viện</option>
+                            <option value="DECEASED" ${status == 'DECEASED' ? 'selected' : ''}>Đã mất</option>
                         </select>
                     </div>
                     <div class="col-md-3 d-flex gap-1">
@@ -70,7 +70,7 @@
                                 <th>Mã BN</th>
                                 <th>Họ tên &amp; Ngày sinh</th>
                                 <th>Phòng / Giường</th>
-                                <th>Nhận thức &amp; Nguy cơ</th>
+                                <th>CCCD &amp; Địa chỉ</th>
                                 <th>Nhân sự &amp; Family liên kết</th>
                                 <th>Trạng thái</th>
                                 <th class="text-end">Chi tiết</th>
@@ -104,21 +104,24 @@
                                                 </c:choose>
                                             </td>
                                             <td class="small">
-                                                <span class="badge bg-primary-subtle text-primary"><c:out value="${pt.cognitiveLevel}" /></span>
-                                                <c:if test="${pt.mmseScore != null}">
-                                                    <span class="badge bg-info-subtle text-info-emphasis">MMSE: ${pt.mmseScore}</span>
+                                                <c:choose>
+                                                    <c:when test="${not empty pt.idCardNo}">
+                                                        <div class="fw-medium">CCCD: <c:out value="${pt.idCardNo}" /></div>
+                                                    </c:when>
+                                                    <c:otherwise>
+                                                        <div class="text-muted">Chưa cập nhật CCCD</div>
+                                                    </c:otherwise>
+                                                </c:choose>
+                                                <c:if test="${not empty pt.address}">
+                                                    <div class="text-muted"><c:out value="${pt.address}" /></div>
                                                 </c:if>
-                                                <div class="text-muted mt-1">
-                                                    Lạc: <strong><c:out value="${pt.wanderingRisk}" /></strong> |
-                                                    Ngã: <strong><c:out value="${pt.fallRisk}" /></strong>
-                                                </div>
                                             </td>
                                             <td class="small">
                                                 <c:if test="${not empty pt.doctorName}">
                                                     <div>BS: <c:out value="${pt.doctorName}" /></div>
                                                 </c:if>
                                                 <c:if test="${not empty pt.caregiverName}">
-                                                    <div>CG: <c:out value="${pt.caregiverName}" /></div>
+                                                    <div>CS: <c:out value="${pt.caregiverName}" /></div>
                                                 </c:if>
                                                 <c:choose>
                                                     <c:when test="${not empty pt.primaryFamilySummary}">
@@ -138,7 +141,7 @@
                                                         <span class="badge bg-secondary-subtle text-secondary-emphasis">Đã xuất viện</span>
                                                     </c:when>
                                                     <c:otherwise>
-                                                        <span class="badge bg-dark">DECEASED</span>
+                                                        <span class="badge bg-dark">Đã mất</span>
                                                     </c:otherwise>
                                                 </c:choose>
                                             </td>

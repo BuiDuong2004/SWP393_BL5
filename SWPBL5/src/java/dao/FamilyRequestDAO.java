@@ -71,7 +71,7 @@ public class FamilyRequestDAO {
     public List<FamilyRequest> findQueue(String typeFilter, String statusFilter, String keyword)
             throws SQLException, ClassNotFoundException {
         List<FamilyRequest> list = new ArrayList<>();
-        StringBuilder sql = new StringBuilder(BASE_SELECT).append("WHERE 1=1 ");
+        StringBuilder sql = new StringBuilder(BASE_SELECT).append("WHERE fr.request_type <> 'ADMISSION' ");
         List<Object> params = new ArrayList<>();
         appendTypeStatusFilters(sql, params, typeFilter, statusFilter);
         if (keyword != null && !keyword.trim().isEmpty()) {
@@ -83,6 +83,27 @@ public class FamilyRequestDAO {
         }
         sql.append("ORDER BY fr.created_at DESC, fr.id DESC");
         return executeQuery(sql.toString(), params, list);
+    }
+
+    public int[] countCareRequestSummary() throws SQLException, ClassNotFoundException {
+        String sql = "SELECT "
+                + "SUM(CASE WHEN status = 'SUBMITTED' THEN 1 ELSE 0 END) AS submitted_cnt, "
+                + "SUM(CASE WHEN status IN ('RECEIVED','ASSESSING','IN_PROGRESS') THEN 1 ELSE 0 END) AS in_progress_cnt, "
+                + "SUM(CASE WHEN status = 'RESOLVED' THEN 1 ELSE 0 END) AS resolved_cnt "
+                + "FROM family_request "
+                + "WHERE request_type <> 'ADMISSION'";
+        try (Connection conn = DBContext.getConnection();
+                PreparedStatement ps = conn.prepareStatement(sql);
+                ResultSet rs = ps.executeQuery()) {
+            if (rs.next()) {
+                return new int[]{
+                    rs.getInt("submitted_cnt"),
+                    rs.getInt("in_progress_cnt"),
+                    rs.getInt("resolved_cnt")
+                };
+            }
+        }
+        return new int[]{0, 0, 0};
     }
 
     public List<FamilyRequest> findAdmissionDecisions(String statusFilter)

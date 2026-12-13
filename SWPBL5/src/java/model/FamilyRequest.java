@@ -37,11 +37,13 @@ public class FamilyRequest {
     private String doctorName;
     private String assignedStaffName;
 
-    // Parsed stay type, expected departure date & preferred room/bed (stored cleanly inside content)
+    // Parsed stay type, expected departure date, room/bed, CCCD & address (stored cleanly inside content)
     private String stayType = "LONG_TERM"; // LONG_TERM or SHORT_TERM
     private Date expectedDepartureDate;
     private Integer preferredBedId;
     private String preferredBedLabel;
+    private String idCardNo;
+    private String address;
     private String contentBody;
 
     // Parsed clinical evaluation fields (stored inside assessmentNote for ADMISSION)
@@ -145,6 +147,8 @@ public class FamilyRequest {
         this.expectedDepartureDate = null;
         this.preferredBedId = null;
         this.preferredBedLabel = null;
+        this.idCardNo = null;
+        this.address = null;
         this.contentBody = raw;
         if (raw == null) {
             return;
@@ -188,9 +192,27 @@ public class FamilyRequest {
                         }
                     }
                 }
+            } else if (p.startsWith("CCCD:")) {
+                String val = p.substring("CCCD:".length()).trim();
+                if (!val.isEmpty()) {
+                    this.idCardNo = val;
+                }
+            } else if (p.startsWith("Địa chỉ:")) {
+                String val = p.substring("Địa chỉ:".length()).trim();
+                if (!val.isEmpty()) {
+                    this.address = val;
+                }
             }
         }
         this.contentBody = body;
+    }
+
+    public String getIdCardNo() {
+        return idCardNo;
+    }
+
+    public String getAddress() {
+        return address;
     }
 
     public String getStayType() {

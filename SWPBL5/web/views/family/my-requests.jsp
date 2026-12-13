@@ -240,6 +240,18 @@
                                                     <strong class="text-dark"><c:out value="${req.preferredBedLabel}" /></strong>
                                                 </span>
                                             </c:if>
+                                            <c:if test="${not empty req.idCardNo}">
+                                                <span>
+                                                    <i class="bi bi-person-vcard text-primary me-1"></i>CCCD:
+                                                    <strong class="text-dark"><c:out value="${req.idCardNo}" /></strong>
+                                                </span>
+                                            </c:if>
+                                            <c:if test="${not empty req.address}">
+                                                <span>
+                                                    <i class="bi bi-geo-alt text-primary me-1"></i>Địa chỉ:
+                                                    <strong class="text-dark"><c:out value="${req.address}" /></strong>
+                                                </span>
+                                            </c:if>
                                             <c:if test="${not empty req.patientCode}">
                                                 <span class="badge bg-success-subtle text-success"><c:out value="${req.patientCode}" /></span>
                                             </c:if>
@@ -382,6 +394,14 @@
                                                                             <option value="F" ${req.patientGender == 'F' ? 'selected' : ''}>Nữ</option>
                                                                             <option value="O" ${req.patientGender == 'O' ? 'selected' : ''}>Khác</option>
                                                                         </select>
+                                                                    </div>
+                                                                    <div class="col-md-4">
+                                                                        <label class="form-label small fw-semibold">Số CCCD (12 số) *</label>
+                                                                        <input type="text" name="idCardNo" class="form-control" required maxlength="12" pattern="\d{12}" inputmode="numeric" value="<c:out value='${req.idCardNo}' />" placeholder="12 chữ số">
+                                                                    </div>
+                                                                    <div class="col-md-8">
+                                                                        <label class="form-label small fw-semibold">Địa chỉ *</label>
+                                                                        <input type="text" name="address" class="form-control" required maxlength="255" value="<c:out value='${req.address}' />" placeholder="Địa chỉ thường trú / liên hệ">
                                                                     </div>
                                                                     <div class="col-md-4">
                                                                         <label class="form-label small fw-semibold">Ngày dự kiến vào viện *</label>
@@ -590,6 +610,18 @@
                                                                     <div class="col-sm-6">
                                                                         <span class="text-muted">Phòng / giường đặt trước:</span>
                                                                         <strong class="text-primary"><c:out value="${req.preferredBedLabel}" /></strong>
+                                                                    </div>
+                                                                </c:if>
+                                                                <c:if test="${not empty req.idCardNo}">
+                                                                    <div class="col-sm-4">
+                                                                        <span class="text-muted">Số CCCD:</span>
+                                                                        <strong><c:out value="${req.idCardNo}" /></strong>
+                                                                    </div>
+                                                                </c:if>
+                                                                <c:if test="${not empty req.address}">
+                                                                    <div class="col-sm-8">
+                                                                        <span class="text-muted">Địa chỉ:</span>
+                                                                        <strong><c:out value="${req.address}" /></strong>
                                                                     </div>
                                                                 </c:if>
                                                                 <c:if test="${not empty req.patientCode}">
