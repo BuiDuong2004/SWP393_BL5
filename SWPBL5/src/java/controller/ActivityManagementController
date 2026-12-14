@@ -1,0 +1,128 @@
+package controller.activity;
+
+import service.ActivityManagementService;
+import common.ActivityAttachmentUtil;
+
+import common.DBContext;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.annotation.MultipartConfig;
+import jakarta.servlet.annotation.WebServlet;
+import jakarta.servlet.http.*;
+import model.User;
+import java.io.*;
+import java.sql.*;
+import java.time.*;
+import java.util.*;
+import static service.ActivityManagementService.*;
+
+@WebServlet(name="ActivityManagementController",urlPatterns={"/manager/activities","/care/activities","/doctor/activities","/care/family-activities","/manager/incidents","/doctor/incidents","/care/incidents","/flow5/notifications","/flow5/file"})
+@MultipartConfig(maxFileSize=5242880,maxRequestSize=6291456,fileSizeThreshold=262144)
+public final class ActivityManagementController extends HttpServlet {
+    private static String str(HttpServletRequest r,String key){return Objects.toString(r.getParameter(key),"").trim();}
+    private static int n(HttpServletRequest r,String key){String v=str(r,key);return v.isEmpty()?0:Integer.parseInt(v);}
+    private static LocalDate month(HttpServletRequest r){String v=str(r,"month");return v.isEmpty()?LocalDate.now(ZONE).withDayOfMonth(1):YearMonth.parse(v).atDay(1);}
+    private static String monthText(LocalDate d){return YearMonth.from(d).toString();}
+    private static boolean routeAllowed(String path,ActivityManagementService s){
+        switch(path){case "/manager/activities":case "/manager/incidents":return s.is("MANAGER");case "/care/activities":return s.is("CAREGIVER");case "/doctor/activities":case "/doctor/incidents":return s.is("DOCTOR");case "/care/family-activities":return s.is("FAMILY");case "/care/incidents":return s.is("FAMILY","NURSE","CAREGIVER");case "/flow5/file":case "/flow5/notifications":return s.is("MANAGER","CAREGIVER","DOCTOR","NURSE","FAMILY");default:return false;}
+    }
+    private User sessionUser(HttpServletRequest req,HttpServletResponse resp)throws IOException{
+        HttpSession ses=req.getSession(false);User u=ses==null?null:(User)ses.getAttribute("currentUser");if(u==null){resp.sendRedirect(req.getContextPath()+"/login");return null;}return u;
+    }
+    private void common(HttpServletRequest req,ActivityManagementService s,LocalDate m){
+        HttpSession ses=req.getSession();synchronized(ses){if(ses.getAttribute("flow5Csrf")==null)ses.setAttribute("flow5Csrf",UUID.randomUUID().toString());}
+        req.setAttribute("csrf",ses.getAttribute("flow5Csrf"));req.setAttribute("flash",ses.getAttribute("flow5Flash"));ses.removeAttribute("flow5Flash");
+        req.setAttribute("role",s.role);req.setAttribute("staffId",s.staff);req.setAttribute("month",monthText(m));req.setAttribute("now",LocalDateTime.now(ZONE).withSecond(0).withNano(0).toString());req.setAttribute("today",LocalDate.now(ZONE).toString());
+        req.setAttribute("base",req.getContextPath()+req.getServletPath());req.setAttribute("types",TYPES);
+    }
+    private void render(HttpServletRequest req,HttpServletResponse resp,String view,String title,String menu)throws ServletException,IOException{
+        req.setAttribute("pageTitle",title);req.setAttribute("activeMenu",menu);req.getRequestDispatcher("/WEB-INF/views/activity/"+view+".jsp").forward(req,resp);
+    }
+    @Override protected void doGet(HttpServletRequest req,HttpServletResponse resp)throws ServletException,IOException{
+        req.setCharacterEncoding("UTF-8");resp.setHeader("Cache-Control","no-store");User u=sessionUser(req,resp);if(u==null)return;
+        try(Connection c=DBContext.getConnection()){
+            ActivityManagementService s=new ActivityManagementService(c,u);String path=req.getServletPath();if(!routeAllowed(path,s)){resp.sendError(403);return;}
+            if(path.equals("/flow5/file")){
+                int id=n(req,"id");boolean invoice="invoice".equals(str(req,"kind"));Map<String,Object> f=invoice?s.invoiceFile(id):s.getPhoto(id);byte[] data=(byte[])f.get(invoice?"file_data":"image_data");String ct=invoice?ActivityManagementService.s(f,"content_type"):"image/jpeg";
+                resp.setContentType(ct);resp.setHeader("X-Content-Type-Options","nosniff");resp.setHeader("Content-Disposition",invoice?"attachment; filename=invoice-"+id+(ct.equals("application/pdf")?".pdf":".jpg"):"inline; filename=photo-"+id+".jpg");resp.setContentLength(data.length);resp.getOutputStream().write(data);return;
+            }
+            LocalDate m=month(req);common(req,s,m);
+            if(path.equals("/flow5/notifications")){req.setAttribute("notifications",s.notifications());render(req,resp,"notifications","Thông báo","flow5-notifications");return;}
+            if(path.endsWith("/incidents")){
+                req.setAttribute("incidents",s.incidents(m));if(s.is("MANAGER"))req.setAttribute("doctors",s.doctors());if(s.is("CAREGIVER","NURSE"))req.setAttribute("patients",s.incidentPatients());
+                int iid=n(req,"id");if(iid>0&&!s.is("FAMILY"))req.setAttribute("history",s.incidentHistory(iid));req.setAttribute("selectedIncident",iid);
+                render(req,resp,"incidents","An toàn và sự cố",s.role.toLowerCase(Locale.ROOT)+"-incidents");return;
+            }
+            if(path.equals("/doctor/activities")){req.setAttribute("notes",s.doctorNotes(m));render(req,resp,"doctor","Theo dõi kết quả hoạt động","doctor-activities");return;}
+            if(path.equals("/care/family-activities")){req.setAttribute("photos",s.familyPhotos(m));render(req,resp,"family","Album hoạt động người thân","family-activities");return;}
+            int pid=n(req,"plan"),aid=n(req,"activity");String mode=str(req,"mode");String menu=s.is("MANAGER")?"manager-activities":"caregiver-activities";
+            if(pid==0&&aid==0){
+                String listMode=mode.isEmpty()?"all":mode;
+                if(s.is("MANAGER"))choice(listMode,"all","review","finance","report");else choice(listMode,"all","assigned");
+                List<Map<String,Object>> plans=new ArrayList<>(s.plans(m));
+                String title="Kế hoạch hoạt động theo tháng";
+                if(listMode.equals("review")){plans.removeIf(p->!"SUBMITTED".equals(p.get("status")));title="Kế hoạch chờ duyệt";menu="manager-f5-review";}
+                if(listMode.equals("finance")){title="Ngân sách và hóa đơn theo tháng";menu="manager-f5-finance";}
+                if(listMode.equals("report")){title="Báo cáo hoạt động theo tháng";menu="manager-f5-report";}
+                if(listMode.equals("assigned")){plans.removeIf(p->!Arrays.asList("APPROVED","CLOSED").contains(p.get("status"))||id(p,"coordinator_id")!=s.staff);title="Hoạt động được giao";menu="caregiver-f5-assigned";}
+                req.setAttribute("listMode",listMode);req.setAttribute("plans",plans);
+                if(s.is("CAREGIVER")&&listMode.equals("all"))req.setAttribute("managers",s.managers());
+                if(s.is("MANAGER")&&listMode.equals("all"))req.setAttribute("legacy",s.legacy(m));
+                render(req,resp,"plans",title,menu);return;
+            }
+            if(aid>0){Map<String,Object> a=s.activityDetail(aid);pid=id(a,"month_plan_id");req.setAttribute("activity",a);req.setAttribute("startInput",a.get("start_time").toString().replace(' ','T').substring(0,16));req.setAttribute("endInput",a.get("end_time").toString().replace(' ','T').substring(0,16));}
+            Map<String,Object> p=s.detail(pid);req.setAttribute("plan",p);req.setAttribute("month",p.get("plan_month").toString().substring(0,7));req.setAttribute("owner",s.is("MANAGER")&&id(p,"manager_id")==s.staff);req.setAttribute("planner",s.is("CAREGIVER")&&id(p,"created_by_staff_id")==s.staff);req.setAttribute("executor",s.is("CAREGIVER")&&id(p,"coordinator_id")==s.staff);
+            if(aid>0){req.setAttribute("media",s.media(aid));if(s.is("MANAGER","CAREGIVER"))req.setAttribute("participants",s.participants(aid));if(s.is("MANAGER"))req.setAttribute("patients",s.availablePatients(aid));req.setAttribute("rooms",s.rooms());render(req,resp,"activity","Chi tiết buổi hoạt động",menu);return;}
+            List<Map<String,Object>> all=s.activities(pid);req.setAttribute("allActivities",all);String q=optional(str(req,"q"),200),kind=str(req,"type"),state=str(req,"state");if(!kind.isEmpty())choice(kind,TYPES);if(!state.isEmpty())choice(state,"PLANNED","ONGOING","DONE","CANCELLED");
+            List<Map<String,Object>> filtered=new ArrayList<>();for(Map<String,Object> a:all)if(s(a,"title").toLowerCase(Locale.ROOT).contains(q.toLowerCase(Locale.ROOT))&&(kind.isEmpty()||kind.equals(s(a,"activity_type")))&&(state.isEmpty()||state.equals(s(a,"status"))))filtered.add(a);
+            int pageCount=Math.max(1,(filtered.size()+9)/10),page=Math.min(pageCount,Math.max(1,n(req,"page")));req.setAttribute("activities",filtered.subList((page-1)*10,Math.min(page*10,filtered.size())));req.setAttribute("q",q);req.setAttribute("filterType",kind);req.setAttribute("filterState",state);req.setAttribute("pageNo",page);req.setAttribute("pageCount",pageCount);req.setAttribute("filteredCount",filtered.size());req.setAttribute("allCount",all.size());
+            req.setAttribute("budget",s.budget(pid));req.setAttribute("invoices",s.invoices(pid));req.setAttribute("history",s.history(pid));req.setAttribute("report",s.report(pid));req.setAttribute("reviewEvents",s.reviewEvents(pid));
+            req.setAttribute("rooms",s.rooms());if(s.is("MANAGER"))req.setAttribute("caregivers",s.caregivers());else req.setAttribute("managers",s.managers());
+            if(mode.equals("report")){if(s.is("MANAGER")){req.setAttribute("incidentReport",s.incidentReport(LocalDate.parse(p.get("plan_month").toString())));menu="manager-f5-report";}render(req,resp,"report","Báo cáo hoạt động tháng",menu);return;}
+            if(s.is("MANAGER")&&mode.equals("finance"))menu="manager-f5-finance";
+            if(s.is("MANAGER")&&mode.equals("review"))menu="manager-f5-review";
+            if(s.is("CAREGIVER")&&mode.equals("assigned"))menu="caregiver-f5-assigned";
+            render(req,resp,"plan","Chi tiết kế hoạch tháng",menu);
+        }catch(SecurityException e){resp.sendError(403,"Không có quyền truy cập.");}catch(IllegalArgumentException|java.time.DateTimeException e){resp.sendError(400,e.getMessage());}catch(SQLException|ClassNotFoundException e){getServletContext().log("Flow 5 GET failed",e);resp.sendError(500,"Không truy cập được dữ liệu Luồng 5. Kiểm tra PostgreSQL và migration.");}
+    }
+    private void flash(HttpServletRequest r,String msg){r.getSession().setAttribute("flow5Flash",msg);}
+    @Override protected void doPost(HttpServletRequest req,HttpServletResponse resp)throws IOException,ServletException{
+        req.setCharacterEncoding("UTF-8");User u=sessionUser(req,resp);if(u==null)return;
+        Object csrf=req.getSession().getAttribute("flow5Csrf");try{if(csrf==null||!csrf.equals(req.getParameter("csrf"))){resp.sendError(403,"Biểu mẫu hết hạn.");return;}}catch(IllegalStateException e){resp.sendError(413,"Tệp hoặc biểu mẫu quá lớn.");return;}
+        String path=req.getServletPath();String redirect=req.getContextPath()+path;int pid=0,aid=0;
+        try(Connection c=DBContext.getConnection()){
+            ActivityManagementService s=new ActivityManagementService(c,u);if(!routeAllowed(path,s)||path.equals("/flow5/file")){resp.sendError(403);return;}
+            String action=str(req,"action");pid=n(req,"plan");aid=n(req,"activity");String m=monthText(month(req));redirect+="?month="+m+(pid>0?"&plan="+pid:"")+(aid>0?"&activity="+aid:"");
+            c.setAutoCommit(false);
+            try{
+                switch(action){
+                    case "createPlan":pid=s.createPlan(month(req),str(req,"title"),str(req,"objectives"),money(str(req,"budgetLimit")),n(req,"coordinator"));redirect=req.getContextPath()+path+"?plan="+pid;break;
+                    case "editPlan":s.editPlan(pid,str(req,"title"),str(req,"objectives"),money(str(req,"budgetLimit")),n(req,"coordinator"));break;
+                    case "submitPlan":s.submit(pid);break;
+                    case "reviewPlan":s.reviewPlan(pid,str(req,"decision"),str(req,"note"),n(req,"assignee"));break;
+                    case "reopenPlan":s.reopen(pid);break;
+                    case "closePlan":s.closePlan(pid);break;
+                    case "saveActivity":aid=s.saveActivity(pid,aid,str(req,"title"),str(req,"type"),str(req,"description"),str(req,"objective"),str(req,"materials"),str(req,"steps"),str(req,"safety"),str(req,"target"),n(req,"room"),n(req,"capacity"),LocalDateTime.parse(str(req,"start")),LocalDateTime.parse(str(req,"end")));redirect=req.getContextPath()+path+"?plan="+pid+"&activity="+aid;break;
+                    case "budget":s.addBudget(pid,aid,str(req,"category"),str(req,"item"),n(req,"quantity"),money(str(req,"unitPrice")));redirect=req.getContextPath()+path+"?plan="+pid;break;
+                    case "removeBudget":s.removeBudget(pid,n(req,"line"));break;
+                    case "settleNoExpense":s.settleNoExpense(pid,n(req,"line"),str(req,"note"));break;
+                    case "enroll":case "unenroll":s.enroll(aid,n(req,"patient"),action.equals("unenroll"));break;
+                    case "cancel":case "start":case "finish":case "evaluate":s.changeActivity(aid,action,str(req,"note"));break;
+                    case "record":s.record(n(req,"participation"),str(req,"attendance"),str(req,"level"),str(req,"reaction"),str(req,"note"),str(req,"memory"));break;
+                    case "doctorGuidance":s.doctorGuidance(n(req,"participation"),str(req,"note"));break;
+                    case "doctorReview":s.doctorReview(n(req,"participation"),str(req,"note"));break;
+                    case "uploadPhoto":s.uploadPhoto(aid,n(req,"participation"),str(req,"caption"),ActivityAttachmentUtil.jpeg(ActivityAttachmentUtil.bytes(req.getPart("file"))),"yes".equals(str(req,"consent")));break;
+                    case "removeIllustration":s.removeIllustration(n(req,"media"));break;
+                    case "reviewPhoto":s.reviewPhoto(n(req,"media"),str(req,"decision"),str(req,"note"));break;
+                    case "addInvoice":byte[] file=ActivityAttachmentUtil.bytes(req.getPart("file"));boolean pdf=ActivityAttachmentUtil.pdf(file);s.addInvoice(pid,n(req,"line"),str(req,"vendor"),str(req,"invoiceNo"),LocalDate.parse(str(req,"invoiceDate")),money(str(req,"amount")),pdf?"application/pdf":"image/jpeg",pdf?file:ActivityAttachmentUtil.jpeg(file));break;
+                    case "reviewInvoice":s.reviewInvoice(n(req,"invoice"),str(req,"decision"),str(req,"note"));break;
+                    case "reportIncident":s.reportIncident(n(req,"patient"),str(req,"type"),str(req,"severity"),LocalDateTime.parse(str(req,"occurred")),str(req,"location"),str(req,"description"));break;
+                    case "handleIncident":s.handleIncident(n(req,"incident"),str(req,"decision"),n(req,"doctor"),str(req,"note"));break;
+                    case "readNotification":s.readNotification(n(req,"notification"));break;
+                    default:throw new IllegalArgumentException("Thao tác không hợp lệ.");
+                }
+                c.commit();flash(req,"Đã lưu thành công.");
+            }catch(Exception e){c.rollback();if(e instanceof SecurityException){resp.sendError(403,"Không có quyền thực hiện thao tác.");return;}if(e instanceof IllegalArgumentException||e instanceof java.time.DateTimeException)flash(req,"Không lưu: "+e.getMessage());else if(e instanceof SQLException&&"23505".equals(((SQLException)e).getSQLState()))flash(req,"Không lưu: dữ liệu trùng (tháng, hóa đơn hoặc đăng ký).");else{getServletContext().log("Flow5 mutation failed",e);flash(req,"Không lưu được. Kiểm tra dữ liệu, tệp và migration.");}}
+        }catch(SecurityException e){resp.sendError(403,"Không có quyền truy cập.");return;}catch(IllegalArgumentException|java.time.DateTimeException e){flash(req,"Không lưu: "+e.getMessage());}catch(SQLException|ClassNotFoundException e){getServletContext().log("Flow5 POST failed",e);resp.sendError(500,"Không kết nối được database.");return;}
+        resp.sendRedirect(resp.encodeRedirectURL(redirect));
+    }
+}
