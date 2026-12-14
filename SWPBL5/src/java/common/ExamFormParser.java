@@ -22,6 +22,8 @@ public final class ExamFormParser {
     private static final String W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
     private static final String W14 = "http://schemas.microsoft.com/office/word/2010/wordml";
     private static final int MAX_XML_BYTES = 20 * 1024 * 1024;
+    /** Số ô tối thiểu phải có để coi là đúng mẫu (tổng 28). */
+    private static final int MIN_TAGS = 20;
 
     /** Controller đã bắt IllegalArgumentException nên message tự hiện ra form. */
     public static class ExamFormException extends IllegalArgumentException {
@@ -53,15 +55,23 @@ public final class ExamFormParser {
                 raw.put(key, valueOf(sdt, pr));
             }
             Map<String, String> out = new LinkedHashMap<>();
+            int found = 0;
             for (ExamFields.Field f : ExamFields.ALL) {
                 String v = raw.get(f.getKey());
-                if (v == null) {
-                    throw new ExamFormException(MSG_UNREADABLE); // không phải mẫu nhập liệu
+                if (v == null) { // một số trình soạn thảo (WPS...) làm mất ô khi người dùng gõ đè -> coi là trống
+                    java.util.logging.Logger.getLogger(ExamFormParser.class.getName())
+                            .warning("File thiếu ô: " + f.getKey());
+                    out.put(f.getKey(), f.isCheck() ? "0" : "");
+                    continue;
                 }
+                found++;
                 if (v.length() > f.getMax()) {
                     throw new ExamFormException("Trường \"" + f.getLabel() + "\" quá dài (tối đa " + f.getMax() + " ký tự).");
                 }
                 out.put(f.getKey(), v);
+            }
+            if (found < MIN_TAGS || !raw.containsKey("ho_ten")) {
+                throw new ExamFormException(MSG_UNREADABLE); // không phải mẫu nhập liệu
             }
             return out;
         } catch (ExamFormException e) {
