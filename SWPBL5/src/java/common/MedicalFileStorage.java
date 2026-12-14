@@ -17,7 +17,19 @@ import java.util.Map;
 public final class MedicalFileStorage {
 
     public static final long MAX_PDF_BYTES = 10L * 1024L * 1024L;
-    private static final Path UPLOAD_DIR = Paths.get("D:", "SWPBL5", "uploads", "medical-records");
+    private static final Path UPLOAD_DIR = resolveUploadDir();
+
+    /** Ưu tiên cấu hình -Ddscc.upload.dir=... hoặc biến môi trường DSCC_UPLOAD_DIR; mặc định lưu trong thư mục của người dùng. */
+    private static Path resolveUploadDir() {
+        String cfg = System.getProperty("dscc.upload.dir");
+        if (cfg == null || cfg.trim().isEmpty()) {
+            cfg = System.getenv("DSCC_UPLOAD_DIR");
+        }
+        if (cfg != null && !cfg.trim().isEmpty()) {
+            return Paths.get(cfg.trim(), "medical-records");
+        }
+        return Paths.get(System.getProperty("user.home"), "dscc-uploads", "medical-records");
+    }
 
     private MedicalFileStorage() {
     }

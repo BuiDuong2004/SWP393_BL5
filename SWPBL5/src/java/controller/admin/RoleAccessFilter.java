@@ -36,7 +36,7 @@ public class RoleAccessFilter implements Filter {
         ACCESS.put("/manager/activities", roles("MANAGER"));
         ACCESS.put("/manager/incidents", roles("MANAGER"));
         ACCESS.put("/manager/care-requests", roles("MANAGER"));
-        ACCESS.put("/doctor/patients", roles("DOCTOR"));
+
         ACCESS.put("/doctor/care-plans", roles("DOCTOR"));
         ACCESS.put("/doctor/activities", roles("DOCTOR"));
         ACCESS.put("/doctor/incidents", roles("DOCTOR"));
@@ -53,6 +53,13 @@ public class RoleAccessFilter implements Filter {
         ACCESS.put("/care/care-request", roles("FAMILY"));
         ACCESS.put("/care/care-requests", roles("FAMILY"));
         ACCESS.put("/care/medical-file", roles("FAMILY", "MANAGER", "DOCTOR"));
+        ACCESS.put("/care/check-exam-file", roles("FAMILY"));
+        ACCESS.put("/doctor/patients", roles("DOCTOR"));
+        ACCESS.put("/doctor/patient-health", roles("DOCTOR"));
+        ACCESS.put("/doctor/patient-health/file", roles("DOCTOR"));
+        ACCESS.put("/care/my-tasks", roles("NURSE", "CAREGIVER"));
+        ACCESS.put("/care/task-result", roles("NURSE", "CAREGIVER"));
+        ACCESS.put("/manager/task-assign", roles("MANAGER"));
     }
 
     private static Set<String> roles(String... roleNames) {

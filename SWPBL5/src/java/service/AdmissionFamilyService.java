@@ -19,6 +19,8 @@ import model.OptionItem;
 import model.Patient;
 import model.PatientFamily;
 import java.util.Map;
+import dao.ExamFormDAO;
+import java.util.Map;
 
 public class AdmissionFamilyService {
 
@@ -46,13 +48,14 @@ public class AdmissionFamilyService {
     private final NotificationDAO notificationDAO = new NotificationDAO();
     private final ExamFormDAO examDAO = new ExamFormDAO();
 
+
     // ==================== B1 & B2: FAMILY REQUESTS ====================
 
     public int submitFamilyRequest(int familyUserId, String requestType, Integer patientId,
-            String patientName, String patientDobStr, String patientGender,
-            String idCardNo, String address,
-            String desiredAdmitDateStr, String stayType, String expectedDepartureDateStr,
-            Integer preferredBedId, String title, String content, Part pdfPart)
+                                   String patientName, String patientDobStr, String patientGender,
+                                   String idCardNo, String address,
+                                   String desiredAdmitDateStr, String stayType, String expectedDepartureDateStr,
+                                   Integer preferredBedId, String title, String content, Part pdfPart)
             throws SQLException, ClassNotFoundException, IOException {
         if (!VALID_REQUEST_TYPES.contains(requestType)) {
 
@@ -67,6 +70,7 @@ public class AdmissionFamilyService {
         req.setTitle(cleanTitle);
         req.setContent(cleanContent);
 
+        Map<String, String> exam = null; // dữ liệu Mẫu 03 đọc từ file Word
         if ("ADMISSION".equals(requestType)) {
             req.setPatientName(requireText(patientName, "Vui lòng nhập họ tên người cần tiếp nhận."));
             req.setPatientDob(parseBirthDate(patientDobStr, "Vui lòng chọn ngày sinh hợp lệ (năm 4 chữ số, không vượt quá hôm nay)."));
@@ -82,7 +86,7 @@ public class AdmissionFamilyService {
             req.setContent(buildStayContent(stayType, admitDate, expectedDepartureDateStr,
                     preferredBedId, cleanIdCard, cleanAddress, cleanContent));
             req.setPatientId(null);
-            MedicalFileStorage.validateDocxPart(pdfPart);
+            exam = MedicalFileStorage.validateDocxPart(pdfPart); // null nếu không có file
         } else {
             if (patientId != null) {
                 if (!familyOwnsPatient(familyUserId, patientId)) {
@@ -94,15 +98,18 @@ public class AdmissionFamilyService {
         int newId = requestDAO.insert(req);
         if ("ADMISSION".equals(requestType) && pdfPart != null && pdfPart.getSize() > 0 && newId > 0) {
             MedicalFileStorage.saveDocx(newId, pdfPart);
+            if (exam != null) {
+                examDAO.save(newId, MedicalFileStorage.getOriginalFilename(newId), exam);
+            }
         }
         return newId;
     }
 
     public void editFamilyRequest(int requestId, int familyUserId, String requestType, Integer patientId,
-            String patientName, String patientDobStr, String patientGender,
-            String idCardNo, String address,
-            String desiredAdmitDateStr, String stayType, String expectedDepartureDateStr,
-            Integer preferredBedId, String title, String content, Part pdfPart)
+                                  String patientName, String patientDobStr, String patientGender,
+                                  String idCardNo, String address,
+                                  String desiredAdmitDateStr, String stayType, String expectedDepartureDateStr,
+                                  Integer preferredBedId, String title, String content, Part pdfPart)
             throws SQLException, ClassNotFoundException, IOException {
         FamilyRequest existing = requestDAO.findById(requestId);
         if (existing == null || existing.getFamilyUserId() != familyUserId) {
@@ -125,6 +132,7 @@ public class AdmissionFamilyService {
         updated.setTitle(cleanTitle);
         updated.setContent(cleanContent);
 
+        Map<String, String> exam = null; // dữ liệu Mẫu 03 đọc từ file Word (null nếu không chọn file mới)
         if ("ADMISSION".equals(effectiveType)) {
             updated.setPatientName(requireText(patientName, "Vui lòng nhập họ tên người cần tiếp nhận."));
             updated.setPatientDob(parseBirthDate(patientDobStr, "Vui lòng chọn ngày sinh hợp lệ (từ 01/01/1900 đến hôm nay)."));
@@ -140,7 +148,7 @@ public class AdmissionFamilyService {
             updated.setContent(buildStayContent(stayType, admitDate, expectedDepartureDateStr,
                     preferredBedId, cleanIdCard, cleanAddress, cleanContent));
             updated.setPatientId(null);
-            MedicalFileStorage.validateDocxPart(pdfPart);
+            exam = MedicalFileStorage.validateDocxPart(pdfPart);
         } else {
             if (patientId != null && !familyOwnsPatient(familyUserId, patientId)) {
                 throw new IllegalArgumentException("Bạn không có quyền chọn hồ sơ bệnh nhân này.");
@@ -152,6 +160,9 @@ public class AdmissionFamilyService {
         }
         if ("ADMISSION".equals(effectiveType) && pdfPart != null && pdfPart.getSize() > 0) {
             MedicalFileStorage.saveDocx(requestId, pdfPart);
+            if (exam != null) {
+                examDAO.save(requestId, MedicalFileStorage.getOriginalFilename(requestId), exam);
+            }
         }
     }
 

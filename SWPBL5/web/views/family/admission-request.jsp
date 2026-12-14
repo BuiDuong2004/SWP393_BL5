@@ -306,9 +306,12 @@
     checking = true;
     fetch('${pageContext.request.contextPath}/care/check-exam-file',
           {method: 'POST', body: fd, credentials: 'same-origin'})
-      .then(function (r) { return r.json(); })
+      .then(function (r) {
+        if (!r.ok) throw new Error('http ' + r.status);
+        return r.json();
+      })
       .then(function (j) { if (!j.ok) fail(j.message); })
-      .catch(function () { fail('Không đọc được file'); })
+      .catch(function () { fail('Không kiểm tra được file lúc này, vui lòng thử lại.'); })
       .finally(function () { checking = false; });
   });
   input.form.addEventListener('submit', function (e) {
