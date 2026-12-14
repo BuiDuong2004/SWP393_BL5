@@ -29,11 +29,36 @@ public class NewsDAO {
     }
 
     public List<Map<String, Object>> findForAuthor(int authorId) throws SQLException, ClassNotFoundException {
-        return query(BASE_SELECT + "WHERE n.author_user_id = ? ORDER BY n.created_at DESC LIMIT 100", authorId);
+        return query(BASE_SELECT + "WHERE n.author_user_id = ? ORDER BY n.created_at DESC, n.post_id DESC", authorId);
     }
 
-    public List<Map<String, Object>> pending() throws SQLException, ClassNotFoundException {
-        return query(BASE_SELECT + "WHERE n.status = 'PENDING' ORDER BY n.created_at ASC");
+    public List<Map<String, Object>> findForManager(String status, String keyword, int limit, int offset)
+            throws SQLException, ClassNotFoundException {
+        String sql = BASE_SELECT + "WHERE (? = 'ALL' OR n.status = ?) "
+                + "AND (? = '' OR n.title LIKE ? OR n.summary LIKE ? OR n.content LIKE ? OR u.full_name LIKE ?) "
+                + "ORDER BY CASE n.status WHEN 'PENDING' THEN 0 ELSE 1 END, n.created_at DESC, n.post_id DESC LIMIT ? OFFSET ?";
+        String term = keyword == null || keyword.isEmpty() ? "" : "%" + keyword + "%";
+        return query(sql, status, status, keyword == null ? "" : keyword, term, term, term, term, limit, offset);
+    }
+
+    public int countForManager(String status, String keyword) throws SQLException, ClassNotFoundException {
+        String sql = "SELECT COUNT(*) AS total FROM news_posts n JOIN users u ON u.user_id = n.author_user_id "
+                + "WHERE (? = 'ALL' OR n.status = ?) "
+                + "AND (? = '' OR n.title LIKE ? OR n.summary LIKE ? OR n.content LIKE ? OR u.full_name LIKE ?)";
+        String term = keyword == null || keyword.isEmpty() ? "" : "%" + keyword + "%";
+        List<Map<String, Object>> rows = query(sql, status, status, keyword == null ? "" : keyword, term, term, term, term);
+        return rows.isEmpty() ? 0 : ((Number) rows.get(0).get("total")).intValue();
+    }
+
+    public Map<String, Integer> statusCounts() throws SQLException, ClassNotFoundException {
+        Map<String, Integer> counts = new LinkedHashMap<>();
+        counts.put("PENDING", 0); counts.put("PUBLISHED", 0); counts.put("REJECTED", 0);
+        try (Connection c = DBContext.getConnection();
+                PreparedStatement ps = c.prepareStatement("SELECT status, COUNT(*) AS total FROM news_posts GROUP BY status");
+                ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) counts.put(rs.getString("status"), rs.getInt("total"));
+        }
+        return counts;
     }
 
     public Map<String, Object> findForImage(int id) throws SQLException, ClassNotFoundException {
@@ -72,6 +97,28 @@ public class NewsDAO {
                 + "WHERE post_id = ? AND status = 'PENDING'";
         try (Connection c = DBContext.getConnection(); PreparedStatement ps = c.prepareStatement(sql)) {
             ps.setString(1, next); ps.setInt(2, reviewerId); ps.setString(3, note); ps.setString(4, next); ps.setInt(5, postId);
+            return ps.executeUpdate() == 1;
+        }
+    }
+
+    public String imageKeyForAuthor(int postId, int authorId) throws SQLException, ClassNotFoundException {
+        List<Map<String, Object>> rows = query("SELECT image_storage_key AS imageKey FROM news_posts "
+                + "WHERE post_id = ? AND author_user_id = ? AND status = 'REJECTED' LIMIT 1", postId, authorId);
+        return rows.isEmpty() ? null : String.valueOf(rows.get(0).get("imageKey"));
+    }
+
+    public boolean resubmitRejected(int postId, int authorId, String title, String summary, String content,
+            String imageKey, String imageType, String imageName) throws SQLException, ClassNotFoundException {
+        String sql = "UPDATE news_posts SET title = ?, summary = ?, content = ?, "
+                + "image_storage_key = COALESCE(?, image_storage_key), "
+                + "image_content_type = COALESCE(?, image_content_type), "
+                + "image_original_filename = COALESCE(?, image_original_filename), created_at = NOW(), "
+                + "status = 'PENDING', reviewer_user_id = NULL, review_note = NULL, reviewed_at = NULL, published_at = NULL "
+                + "WHERE post_id = ? AND author_user_id = ? AND status = 'REJECTED'";
+        try (Connection c = DBContext.getConnection(); PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setString(1, title); ps.setString(2, summary); ps.setString(3, content);
+            ps.setString(4, imageKey); ps.setString(5, imageType); ps.setString(6, imageName);
+            ps.setInt(7, postId); ps.setInt(8, authorId);
             return ps.executeUpdate() == 1;
         }
     }

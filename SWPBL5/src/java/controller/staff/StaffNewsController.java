@@ -33,6 +33,7 @@ public class StaffNewsController extends HttpServlet {
         }
         request.setAttribute("activeMenu", "staff-news");
         request.setAttribute("success", "1".equals(request.getParameter("submitted")));
+        request.setAttribute("updated", "1".equals(request.getParameter("updated")));
         request.setAttribute("error", request.getParameter("error"));
         try {
             request.setAttribute("myPosts", newsDAO.findForAuthor(user.getUserId()));
@@ -59,27 +60,57 @@ public class StaffNewsController extends HttpServlet {
         String content = trim(request.getParameter("content"));
         if (title.isEmpty() || title.length() > 180 || summary.isEmpty() || summary.length() > 500
                 || content.isEmpty() || content.length() > 12000) {
-            response.sendRedirect(request.getContextPath() + "/staff/news?error=fields"); return;
+            redirectError(request, response, "fields"); return;
         }
-        StoredImage image = null;
+
+        String action = trim(request.getParameter("action"));
+        StoredImage newImage = null;
+        String oldImageKey = null;
         try {
             Part part = request.getPart("coverImage");
-            image = NewsImageStorage.save(part);
+            if (part != null && part.getSize() > 0) newImage = NewsImageStorage.save(part);
+            if ("resubmit".equals(action)) {
+                int postId = Integer.parseInt(request.getParameter("postId"));
+                oldImageKey = newsDAO.imageKeyForAuthor(postId, user.getUserId());
+                if (oldImageKey == null) {
+                    if (newImage != null) NewsImageStorage.delete(newImage.getKey());
+                    response.sendError(HttpServletResponse.SC_NOT_FOUND); return;
+                }
+                boolean updated = newsDAO.resubmitRejected(postId, user.getUserId(), title, summary, content,
+                        newImage == null ? null : newImage.getKey(),
+                        newImage == null ? null : newImage.getContentType(),
+                        newImage == null ? null : newImage.getOriginalFilename());
+                if (!updated) {
+                    if (newImage != null) NewsImageStorage.delete(newImage.getKey());
+                    redirectError(request, response, "stale"); return;
+                }
+                if (newImage != null) NewsImageStorage.delete(oldImageKey);
+                response.sendRedirect(request.getContextPath() + "/staff/news?updated=1");
+                return;
+            }
+            if (!"create".equals(action) || newImage == null) {
+                if (newImage != null) NewsImageStorage.delete(newImage.getKey());
+                redirectError(request, response, "image"); return;
+            }
             int id = newsDAO.create(user.getUserId(), title, summary, content,
-                    image.getKey(), image.getContentType(), image.getOriginalFilename());
+                    newImage.getKey(), newImage.getContentType(), newImage.getOriginalFilename());
             if (id < 1) throw new SQLException("News insert did not return an id");
             response.sendRedirect(request.getContextPath() + "/staff/news?submitted=1");
-        } catch (IllegalArgumentException ex) {
-            if (image != null) NewsImageStorage.delete(image.getKey());
-            response.sendRedirect(request.getContextPath() + "/staff/news?error=image");
-        } catch (IllegalStateException ex) {
-            if (image != null) NewsImageStorage.delete(image.getKey());
-            response.sendRedirect(request.getContextPath() + "/staff/news?error=image");
+        } catch (NumberFormatException ex) {
+            if (newImage != null) NewsImageStorage.delete(newImage.getKey());
+            response.sendError(HttpServletResponse.SC_BAD_REQUEST);
+        } catch (IllegalArgumentException | IllegalStateException ex) {
+            if (newImage != null) NewsImageStorage.delete(newImage.getKey());
+            redirectError(request, response, "image");
         } catch (SQLException | ClassNotFoundException ex) {
-            if (image != null) NewsImageStorage.delete(image.getKey());
+            if (newImage != null) NewsImageStorage.delete(newImage.getKey());
             getServletContext().log("Submit staff news failed", ex);
-            response.sendRedirect(request.getContextPath() + "/staff/news?error=db");
+            redirectError(request, response, "db");
         }
+    }
+
+    private static void redirectError(HttpServletRequest request, HttpServletResponse response, String error) throws IOException {
+        response.sendRedirect(request.getContextPath() + "/staff/news?error=" + error);
     }
 
     private static String trim(String value) { return value == null ? "" : value.trim(); }

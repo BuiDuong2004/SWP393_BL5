@@ -92,7 +92,7 @@
                             <a href="${pageContext.request.contextPath}/manager/news"
                                class="dscc-sidebar-link ${param.activeMenu == 'manager-news' ? 'active' : ''}">
                                 <i class="bi bi-newspaper"></i>
-                                <span>Duyệt Tin tức</span>
+                                <span>Quản lý Tin tức</span>
                             </a>
                         </li>
                     </ul>

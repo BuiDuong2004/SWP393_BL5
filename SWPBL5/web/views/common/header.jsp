@@ -21,7 +21,7 @@
         <c:if test="${param.bodyClass == 'dscc-public-home'}">
             <link href="${pageContext.request.contextPath}/assets/css/home-public.css" rel="stylesheet">
         </c:if>
-        <c:if test="${param.pageTitle == 'Chia sẻ Tin tức' or param.pageTitle == 'Duyệt Tin tức'}">
+        <c:if test="${param.pageTitle == 'Chia sẻ Tin tức' or param.pageTitle == 'Duyệt Tin tức' or param.pageTitle == 'Quản lý Tin tức'}">
             <link href="${pageContext.request.contextPath}/assets/css/news.css" rel="stylesheet">
         </c:if>
     </head>
@@ -51,6 +51,11 @@
                 <c:choose>
                     <c:when test="${not empty sessionScope.currentUser}">
                         <div class="d-flex align-items-center gap-2 gap-md-3">
+                            <c:if test="${(sessionScope.currentUser.roleName == 'NURSE' or sessionScope.currentUser.roleName == 'CAREGIVER') and param.bodyClass ne 'dscc-public-home'}">
+                                <a href="${pageContext.request.contextPath}/staff/news" class="btn btn-sm btn-light text-success fw-semibold d-inline-flex align-items-center gap-1">
+                                    <i class="bi bi-pencil-square"></i><span>Đăng tin</span>
+                                </a>
+                            </c:if>
                             <a href="${pageContext.request.contextPath}/profile" class="dscc-user-pill text-decoration-none" title="Cập nhật thông tin cá nhân">
                                 <i class="bi bi-person-circle fs-6 text-white"></i>
                                 <div class="d-none d-md-flex align-items-center gap-2">

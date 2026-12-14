@@ -65,8 +65,8 @@ Hệ thống chỉ có một tài khoản `ADMIN`. Không thể cấp vai trò A
 | Mọi role đã đăng nhập | `/profile` | Sửa họ tên/số điện thoại, cập nhật ảnh đại diện; mở popup đổi mật khẩu; nhân viên chuyên môn xem ảnh/chứng chỉ đã nộp. |
 | Admin | `/admin/users`, `/admin/users/add` | Xem tài khoản theo trang, tìm/lọc trong trang hiện tại, duyệt/khóa và đổi role; tạo tài khoản nhân sự kèm giấy tờ. Mật khẩu ngẫu nhiên hiện một lần trong popup. |
 | Manager | `/manager/dashboard` | Xem tổng số tài khoản, tài khoản đang hoạt động/chờ duyệt/bị khóa, cơ cấu từng role và tỷ lệ sử dụng giường/phòng bệnh. |
-| Y tá, điều dưỡng | `/staff/news` | Đăng bài chia sẻ có ảnh, xem trạng thái duyệt và ghi chú từ Manager. |
-| Manager | `/manager/news` | Xem hàng đợi bài viết, duyệt để xuất bản hoặc từ chối kèm lý do. |
+| Y tá, điều dưỡng | `/staff/news` | Tạo bài chia sẻ, xem mọi trạng thái, đọc lý do từ chối và sửa/gửi lại bài bị từ chối. Có lối tắt **Đăng tin** trên header. |
+| Manager | `/manager/news` | Xem tất cả bài, tìm kiếm, lọc theo trạng thái, phân trang; duyệt để xuất bản hoặc từ chối kèm lý do. |
 | Family | `/care/family-portal` | Theo dõi thông tin và hoạt động của người thân. |
 | Family | `/care/admission-request`, `/care/check-exam-file` | Gửi yêu cầu tiếp nhận/khám, thông tin bệnh nhân và hồ sơ DOCX; kiểm tra tệp trước khi gửi. |
 | Family | `/care/care-request`, `/care/care-requests` | Gửi câu hỏi/yêu cầu chăm sóc, theo dõi, chỉnh sửa hoặc hủy yêu cầu còn mở. |
@@ -106,7 +106,7 @@ flowchart LR
 
 **Hồ sơ nhân sự:** Ứng viên chuyên môn nộp hồ sơ riêng → tài khoản ở `PENDING` → Admin xem ảnh/chứng chỉ và duyệt. Admin cũng có thể tạo nhân sự trực tiếp; tài khoản kích hoạt ngay và popup hiển thị email/mật khẩu tạm một lần. Mọi role có thể cập nhật avatar và tự đổi mật khẩu trong `/profile`.
 
-**Tin tức từ nhân viên:** Y tá/Điều dưỡng gửi tiêu đề, tóm tắt, nội dung và một ảnh JPG/PNG/WEBP → bài ở `PENDING`, ảnh nằm ngoài webroot → Manager duyệt hoặc từ chối kèm ghi chú → chỉ bài `PUBLISHED` mới xuất hiện ở `/news` và trang chủ. Ảnh của bài chờ duyệt chỉ tác giả và Manager truy cập được.
+**Tin tức từ nhân viên:** Y tá/Điều dưỡng gửi tiêu đề, tóm tắt, nội dung và một ảnh JPG/PNG/WEBP → bài ở `PENDING`, ảnh nằm ngoài webroot → Manager tìm/lọc hàng đợi, duyệt hoặc từ chối kèm ghi chú → chỉ bài `PUBLISHED` mới xuất hiện ở `/news` và trang chủ. Người đăng xem mọi bài/trạng thái của mình; bài `REJECTED` có lý do và có thể chỉnh sửa/gửi lại để trở về `PENDING`. Ảnh bài chưa xuất bản chỉ tác giả và Manager truy cập được.
 
 ### Thay đổi cơ sở dữ liệu
 
