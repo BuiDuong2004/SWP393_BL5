@@ -9,6 +9,7 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
 import java.util.Locale;
+import java.util.Map;
 
 /**
  * Lưu trữ an toàn file bệnh án PDF (< 10MB) gắn với family_request theo requestId.
@@ -20,52 +21,49 @@ public final class MedicalFileStorage {
 
     private MedicalFileStorage() {
     }
-
-    public static void validatePdfPart(Part part) throws IOException {
+    /** Trả về null nếu không có file. File lỗi thì ném IllegalArgumentException với message hiện cho người dùng. */
+    public static Map<String, String> validateDocxPart(Part part) throws IOException {
         if (part == null || part.getSize() <= 0) {
-            return;
+            return null;
         }
         if (part.getSize() > MAX_PDF_BYTES) {
-            throw new IllegalArgumentException("File bệnh án PDF không được vượt quá 10MB.");
+            throw new IllegalArgumentException("File bệnh án không được vượt quá 10MB.");
         }
-        String submitted = extractSafeFilename(part.getSubmittedFileName());
-        if (!submitted.toLowerCase(Locale.ROOT).endsWith(".pdf")) {
-            throw new IllegalArgumentException("Chỉ chấp nhận tệp định dạng PDF (.pdf).");
+        String name = extractSafeFilename(part.getSubmittedFileName());
+        if (!name.toLowerCase(Locale.ROOT).endsWith(".docx")) {
+            throw new ExamFormParser.ExamFormException(ExamFormParser.MSG_UNREADABLE);
         }
-        byte[] header = new byte[5];
         try (InputStream in = part.getInputStream()) {
-            int read = in.read(header);
-            if (read < 4 || header[0] != '%' || header[1] != 'P' || header[2] != 'D' || header[3] != 'F') {
-                throw new IllegalArgumentException("Tệp tải lên không phải định dạng PDF hợp lệ.");
-            }
+            return ExamFormParser.parse(in);
         }
     }
 
-    public static void savePdf(int requestId, Part part) throws IOException {
+    public static void saveDocx(int requestId, Part part) throws IOException {
         if (part == null || part.getSize() <= 0) {
             return;
         }
-        validatePdfPart(part);
         Files.createDirectories(UPLOAD_DIR);
-
-        String originalName = extractSafeFilename(part.getSubmittedFileName());
-        Path pdfPath = UPLOAD_DIR.resolve("req_" + requestId + ".pdf");
+        Path docPath = UPLOAD_DIR.resolve("req_" + requestId + ".docx");
         Path metaPath = UPLOAD_DIR.resolve("req_" + requestId + ".meta");
-
         try (InputStream in = part.getInputStream()) {
-            Files.copy(in, pdfPath, StandardCopyOption.REPLACE_EXISTING);
+            Files.copy(in, docPath, StandardCopyOption.REPLACE_EXISTING);
         }
-        Files.writeString(metaPath, originalName, StandardCharsets.UTF_8);
+        Files.writeString(metaPath, extractSafeFilename(part.getSubmittedFileName()), StandardCharsets.UTF_8);
     }
 
-    public static boolean hasPdf(int requestId) {
-        return Files.isRegularFile(UPLOAD_DIR.resolve("req_" + requestId + ".pdf"));
+    public static boolean hasDocx(int requestId) {
+        return Files.isRegularFile(UPLOAD_DIR.resolve("req_" + requestId + ".docx"));
     }
 
-    public static Path findPdf(int requestId) {
-        Path pdfPath = UPLOAD_DIR.resolve("req_" + requestId + ".pdf");
-        return Files.isRegularFile(pdfPath) ? pdfPath : null;
+    public static Path findDocx(int requestId) {
+        Path p = UPLOAD_DIR.resolve("req_" + requestId + ".docx");
+        return Files.isRegularFile(p) ? p : null;
     }
+
+
+
+
+
 
     public static String getOriginalFilename(int requestId) {
         Path metaPath = UPLOAD_DIR.resolve("req_" + requestId + ".meta");

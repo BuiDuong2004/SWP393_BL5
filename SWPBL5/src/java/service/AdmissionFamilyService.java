@@ -1,10 +1,7 @@
 package service;
 
 import common.MedicalFileStorage;
-import dao.CapacityDAO;
-import dao.FamilyRequestDAO;
-import dao.NotificationDAO;
-import dao.PatientDAO;
+import dao.*;
 import jakarta.servlet.http.Part;
 import java.io.IOException;
 import java.sql.Date;
@@ -21,6 +18,7 @@ import model.Notification;
 import model.OptionItem;
 import model.Patient;
 import model.PatientFamily;
+import java.util.Map;
 
 public class AdmissionFamilyService {
 
@@ -46,6 +44,7 @@ public class AdmissionFamilyService {
     private final PatientDAO patientDAO = new PatientDAO();
     private final CapacityDAO capacityDAO = new CapacityDAO();
     private final NotificationDAO notificationDAO = new NotificationDAO();
+    private final ExamFormDAO examDAO = new ExamFormDAO();
 
     // ==================== B1 & B2: FAMILY REQUESTS ====================
 
@@ -55,6 +54,7 @@ public class AdmissionFamilyService {
             Integer preferredBedId, String title, String content, Part pdfPart)
             throws SQLException, ClassNotFoundException, IOException {
         if (!VALID_REQUEST_TYPES.contains(requestType)) {
+
             throw new IllegalArgumentException("Loại yêu cầu không hợp lệ.");
         }
         String cleanTitle = requireText(title, "Vui lòng nhập tiêu đề yêu cầu.");
@@ -78,7 +78,7 @@ public class AdmissionFamilyService {
             req.setDesiredAdmitDate(admitDate);
             req.setContent(buildStayContent(stayType, admitDate, expectedDepartureDateStr, preferredBedId, cleanContent));
             req.setPatientId(null);
-            MedicalFileStorage.validatePdfPart(pdfPart);
+            MedicalFileStorage.validateDocxPart(pdfPart);
         } else {
             if (patientId != null) {
                 if (!familyOwnsPatient(familyUserId, patientId)) {
@@ -89,7 +89,7 @@ public class AdmissionFamilyService {
         }
         int newId = requestDAO.insert(req);
         if ("ADMISSION".equals(requestType) && pdfPart != null && pdfPart.getSize() > 0 && newId > 0) {
-            MedicalFileStorage.savePdf(newId, pdfPart);
+            MedicalFileStorage.saveDocx(newId, pdfPart);
         }
         return newId;
     }
@@ -132,7 +132,7 @@ public class AdmissionFamilyService {
             updated.setDesiredAdmitDate(admitDate);
             updated.setContent(buildStayContent(stayType, admitDate, expectedDepartureDateStr, preferredBedId, cleanContent));
             updated.setPatientId(null);
-            MedicalFileStorage.validatePdfPart(pdfPart);
+            MedicalFileStorage.validateDocxPart(pdfPart);
         } else {
             if (patientId != null && !familyOwnsPatient(familyUserId, patientId)) {
                 throw new IllegalArgumentException("Bạn không có quyền chọn hồ sơ bệnh nhân này.");
@@ -143,7 +143,7 @@ public class AdmissionFamilyService {
             throw new IllegalStateException("Không thể cập nhật yêu cầu ở trạng thái hiện tại.");
         }
         if ("ADMISSION".equals(effectiveType) && pdfPart != null && pdfPart.getSize() > 0) {
-            MedicalFileStorage.savePdf(requestId, pdfPart);
+            MedicalFileStorage.saveDocx(requestId, pdfPart);
         }
     }
 

@@ -319,7 +319,7 @@ public class FamilyRequestDAO {
         fr.setManagerName(rs.getString("manager_name"));
         fr.setDoctorName(rs.getString("doctor_name"));
         fr.setAssignedStaffName(rs.getString("assigned_staff_name"));
-        boolean hasPdf = MedicalFileStorage.hasPdf(fr.getId());
+        boolean hasPdf = MedicalFileStorage.hasDocx(fr.getId());
         fr.setHasAttachment(hasPdf);
         if (hasPdf) {
             fr.setAttachmentName(MedicalFileStorage.getOriginalFilename(fr.getId()));
