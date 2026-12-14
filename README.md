@@ -59,11 +59,14 @@ Hệ thống chỉ có một tài khoản `ADMIN`. Không thể cấp vai trò A
 
 | Vai trò | Màn hình/route | Use case chính |
 |---|---|---|
-| Khách và mọi role | `/home`, `/login`, `/forgot-password`, `/reset-password` | Xem trang chủ; đăng nhập/đăng xuất; gửi OTP và tự đặt lại mật khẩu. |
+| Khách và mọi role | `/`, `/about`, `/news`, `/login`, `/forgot-password`, `/reset-password` | Xem trang chủ, giới thiệu và tin đã duyệt; đăng nhập/đăng xuất; gửi OTP và tự đặt lại mật khẩu. |
+| Người dùng đã đăng nhập | `/home` | Mở không gian làm việc sau đăng nhập. Trang tiếp thị công khai nằm tại `/`. |
 | Khách | `/register`, `/staff-application` | Tự đăng ký tài khoản Family; hoặc gửi hồ sơ ứng tuyển Doctor/Nurse/Caregiver với ảnh và chứng chỉ để Admin xét duyệt. |
 | Mọi role đã đăng nhập | `/profile` | Sửa họ tên/số điện thoại, cập nhật ảnh đại diện; mở popup đổi mật khẩu; nhân viên chuyên môn xem ảnh/chứng chỉ đã nộp. |
 | Admin | `/admin/users`, `/admin/users/add` | Xem tài khoản theo trang, tìm/lọc trong trang hiện tại, duyệt/khóa và đổi role; tạo tài khoản nhân sự kèm giấy tờ. Mật khẩu ngẫu nhiên hiện một lần trong popup. |
 | Manager | `/manager/dashboard` | Xem tổng số tài khoản, tài khoản đang hoạt động/chờ duyệt/bị khóa, cơ cấu từng role và tỷ lệ sử dụng giường/phòng bệnh. |
+| Y tá, điều dưỡng | `/staff/news` | Đăng bài chia sẻ có ảnh, xem trạng thái duyệt và ghi chú từ Manager. |
+| Manager | `/manager/news` | Xem hàng đợi bài viết, duyệt để xuất bản hoặc từ chối kèm lý do. |
 | Family | `/care/family-portal` | Theo dõi thông tin và hoạt động của người thân. |
 | Family | `/care/admission-request`, `/care/check-exam-file` | Gửi yêu cầu tiếp nhận/khám, thông tin bệnh nhân và hồ sơ DOCX; kiểm tra tệp trước khi gửi. |
 | Family | `/care/care-request`, `/care/care-requests` | Gửi câu hỏi/yêu cầu chăm sóc, theo dõi, chỉnh sửa hoặc hủy yêu cầu còn mở. |
@@ -103,6 +106,8 @@ flowchart LR
 
 **Hồ sơ nhân sự:** Ứng viên chuyên môn nộp hồ sơ riêng → tài khoản ở `PENDING` → Admin xem ảnh/chứng chỉ và duyệt. Admin cũng có thể tạo nhân sự trực tiếp; tài khoản kích hoạt ngay và popup hiển thị email/mật khẩu tạm một lần. Mọi role có thể cập nhật avatar và tự đổi mật khẩu trong `/profile`.
 
+**Tin tức từ nhân viên:** Y tá/Điều dưỡng gửi tiêu đề, tóm tắt, nội dung và một ảnh JPG/PNG/WEBP → bài ở `PENDING`, ảnh nằm ngoài webroot → Manager duyệt hoặc từ chối kèm ghi chú → chỉ bài `PUBLISHED` mới xuất hiện ở `/news` và trang chủ. Ảnh của bài chờ duyệt chỉ tác giả và Manager truy cập được.
+
 ### Thay đổi cơ sở dữ liệu
 
 | Thay đổi | Cách áp dụng | Ghi chú |
@@ -112,6 +117,7 @@ flowchart LR
 | Ảnh/chứng chỉ thật | Không lưu blob trong MySQL. | File nằm ngoài webroot tại `DSCC_UPLOAD_DIR` hoặc `dscc-private-uploads`; `storage_key` trong bảng trỏ tới file. Route tải kiểm tra Admin hoặc chủ sở hữu. |
 | Admission, Family, hồ sơ sức khỏe, Room/Bed | Không có migration mới kèm các module này trong nhánh. | Code dùng schema `dementia_care` hiện có như `family_request`, `patient`, `patient_family`, `health_exam_form`, `room`, `bed`, `patient_assignment`, `staff`, `notification` và view `v_admission_capacity`. Biểu mẫu khám được bóc tách vào `health_exam_form`; file DOCX nằm trong kho tệp riêng. Module Room/Bed không đổi cấu trúc DB. |
 | Dashboard Manager | Không thay đổi schema. | Thống kê được tổng hợp trực tiếp từ `users`, `roles`, `room`, `bed` và phân công giường đang mở trong `patient_assignment`. Tỷ lệ sử dụng giường lấy giường khả dụng/đang dùng tại phòng bệnh `ACTIVE`; tỷ lệ phòng kín là phòng bệnh có giường mà mọi giường khả dụng đều đang được dùng. |
+| Tin tức | Chạy một lần `SWPBL5/sql/20261215_news_posts.sql` trên `dementia_care`. | Tạo `news_posts` để lưu bài, trạng thái duyệt, người duyệt, ghi chú và khóa ảnh. File ảnh được lưu ở `DSCC_UPLOAD_DIR/news` hoặc `~/dscc-private-uploads/news`, không lưu blob trong MySQL; endpoint chỉ công khai ảnh khi bài đã xuất bản. |
 
 Repository hiện không chứa bản dump/schema khởi tạo đầy đủ cho toàn bộ database. Vì vậy, migration `user_documents` chỉ bổ sung bảng này; không thay thế schema nghiệp vụ đã có trong MySQL.
 
@@ -223,7 +229,7 @@ Dùng font **Be Vietnam Pro**. Màn hình nhân viên mặc định 14px; Family
 ## 6. Chạy dự án
 
 1. Cài JDK 11, Apache Tomcat 10 và MySQL.
-2. Tạo/import database `dementia_care`, sau đó chạy schema và dữ liệu seed tương ứng; chạy migration `SWPBL5/sql/20261214_user_documents.sql` để bật lưu ảnh đại diện và chứng chỉ hồ sơ.
+2. Tạo/import database `dementia_care`, sau đó chạy schema và dữ liệu seed tương ứng; chạy `SWPBL5/sql/20261214_user_documents.sql` và `SWPBL5/sql/20261215_news_posts.sql` để bật lưu hồ sơ người dùng và Tin tức.
 3. Kiểm tra thông tin kết nối trong `src/java/common/DBContext.java`. Cấu hình hiện tại là MySQL `localhost:3306`, database `dementia_care`, user `root`; đổi URL, tài khoản và mật khẩu cho khớp máy cá nhân/schema đã tạo.
 4. Trong NetBeans, mở thư mục `SWPBL5`, chọn Tomcat 10 làm server và chạy project.
 5. Mở đường dẫn gốc ứng dụng do Tomcat hiển thị để vào trang chủ; chọn **Đăng nhập** hoặc **Đăng ký tài khoản** từ đó.

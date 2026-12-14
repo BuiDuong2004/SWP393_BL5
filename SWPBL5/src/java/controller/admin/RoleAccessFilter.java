@@ -20,7 +20,7 @@ import java.util.Set;
 import model.User;
 
 /** Server-side role guard for every role-specific URL namespace. */
-@WebFilter(urlPatterns = {"/admin/*", "/manager/*", "/doctor/*", "/care/*"})
+@WebFilter(urlPatterns = {"/admin/*", "/manager/*", "/doctor/*", "/care/*", "/staff/*"})
 public class RoleAccessFilter implements Filter {
     private static final Map<String, Set<String>> ACCESS = new HashMap<>();
     static {
@@ -29,6 +29,8 @@ public class RoleAccessFilter implements Filter {
         // Controller further restricts this route to Admin or the document's owner.
         ACCESS.put("/admin/user-document", roles("ADMIN", "MANAGER", "DOCTOR", "NURSE", "CAREGIVER", "FAMILY"));
         ACCESS.put("/manager/dashboard", roles("MANAGER"));
+        ACCESS.put("/manager/news", roles("MANAGER"));
+        ACCESS.put("/staff/news", roles("NURSE", "CAREGIVER"));
         ACCESS.put("/manager/admission", roles("MANAGER"));
         ACCESS.put("/manager/patients", roles("MANAGER"));
         ACCESS.put("/manager/staff", roles("MANAGER"));

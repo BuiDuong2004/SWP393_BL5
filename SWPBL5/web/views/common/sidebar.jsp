@@ -88,6 +88,13 @@
                                 <span>Yêu cầu gia đình</span>
                             </a>
                         </li>
+                        <li>
+                            <a href="${pageContext.request.contextPath}/manager/news"
+                               class="dscc-sidebar-link ${param.activeMenu == 'manager-news' ? 'active' : ''}">
+                                <i class="bi bi-newspaper"></i>
+                                <span>Duyệt Tin tức</span>
+                            </a>
+                        </li>
                     </ul>
                 </c:when>
 
@@ -158,6 +165,13 @@
                                 <span>Báo cáo sự cố</span>
                             </a>
                         </li>
+                        <li>
+                            <a href="${pageContext.request.contextPath}/staff/news"
+                               class="dscc-sidebar-link ${param.activeMenu == 'staff-news' ? 'active' : ''}">
+                                <i class="bi bi-pencil-square"></i>
+                                <span>Chia sẻ Tin tức</span>
+                            </a>
+                        </li>
                     </ul>
                 </c:when>
 
@@ -191,6 +205,13 @@
                                class="dscc-sidebar-link ${param.activeMenu == 'caregiver-incidents' ? 'active' : ''}">
                                 <i class="bi bi-exclamation-octagon-fill"></i>
                                 <span>Báo cáo sự cố</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="${pageContext.request.contextPath}/staff/news"
+                               class="dscc-sidebar-link ${param.activeMenu == 'staff-news' ? 'active' : ''}">
+                                <i class="bi bi-pencil-square"></i>
+                                <span>Chia sẻ Tin tức</span>
                             </a>
                         </li>
                     </ul>

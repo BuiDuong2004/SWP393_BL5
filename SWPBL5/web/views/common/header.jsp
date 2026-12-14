@@ -18,6 +18,12 @@
 
         <!-- Design System chuẩn Bạch Mai -->
         <link href="${pageContext.request.contextPath}/assets/css/dscc-theme.css" rel="stylesheet">
+        <c:if test="${param.bodyClass == 'dscc-public-home'}">
+            <link href="${pageContext.request.contextPath}/assets/css/home-public.css" rel="stylesheet">
+        </c:if>
+        <c:if test="${param.pageTitle == 'Chia sẻ Tin tức' or param.pageTitle == 'Duyệt Tin tức'}">
+            <link href="${pageContext.request.contextPath}/assets/css/news.css" rel="stylesheet">
+        </c:if>
     </head>
     <body class="${param.bodyClass}">
 
