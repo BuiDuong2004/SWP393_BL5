@@ -63,6 +63,7 @@ Hệ thống chỉ có một tài khoản `ADMIN`. Không thể cấp vai trò A
 | Khách | `/register`, `/staff-application` | Tự đăng ký tài khoản Family; hoặc gửi hồ sơ ứng tuyển Doctor/Nurse/Caregiver với ảnh và chứng chỉ để Admin xét duyệt. |
 | Mọi role đã đăng nhập | `/profile` | Sửa họ tên/số điện thoại, cập nhật ảnh đại diện; mở popup đổi mật khẩu; nhân viên chuyên môn xem ảnh/chứng chỉ đã nộp. |
 | Admin | `/admin/users`, `/admin/users/add` | Xem tài khoản theo trang, tìm/lọc trong trang hiện tại, duyệt/khóa và đổi role; tạo tài khoản nhân sự kèm giấy tờ. Mật khẩu ngẫu nhiên hiện một lần trong popup. |
+| Manager | `/manager/dashboard` | Xem tổng số tài khoản, tài khoản đang hoạt động/chờ duyệt/bị khóa, cơ cấu từng role và tỷ lệ sử dụng giường/phòng bệnh. |
 | Family | `/care/family-portal` | Theo dõi thông tin và hoạt động của người thân. |
 | Family | `/care/admission-request`, `/care/check-exam-file` | Gửi yêu cầu tiếp nhận/khám, thông tin bệnh nhân và hồ sơ DOCX; kiểm tra tệp trước khi gửi. |
 | Family | `/care/care-request`, `/care/care-requests` | Gửi câu hỏi/yêu cầu chăm sóc, theo dõi, chỉnh sửa hoặc hủy yêu cầu còn mở. |
@@ -110,6 +111,7 @@ flowchart LR
 | Mật khẩu | Không thêm cột hay đổi kiểu cột. | Hash PBKDF2 nằm trong `users.password` hiện có; username nội bộ nhận email theo schema hiện tại. Không có cột theo dõi đổi mật khẩu lần đầu. |
 | Ảnh/chứng chỉ thật | Không lưu blob trong MySQL. | File nằm ngoài webroot tại `DSCC_UPLOAD_DIR` hoặc `dscc-private-uploads`; `storage_key` trong bảng trỏ tới file. Route tải kiểm tra Admin hoặc chủ sở hữu. |
 | Admission, Family, hồ sơ sức khỏe, Room/Bed | Không có migration mới kèm các module này trong nhánh. | Code dùng schema `dementia_care` hiện có như `family_request`, `patient`, `patient_family`, `health_exam_form`, `room`, `bed`, `patient_assignment`, `staff`, `notification` và view `v_admission_capacity`. Biểu mẫu khám được bóc tách vào `health_exam_form`; file DOCX nằm trong kho tệp riêng. Module Room/Bed không đổi cấu trúc DB. |
+| Dashboard Manager | Không thay đổi schema. | Thống kê được tổng hợp trực tiếp từ `users`, `roles`, `room`, `bed` và phân công giường đang mở trong `patient_assignment`. Tỷ lệ sử dụng giường lấy giường khả dụng/đang dùng tại phòng bệnh `ACTIVE`; tỷ lệ phòng kín là phòng bệnh có giường mà mọi giường khả dụng đều đang được dùng. |
 
 Repository hiện không chứa bản dump/schema khởi tạo đầy đủ cho toàn bộ database. Vì vậy, migration `user_documents` chỉ bổ sung bảng này; không thay thế schema nghiệp vụ đã có trong MySQL.
 

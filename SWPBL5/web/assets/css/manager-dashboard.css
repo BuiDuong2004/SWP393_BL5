@@ -1,0 +1,36 @@
+.manager-dashboard { background: #f5f9f6; min-height: calc(100vh - 64px); }
+.dashboard-eyebrow { color: #14804a; font-size: .72rem; font-weight: 800; letter-spacing: .11em; margin-bottom: .45rem; }
+.dashboard-heading h1 { color: #17352a; }
+.section-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; }
+.section-heading h2 { color: #183a2b; }
+.manager-stat-card, .dashboard-panel { background: #fff; border: 1px solid #e1ece4; border-radius: 16px; box-shadow: 0 8px 24px rgba(20, 74, 45, .045); }
+.manager-stat-card { padding: 1.15rem 1.2rem; border-top: 3px solid #dcebe0; }
+.manager-stat-card.stat-active { border-top-color: #13834b; }
+.manager-stat-card.stat-pending { border-top-color: #e5a52b; }
+.manager-stat-card.stat-locked { border-top-color: #d66b6b; }
+.manager-stat-card .stat-top { color: #627368; display: flex; align-items: center; justify-content: space-between; font-size: .88rem; font-weight: 650; }
+.manager-stat-card .stat-top i { color: #16814b; font-size: 1.15rem; }
+.manager-stat-card.stat-pending .stat-top i { color: #d4971d; }
+.manager-stat-card.stat-locked .stat-top i { color: #c95f5f; }
+.stat-value { color: #163a29; font-size: 2.1rem; font-weight: 750; line-height: 1.2; margin-top: .7rem; }
+.stat-caption { color: #87958b; font-size: .78rem; margin-top: .22rem; }
+.manager-progress { background: #edf3ee; border-radius: 99px; height: 7px; overflow: hidden; }
+.stat-active .manager-progress { margin-top: .8rem; }
+.role-stat-list { margin-top: 1.25rem; }
+.role-stat-row { padding: .85rem 0; border-top: 1px solid #eff3ef; }
+.role-name { color: #315443; font-size: .84rem; font-weight: 750; }
+.role-count { color: #334d3e; font-size: .8rem; }
+.role-percent { color: #16814b; font-weight: 750; margin-left: .7rem; min-width: 3.6rem; text-align: right; display: inline-block; }
+.role-stat-row .progress-bar { background: linear-gradient(90deg, #16814b, #59b87e); border-radius: 99px; }
+.dashboard-panel { padding: 1.35rem; }
+.occupancy-summary { background: linear-gradient(140deg, #f0f8f2, #f8fbf8); border: 1px solid #e2efe5; border-radius: 14px; padding: 1.15rem; text-align: center; }
+.occupancy-number { color: #087b43; font-size: 3rem; font-weight: 800; line-height: 1.1; }
+.occupancy-number span { font-size: 1.5rem; margin-left: .1rem; }
+.occupancy-summary .progress { height: 11px; }
+.occupancy-progress .progress-bar { background: linear-gradient(90deg, #0f7d46, #48b477); border-radius: 99px; }
+.room-usage-grid { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; }
+.room-usage-grid > div { background: #fbfcfb; border: 1px solid #edf1ed; border-radius: 12px; padding: .9rem; }
+.room-usage-grid strong { color: #244936; display: block; font-size: 1.2rem; }
+.room-usage-grid span { color: #78867c; display: block; font-size: .73rem; line-height: 1.4; margin-top: .25rem; }
+.room-footnote { color: #829087; font-size: .72rem; line-height: 1.5; }
+@media (max-width: 575.98px) { .dashboard-panel { padding: 1rem; } .room-usage-grid { grid-template-columns: 1fr; } }
