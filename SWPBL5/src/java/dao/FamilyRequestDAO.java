@@ -213,7 +213,7 @@ public class FamilyRequestDAO {
                 + "response = ?, "
                 + "responded_at = NOW(), "
                 + "status = 'REJECTED' "
-                + "WHERE id = ? AND status NOT IN ('ACCEPTED','REJECTED','CLOSED')";
+                + "WHERE id = ? AND status NOT IN ('ACCEPTED','RESOLVED','REJECTED','CLOSED')";
         try (Connection conn = DBContext.getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
             setNullableInt(ps, 1, managerStaffId);
             ps.setString(2, capacityNote == null ? "" : capacityNote.trim());

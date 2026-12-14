@@ -153,7 +153,7 @@
 
                                     <div class="col-md-4">
                                         <label for="expectedDepartureDisplay" class="form-label fw-semibold">
-                                            Ngày dự kiến đón về / rời viện <span id="departureReqMark" class="text-danger d-none">*</span>
+                                            Ngày dự kiến đón về <span id="departureReqMark" class="text-danger d-none">*</span>
                                         </label>
                                         <div class="input-group has-validation">
                                             <input type="text" id="expectedDepartureDisplay" class="form-control dscc-date-text"
@@ -179,7 +179,6 @@
                                         </div>
                                         <input type="hidden" id="expectedDepartureInput" name="expectedDepartureDate"
                                                value="<c:out value='${param.expectedDepartureDate}' />">
-                                        <div class="form-text">Tùy chọn nếu ở lâu dài; bắt buộc nhập nếu gửi ngắn ngày.</div>
                                     </div>
 
                                     <div class="col-md-6">
@@ -197,21 +196,20 @@
                                         <div class="form-text">
                                             <c:choose>
                                                 <c:when test="${empty availableBeds}">Hiện các giường đều đã có người ở; Quản lý sẽ sắp xếp khi có chỗ trống.</c:when>
-                                                <c:otherwise>Chọn phòng/giường đang trống nếu muốn đặt trước (Quản lý sẽ duyệt khi tiếp nhận).</c:otherwise>
+                                                <c:otherwise>Chọn phòng/giường đang trống nếu muốn đặt trước.</c:otherwise>
                                             </c:choose>
                                         </div>
                                     </div>
 
                                     <div class="col-md-6">
-                                        <label for="medicalFileInput" class="form-label fw-semibold">
-                                            Upload hồ sơ bệnh án đính kèm (PDF, tối đa 10MB)
+                                        <label for="medicalFile" class="form-label fw-semibold">
+                                            Upload hồ sơ bệnh án đính kèm (File .docx)
                                         </label>
-                                        <input type="file" name="medicalFile" id="medicalFile"
+                                        <input type="file" name="medicalFile" id="medicalFile" class="form-control"
                                                accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document">
                                         <div id="medicalFileError" class="invalid-feedback">
-                                            Chỉ chấp nhận file .pdf dung lượng nhỏ hơn 10MB.
+                                            Chỉ chấp nhận file Word (.docx) đúng biểu mẫu, dung lượng nhỏ hơn 10MB.
                                         </div>
-                                        <div class="form-text">Đính kèm kết quả khám/bệnh án cũ dạng PDF (&lt; 10MB) nếu có để Bác sĩ tham khảo.</div>
                                     </div>
                                 </div>
                             </div>

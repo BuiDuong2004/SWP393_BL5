@@ -89,12 +89,12 @@ public final class MedicalFileStorage {
                 // fallback below
             }
         }
-        return "ho-so-benh-an-" + requestId + ".pdf";
+        return "ho-so-benh-an-" + requestId + ".docx";
     }
 
     private static String extractSafeFilename(String raw) {
         if (raw == null || raw.trim().isEmpty()) {
-            return "ho-so.pdf";
+            return "ho-so.docx";
         }
         String name = Paths.get(raw.trim()).getFileName().toString();
         return name.replaceAll("[\\r\\n\"\\\\/]+", "_");

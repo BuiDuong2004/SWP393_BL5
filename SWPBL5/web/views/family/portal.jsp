@@ -59,7 +59,12 @@
                             <div class="card-medical-header">
                                 <span><i class="bi bi-person-vcard-fill me-2"></i><c:out value="${selectedPatient.fullName}" /> (${selectedPatient.patientCode})</span>
                                 <span class="badge ${selectedPatient.admissionStatus == 'ADMITTED' ? 'bg-success-subtle text-success' : 'bg-secondary-subtle text-secondary-emphasis'}">
-                                    <c:out value="${selectedPatient.admissionStatus}" />
+                                    <c:choose>
+                                        <c:when test="${selectedPatient.admissionStatus == 'ADMITTED'}">Đang nội trú</c:when>
+                                        <c:when test="${selectedPatient.admissionStatus == 'DISCHARGED'}">Đã xuất viện</c:when>
+                                        <c:when test="${selectedPatient.admissionStatus == 'DECEASED'}">Đã mất</c:when>
+                                        <c:otherwise><c:out value="${selectedPatient.admissionStatus}" /></c:otherwise>
+                                    </c:choose>
                                 </span>
                             </div>
                             <div class="p-4">
@@ -76,10 +81,9 @@
                                         </div>
                                     </div>
                                     <div class="col-md-6">
-                                        <div class="small text-muted">Quan hệ &amp; Mức nhận thông báo</div>
+                                        <div class="small text-muted">Quan hệ</div>
                                         <div class="fw-semibold">
                                             <c:out value="${selectedPatient.relationship}" />
-                                            <span class="badge bg-info-subtle text-info-emphasis ms-1"><c:out value="${selectedPatient.notifyLevel}" /></span>
                                         </div>
                                     </div>
                                     <div class="col-md-4">
@@ -96,19 +100,48 @@
                                     </div>
                                 </div>
 
-                                <div class="d-flex flex-wrap gap-2 pt-2 border-top">
-                                    <span class="badge bg-primary-subtle text-primary">Nhận thức: <c:out value="${selectedPatient.cognitiveLevel}" /></span>
-                                    <c:if test="${selectedPatient.mmseScore != null}">
-                                        <span class="badge bg-info-subtle text-info-emphasis">MMSE: ${selectedPatient.mmseScore}/30</span>
-                                    </c:if>
-                                    <span class="badge bg-secondary-subtle text-secondary-emphasis">Di chuyển: <c:out value="${selectedPatient.mobilityLevel}" /></span>
-                                    <span class="badge ${selectedPatient.wanderingRisk == 'HIGH' ? 'bg-danger' : 'bg-warning-subtle text-warning-emphasis'}">
-                                        Nguy cơ đi lạc: <c:out value="${selectedPatient.wanderingRisk}" />
-                                    </span>
-                                    <span class="badge ${selectedPatient.fallRisk == 'HIGH' ? 'bg-danger' : 'bg-warning-subtle text-warning-emphasis'}">
-                                        Nguy cơ té ngã: <c:out value="${selectedPatient.fallRisk}" />
-                                    </span>
-                                </div>
+                                <c:if test="${selectedPatient.mmseScore != null}">
+                                    <div class="d-flex flex-wrap gap-2 pt-2 border-top">
+                                        <span class="badge bg-primary-subtle text-primary">
+                                            Nhận thức:
+                                            <c:choose>
+                                                <c:when test="${selectedPatient.cognitiveLevel == 'MILD'}">Nhẹ</c:when>
+                                                <c:when test="${selectedPatient.cognitiveLevel == 'MODERATE'}">Trung bình</c:when>
+                                                <c:when test="${selectedPatient.cognitiveLevel == 'SEVERE'}">Nặng</c:when>
+                                                <c:otherwise><c:out value="${selectedPatient.cognitiveLevel}" /></c:otherwise>
+                                            </c:choose>
+                                        </span>
+                                        <span class="badge bg-info-subtle text-info-emphasis">Điểm MMSE: ${selectedPatient.mmseScore}/30</span>
+                                        <span class="badge bg-secondary-subtle text-secondary-emphasis">
+                                            Di chuyển:
+                                            <c:choose>
+                                                <c:when test="${selectedPatient.mobilityLevel == 'INDEPENDENT'}">Tự đi lại</c:when>
+                                                <c:when test="${selectedPatient.mobilityLevel == 'ASSISTED'}">Cần hỗ trợ</c:when>
+                                                <c:when test="${selectedPatient.mobilityLevel == 'WHEELCHAIR'}">Xe lăn</c:when>
+                                                <c:when test="${selectedPatient.mobilityLevel == 'BEDRIDDEN'}">Nằm tại giường</c:when>
+                                                <c:otherwise><c:out value="${selectedPatient.mobilityLevel}" /></c:otherwise>
+                                            </c:choose>
+                                        </span>
+                                        <span class="badge ${selectedPatient.wanderingRisk == 'HIGH' ? 'bg-danger' : 'bg-warning-subtle text-warning-emphasis'}">
+                                            Nguy cơ đi lạc:
+                                            <c:choose>
+                                                <c:when test="${selectedPatient.wanderingRisk == 'LOW'}">Thấp</c:when>
+                                                <c:when test="${selectedPatient.wanderingRisk == 'MEDIUM'}">Trung bình</c:when>
+                                                <c:when test="${selectedPatient.wanderingRisk == 'HIGH'}">Cao</c:when>
+                                                <c:otherwise><c:out value="${selectedPatient.wanderingRisk}" /></c:otherwise>
+                                            </c:choose>
+                                        </span>
+                                        <span class="badge ${selectedPatient.fallRisk == 'HIGH' ? 'bg-danger' : 'bg-warning-subtle text-warning-emphasis'}">
+                                            Nguy cơ té ngã:
+                                            <c:choose>
+                                                <c:when test="${selectedPatient.fallRisk == 'LOW'}">Thấp</c:when>
+                                                <c:when test="${selectedPatient.fallRisk == 'MEDIUM'}">Trung bình</c:when>
+                                                <c:when test="${selectedPatient.fallRisk == 'HIGH'}">Cao</c:when>
+                                                <c:otherwise><c:out value="${selectedPatient.fallRisk}" /></c:otherwise>
+                                            </c:choose>
+                                        </span>
+                                    </div>
+                                </c:if>
                             </div>
                         </div>
 
@@ -127,7 +160,15 @@
                                             <c:forEach var="hr" items="${recentHealth}">
                                                 <li class="list-group-item px-0">
                                                     <div class="d-flex justify-content-between align-items-center">
-                                                        <span class="badge bg-primary-subtle text-primary"><c:out value="${hr.code}" /></span>
+                                                        <span class="badge bg-primary-subtle text-primary">
+                                                            <c:choose>
+                                                                <c:when test="${hr.code == 'VITAL_SIGN'}">Sinh hiệu</c:when>
+                                                                <c:when test="${hr.code == 'EXAM'}">Khám lâm sàng</c:when>
+                                                                <c:when test="${hr.code == 'DIAGNOSIS'}">Chẩn đoán</c:when>
+                                                                <c:when test="${hr.code == 'LAB_RESULT'}">Xét nghiệm</c:when>
+                                                                <c:otherwise><c:out value="${hr.code}" /></c:otherwise>
+                                                            </c:choose>
+                                                        </span>
                                                         <small class="text-muted">${hr.secondary}</small>
                                                     </div>
                                                     <div class="mt-1"><c:out value="${hr.label}" /></div>
@@ -153,12 +194,33 @@
                                             <c:forEach var="tk" items="${recentTasks}">
                                                 <li class="list-group-item px-0 d-flex justify-content-between align-items-start gap-2">
                                                     <div>
-                                                        <span class="badge bg-info-subtle text-info-emphasis me-1"><c:out value="${tk.code}" /></span>
+                                                        <span class="badge bg-info-subtle text-info-emphasis me-1">
+                                                            <c:choose>
+                                                                <c:when test="${tk.code == 'HYGIENE'}">Vệ sinh</c:when>
+                                                                <c:when test="${tk.code == 'MEAL'}">Ăn uống</c:when>
+                                                                <c:when test="${tk.code == 'REST'}">Nghỉ ngơi</c:when>
+                                                                <c:when test="${tk.code == 'MOBILITY'}">Vận động</c:when>
+                                                                <c:when test="${tk.code == 'COGNITIVE'}">Nhận thức</c:when>
+                                                                <c:when test="${tk.code == 'MEDICATION'}">Thuốc</c:when>
+                                                                <c:when test="${tk.code == 'INJECTION'}">Tiêm</c:when>
+                                                                <c:when test="${tk.code == 'BLOOD_SAMPLE'}">Lấy mẫu</c:when>
+                                                                <c:when test="${tk.code == 'MONITORING'}">Theo dõi</c:when>
+                                                                <c:otherwise>Khác</c:otherwise>
+                                                            </c:choose>
+                                                        </span>
                                                         <span class="fw-medium"><c:out value="${tk.label}" /></span>
                                                         <div class="small text-muted">${tk.secondary}</div>
                                                     </div>
                                                     <span class="badge ${tk.tertiary == 'DONE' ? 'bg-success-subtle text-success' : 'bg-warning-subtle text-warning-emphasis'}">
-                                                        <c:out value="${tk.tertiary}" />
+                                                        <c:choose>
+                                                            <c:when test="${tk.tertiary == 'PENDING'}">Chờ thực hiện</c:when>
+                                                            <c:when test="${tk.tertiary == 'IN_PROGRESS'}">Đang thực hiện</c:when>
+                                                            <c:when test="${tk.tertiary == 'DONE'}">Đã hoàn thành</c:when>
+                                                            <c:when test="${tk.tertiary == 'MISSED'}">Bỏ lỡ</c:when>
+                                                            <c:when test="${tk.tertiary == 'REFUSED'}">Từ chối</c:when>
+                                                            <c:when test="${tk.tertiary == 'CANCELLED'}">Đã hủy</c:when>
+                                                            <c:otherwise><c:out value="${tk.tertiary}" /></c:otherwise>
+                                                        </c:choose>
                                                     </span>
                                                 </li>
                                             </c:forEach>

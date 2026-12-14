@@ -52,18 +52,26 @@ public class MedicalAttachmentController extends HttpServlet {
                 response.sendError(HttpServletResponse.SC_FORBIDDEN);
                 return;
             }
-            Path pdfPath = MedicalFileStorage.findDocx(requestId);
-            if (pdfPath == null) {
+            Path filePath = MedicalFileStorage.findDocx(requestId);
+            if (filePath == null) {
                 response.sendError(HttpServletResponse.SC_NOT_FOUND);
                 return;
             }
 
             String filename = MedicalFileStorage.getOriginalFilename(requestId);
+            if (!filename.toLowerCase(java.util.Locale.ROOT).endsWith(".docx")
+                    && !filename.toLowerCase(java.util.Locale.ROOT).endsWith(".pdf")) {
+                filename = filename + ".docx";
+            }
             String encoded = URLEncoder.encode(filename, StandardCharsets.UTF_8.name()).replace("+", "%20");
-            response.setContentType("application/pdf");
-            response.setHeader("Content-Disposition", "inline; filename*=UTF-8''" + encoded);
-            response.setContentLengthLong(Files.size(pdfPath));
-            Files.copy(pdfPath, response.getOutputStream());
+            boolean isPdf = filename.toLowerCase(java.util.Locale.ROOT).endsWith(".pdf");
+            response.setContentType(isPdf
+                    ? "application/pdf"
+                    : "application/vnd.openxmlformats-officedocument.wordprocessingml.document");
+            response.setHeader("Content-Disposition",
+                    (isPdf ? "inline" : "attachment") + "; filename*=UTF-8''" + encoded);
+            response.setContentLengthLong(Files.size(filePath));
+            Files.copy(filePath, response.getOutputStream());
         } catch (SQLException | ClassNotFoundException e) {
             getServletContext().log("Serve medical PDF failed", e);
             response.sendError(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);

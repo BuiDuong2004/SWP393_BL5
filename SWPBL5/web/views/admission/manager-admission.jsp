@@ -170,8 +170,8 @@
                                                 <c:if test="${req.hasAttachment}">
                                                     <div class="mt-1">
                                                         <a href="${pageContext.request.contextPath}/care/medical-file?requestId=${req.id}"
-                                                           target="_blank" class="btn btn-sm btn-outline-danger py-0 px-2">
-                                                            <i class="bi bi-file-earmark-pdf-fill me-1"></i>Bệnh án PDF
+                                                           class="btn btn-sm btn-outline-primary py-0 px-2">
+                                                            <i class="bi bi-file-earmark-word-fill me-1"></i>Bệnh án (.docx)
                                                         </a>
                                                     </div>
                                                 </c:if>

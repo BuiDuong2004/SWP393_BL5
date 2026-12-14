@@ -189,7 +189,7 @@ public class FamilyRequestController extends HttpServlet {
                 ? "CARE_REQUEST" : defaultType.trim();
         request.setAttribute("defaultRequestType", effectiveType);
         try {
-            request.setAttribute("linkedPatients", service.getLinkedPatientsForFamily(familyUserId));
+            request.setAttribute("linkedPatients", service.getActiveLinkedPatientsForFamily(familyUserId));
         } catch (SQLException | ClassNotFoundException e) {
             getServletContext().log("Load linked patients failed", e);
             request.setAttribute("error", "Không thể tải danh sách hồ sơ liên kết.");
@@ -208,13 +208,13 @@ public class FamilyRequestController extends HttpServlet {
         request.setAttribute("todayDate", LocalDate.now().toString());
         try {
             request.setAttribute("myRequests", service.getFamilyRequests(familyUserId, typeFilter, statusFilter, fromDate, toDate));
-            request.setAttribute("linkedPatients", service.getLinkedPatientsForFamily(familyUserId));
+            request.setAttribute("linkedPatients", service.getActiveLinkedPatientsForFamily(familyUserId));
             request.setAttribute("availableBeds", service.getAvailableBeds());
         } catch (IllegalArgumentException e) {
             request.setAttribute("error", e.getMessage());
             try {
                 request.setAttribute("myRequests", service.getFamilyRequests(familyUserId, typeFilter, statusFilter));
-                request.setAttribute("linkedPatients", service.getLinkedPatientsForFamily(familyUserId));
+                request.setAttribute("linkedPatients", service.getActiveLinkedPatientsForFamily(familyUserId));
             } catch (SQLException | ClassNotFoundException ex) {
                 getServletContext().log("Load family requests fallback failed", ex);
             }

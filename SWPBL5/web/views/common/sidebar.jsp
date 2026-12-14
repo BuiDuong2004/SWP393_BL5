@@ -218,7 +218,7 @@
                             <a href="${pageContext.request.contextPath}/care/care-request"
                                class="dscc-sidebar-link ${param.activeMenu == 'family-care-request' ? 'active' : ''}">
                                 <i class="bi bi-chat-square-heart-fill"></i>
-                                <span>Gửi Care Request</span>
+                                <span>Gửi yêu cầu hỗ trợ</span>
                             </a>
                         </li>
                         <li>
