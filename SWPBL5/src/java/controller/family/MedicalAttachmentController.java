@@ -52,7 +52,7 @@ public class MedicalAttachmentController extends HttpServlet {
                 response.sendError(HttpServletResponse.SC_FORBIDDEN);
                 return;
             }
-            Path pdfPath = MedicalFileStorage.findPdf(requestId);
+            Path pdfPath = MedicalFileStorage.findDocx(requestId);
             if (pdfPath == null) {
                 response.sendError(HttpServletResponse.SC_NOT_FOUND);
                 return;

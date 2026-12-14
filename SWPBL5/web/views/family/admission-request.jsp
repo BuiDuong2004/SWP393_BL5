@@ -206,10 +206,8 @@
                                         <label for="medicalFileInput" class="form-label fw-semibold">
                                             Upload hồ sơ bệnh án đính kèm (PDF, tối đa 10MB)
                                         </label>
-                                        <input type="file" id="medicalFileInput" name="medicalFile"
-                                               class="form-control dscc-pdf-input"
-                                               accept=".pdf,application/pdf"
-                                               data-error-id="medicalFileError">
+                                        <input type="file" name="medicalFile" id="medicalFile"
+                                               accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document">
                                         <div id="medicalFileError" class="invalid-feedback">
                                             Chỉ chấp nhận file .pdf dung lượng nhỏ hơn 10MB.
                                         </div>
@@ -290,3 +288,31 @@
 
 <script src="${pageContext.request.contextPath}/assets/js/dscc-date.js"></script>
 <jsp:include page="/views/common/footer.jsp" />
+<script>
+(function () {
+  var input = document.getElementById('medicalFile');
+  var err = document.getElementById('medicalFileError');
+  if (!input || !err) return;
+  var checking = false;
+  function fail(msg) {
+    err.textContent = msg; err.style.display = 'block'; err.style.color = '#dc3545';
+    input.value = '';
+  }
+  input.addEventListener('change', function () {
+    err.textContent = '';
+    if (!input.files.length) return;
+    var fd = new FormData();
+    fd.append('medicalFile', input.files[0]);
+    checking = true;
+    fetch('${pageContext.request.contextPath}/care/check-exam-file',
+          {method: 'POST', body: fd, credentials: 'same-origin'})
+      .then(function (r) { return r.json(); })
+      .then(function (j) { if (!j.ok) fail(j.message); })
+      .catch(function () { fail('Không đọc được file'); })
+      .finally(function () { checking = false; });
+  });
+  input.form.addEventListener('submit', function (e) {
+    if (checking) { e.preventDefault(); err.textContent = 'Đang kiểm tra file, vui lòng đợi...'; }
+  });
+})();
+</script>

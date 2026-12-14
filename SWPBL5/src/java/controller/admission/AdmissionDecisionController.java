@@ -1,6 +1,7 @@
 package controller.admission;
 
 import common.AuthGuard;
+import dao.ExamFormDAO;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.HttpServlet;
@@ -10,6 +11,7 @@ import java.io.IOException;
 import java.sql.SQLException;
 import model.User;
 import service.AdmissionFamilyService;
+import java.util.Map;
 
 /**
  * B4 (Đánh giá & quyết định tiếp nhận - phần Manager):
@@ -19,6 +21,7 @@ import service.AdmissionFamilyService;
 public class AdmissionDecisionController extends HttpServlet {
 
     private final AdmissionFamilyService service = new AdmissionFamilyService();
+    private final ExamFormDAO examDAO = new ExamFormDAO();
 
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
