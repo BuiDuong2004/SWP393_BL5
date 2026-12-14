@@ -238,7 +238,6 @@
 
         <div class="dscc-sidebar-footer">
             <div class="fw-semibold text-primary">DSCC Care System</div>
-            <div>Chuẩn giao diện Y tế Bạch Mai</div>
         </div>
     </div>
 </aside>

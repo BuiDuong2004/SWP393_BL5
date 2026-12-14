@@ -50,6 +50,7 @@ public class LoginController extends HttpServlet {
             User loggedInUser = authService.login(email, pass);
             // Lưu vào Session
             HttpSession session = request.getSession();
+            request.changeSessionId();
             session.setAttribute("currentUser", loggedInUser);
 
             redirectByRole(loggedInUser, request, response);
