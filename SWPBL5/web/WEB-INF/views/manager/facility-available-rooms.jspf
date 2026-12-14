@@ -1,0 +1,3 @@
+<%@ page pageEncoding="UTF-8" %>
+<option value="">Chọn phòng có giường trống</option>
+<c:forEach var="availableRoom" items="${rooms}"><c:if test="${availableRoom.status == 'ACTIVE' and availableRoom.roomType == 'PATIENT_ROOM' and availableRoom.availableCount > 0}"><option value="${availableRoom.id}"><c:out value="${availableRoom.roomCode} — ${availableRoom.name}" /> (${availableRoom.availableCount} giường trống)</option></c:if></c:forEach>

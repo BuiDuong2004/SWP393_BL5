@@ -47,6 +47,14 @@ Hệ thống chỉ có một tài khoản `ADMIN`. Không thể cấp vai trò A
 
 **Sức chứa thực tế** được tính theo giới hạn thấp hơn giữa số giường trống và năng lực nhân sự ca trực. Còn giường không đồng nghĩa có thể nhận thêm bệnh nhân nếu tải nhân sự đã đạt giới hạn.
 
+### Các luồng đã được bổ sung trong project
+
+- **Tiếp nhận bệnh nhân (`BP02`):** Family gửi hồ sơ/yêu cầu tiếp nhận tại `/care/admission-request`; Doctor xem hàng đợi và ghi đánh giá tại `/doctor/care-requests`; Manager theo dõi sức chứa, bố trí nhân sự/giường và chấp nhận hoặc từ chối tại `/manager/admission`. Hồ sơ bệnh nhân được xem tại `/manager/patients`.
+- **Cổng gia đình (`BP10`):** Family theo dõi yêu cầu của mình tại `/care/care-requests`, gửi Care Request tại `/care/care-request`, và theo dõi thông tin người thân tại `/care/family-portal`. File y tế được phục vụ qua `/care/medical-file` với kiểm tra quyền sở hữu hồ sơ của Family.
+- **Hồ sơ sức khỏe (`BP03`):** Doctor xem hồ sơ khám và biểu mẫu đánh giá tại `/doctor/patient-health`; tải file chuyên môn qua `/doctor/patient-health/file`.
+- **Phòng, giường và sức chứa (`BP09`):** Manager quản lý phòng/giường, bố trí, chuyển hoặc giải phóng giường, tra cứu lịch sử phân công và lịch sử phòng tại `/manager/facility`. Quy tắc dữ liệu và cách sử dụng được mô tả trong [ROOM_BED_MANAGEMENT.md](SWPBL5/ROOM_BED_MANAGEMENT.md).
+- Các route nghiệp vụ này kiểm tra session và role ở server; controller nghiệp vụ tiếp tục tự kiểm tra role trước khi đọc hoặc thay đổi dữ liệu.
+
 ## 3. Luồng nghiệp vụ chính
 
 1. **Tiếp nhận (`BP02`, `BP09`):** Family gửi hồ sơ → Manager kiểm tra sức chứa → Doctor đánh giá → Manager duyệt, xếp phòng/giường và liên kết tài khoản Family.
@@ -55,6 +63,16 @@ Hệ thống chỉ có một tài khoản `ADMIN`. Không thể cấp vai trò A
 4. **Chăm sóc y tế (`BP03`):** Doctor cập nhật chẩn đoán, thuốc và y lệnh → Nurse thực hiện → ghi nhận chỉ số sức khỏe để theo dõi.
 5. **Xử lý sự cố (`BP07`):** Caregiver/Nurse báo cáo → Manager điều phối và Doctor/Nurse can thiệp → thông báo Family → đóng sự cố.
 6. **Yêu cầu từ gia đình (`BP10`):** Family theo dõi nhật ký hoặc gửi Care Request → Manager phân loại → Doctor tư vấn/cập nhật kế hoạch → phản hồi Family.
+
+### Bảo mật tài khoản và kiểm soát truy cập
+
+- Mật khẩu mới được băm bằng `PBKDF2-HMAC-SHA256`, salt ngẫu nhiên riêng cho từng tài khoản và 600.000 vòng lặp; ứng dụng lưu chuỗi hash vào cột `users.password` (không cần đổi kiểu cột `VARCHAR(255)`). Đây là băm một chiều, không phải mã hóa có thể giải ngược.
+- Tài khoản cũ đang có mật khẩu dạng chữ thường vẫn đăng nhập được; sau lần đăng nhập thành công đầu tiên, mật khẩu đó được thay bằng hash. Nên yêu cầu người dùng đổi mật khẩu yếu như `123456`.
+- Mật khẩu đăng ký/đặt lại tối thiểu 8 ký tự. Không hiển thị hoặc đưa hash vào session hay danh sách quản trị.
+- Hồ sơ tại `/profile` cho phép sửa họ tên và số điện thoại. Email đăng nhập được giữ chỉ đọc cho tới khi có luồng xác minh đổi email.
+- `RoleAccessFilter` kiểm tra session và role ở server cho các không gian `/admin/*`, `/manager/*`, `/doctor/*`, `/care/*`; `/admin/users` còn tự kiểm tra quyền tại controller. Các phân hệ ngoài admin chưa có servlet trong project sẽ được bảo vệ ngay khi được triển khai dưới đúng URL prefix.
+- Dashboard admin truy vấn 10 tài khoản mỗi trang; bộ tìm kiếm/lọc trên giao diện hiện lọc trong trang đang mở.
+- JSP dashboard admin đặt trong `WEB-INF`, không thể mở trực tiếp bằng URL; đăng nhập cũng đổi session ID để giảm nguy cơ session fixation, cookie session bật `HttpOnly`.
 
 ## 4. Cấu trúc dự án
 
@@ -134,10 +152,10 @@ Dùng font **Be Vietnam Pro**. Màn hình nhân viên mặc định 14px; Family
 ## 6. Chạy dự án
 
 1. Cài JDK 11, Apache Tomcat 10 và MySQL.
-2. Tạo database `dscc_db`, sau đó chạy schema và dữ liệu seed của dự án.
-3. Kiểm tra thông tin kết nối trong `src/java/common/DBContext.java`. Cấu hình hiện tại là MySQL `localhost:3306`, database `dscc_db`, user `root`, password `123456`; đổi cho khớp máy cá nhân nếu cần.
+2. Tạo/import database `dementia_care`, sau đó chạy schema và dữ liệu seed tương ứng với database này.
+3. Kiểm tra thông tin kết nối trong `src/java/common/DBContext.java`. Cấu hình hiện tại là MySQL `localhost:3306`, database `dementia_care`, user `root`; đổi URL, tài khoản và mật khẩu cho khớp máy cá nhân/schema đã tạo.
 4. Trong NetBeans, mở thư mục `SWPBL5`, chọn Tomcat 10 làm server và chạy project.
-5. Mở đường dẫn ứng dụng do Tomcat hiển thị, sau đó vào `/login`.
+5. Mở đường dẫn gốc ứng dụng do Tomcat hiển thị để vào trang chủ; chọn **Đăng nhập** hoặc **Đăng ký tài khoản** từ đó.
 
 Tài khoản seed trong schema:
 

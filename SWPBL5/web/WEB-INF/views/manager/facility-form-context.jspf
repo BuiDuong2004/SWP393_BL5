@@ -1,0 +1,4 @@
+<%@ page pageEncoding="UTF-8" %>
+<input type="hidden" name="csrfToken" value="${sessionScope.facilityToken}">
+<input type="hidden" name="returnView" value="${facilityView}">
+<input type="hidden" name="returnRoomId" value="${selectedRoomId}">
