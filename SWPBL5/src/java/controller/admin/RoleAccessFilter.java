@@ -25,6 +25,9 @@ public class RoleAccessFilter implements Filter {
     private static final Map<String, Set<String>> ACCESS = new HashMap<>();
     static {
         ACCESS.put("/admin/users", roles("ADMIN"));
+        ACCESS.put("/admin/users/add", roles("ADMIN"));
+        // Controller further restricts this route to Admin or the document's owner.
+        ACCESS.put("/admin/user-document", roles("ADMIN", "MANAGER", "DOCTOR", "NURSE", "CAREGIVER", "FAMILY"));
         ACCESS.put("/manager/dashboard", roles("MANAGER"));
         ACCESS.put("/manager/admission", roles("MANAGER"));
         ACCESS.put("/manager/patients", roles("MANAGER"));

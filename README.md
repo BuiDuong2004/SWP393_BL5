@@ -55,6 +55,64 @@ Hệ thống chỉ có một tài khoản `ADMIN`. Không thể cấp vai trò A
 - **Phòng, giường và sức chứa (`BP09`):** Manager quản lý phòng/giường, bố trí, chuyển hoặc giải phóng giường, tra cứu lịch sử phân công và lịch sử phòng tại `/manager/facility`. Quy tắc dữ liệu và cách sử dụng được mô tả trong [ROOM_BED_MANAGEMENT.md](SWPBL5/ROOM_BED_MANAGEMENT.md).
 - Các route nghiệp vụ này kiểm tra session và role ở server; controller nghiệp vụ tiếp tục tự kiểm tra role trước khi đọc hoặc thay đổi dữ liệu.
 
+### Màn hình và use case đã có trong mã nguồn
+
+| Vai trò | Màn hình/route | Use case chính |
+|---|---|---|
+| Khách và mọi role | `/home`, `/login`, `/forgot-password`, `/reset-password` | Xem trang chủ; đăng nhập/đăng xuất; gửi OTP và tự đặt lại mật khẩu. |
+| Khách | `/register`, `/staff-application` | Tự đăng ký tài khoản Family; hoặc gửi hồ sơ ứng tuyển Doctor/Nurse/Caregiver với ảnh và chứng chỉ để Admin xét duyệt. |
+| Mọi role đã đăng nhập | `/profile` | Sửa họ tên/số điện thoại, cập nhật ảnh đại diện; mở popup đổi mật khẩu; nhân viên chuyên môn xem ảnh/chứng chỉ đã nộp. |
+| Admin | `/admin/users`, `/admin/users/add` | Xem tài khoản theo trang, tìm/lọc trong trang hiện tại, duyệt/khóa và đổi role; tạo tài khoản nhân sự kèm giấy tờ. Mật khẩu ngẫu nhiên hiện một lần trong popup. |
+| Family | `/care/family-portal` | Theo dõi thông tin và hoạt động của người thân. |
+| Family | `/care/admission-request`, `/care/check-exam-file` | Gửi yêu cầu tiếp nhận/khám, thông tin bệnh nhân và hồ sơ DOCX; kiểm tra tệp trước khi gửi. |
+| Family | `/care/care-request`, `/care/care-requests` | Gửi câu hỏi/yêu cầu chăm sóc, theo dõi, chỉnh sửa hoặc hủy yêu cầu còn mở. |
+| Family | `/care/medical-file` | Tải hồ sơ y tế của bệnh nhân trong phạm vi tài khoản được liên kết. |
+| Manager | `/manager/care-requests` | Nhận, phân loại, giao Doctor/nhân viên xử lý, phản hồi hoặc từ chối yêu cầu Family. |
+| Doctor | `/doctor/care-requests` | Đánh giá chuyên môn hồ sơ tiếp nhận/yêu cầu và gửi tư vấn. |
+| Manager | `/manager/admission`, `/manager/patients` | Xem sức chứa, đánh giá Doctor, duyệt/từ chối tiếp nhận, gán giường/nhân sự và xem hồ sơ bệnh nhân. |
+| Doctor | `/doctor/patients`, `/doctor/patient-health`, `/doctor/patient-health/file` | Chọn hồ sơ tiếp nhận được giao, xem dữ liệu sức khỏe đã trích từ DOCX và tải lại tệp gốc. |
+| Manager | `/manager/facility` | Quản lý phòng/giường, lọc/tìm kiếm, bố trí bệnh nhân, chuyển hoặc giải phóng giường và xem lịch sử. Chi tiết ở [ROOM_BED_MANAGEMENT.md](SWPBL5/ROOM_BED_MANAGEMENT.md). |
+
+Các URL trên được đối chiếu với `@WebServlet` trong mã nguồn. `RoleAccessFilter` còn liệt kê một số URL dành cho module tương lai; route chỉ có trong filter nhưng chưa có Servlet/JSP tương ứng chưa được tính là màn hình đã triển khai.
+
+### Luồng use case chính
+
+**Tiếp nhận bệnh nhân:**
+
+```mermaid
+flowchart LR
+    F[Family gửi yêu cầu] --> M[Manager nhận và phân loại]
+    M --> D[Doctor ghi đánh giá]
+    D --> A{Manager quyết định}
+    A -->|Chấp nhận| C[Kiểm tra sức chứa, giường và nhân sự]
+    C --> P[Tạo hồ sơ bệnh nhân và liên kết Family]
+    P --> N[Ghi phân công và thông báo]
+    A -->|Từ chối / khám ngoại trú| R[Cập nhật trạng thái và phản hồi]
+    N --> F
+    R --> F
+```
+
+**Quản lý giường:** Manager chỉ bố trí bệnh nhân `ADMITTED` vào phòng `ACTIVE` và giường `AVAILABLE`. Chuyển giường đóng phân công cũ, mở phân công mới và cập nhật hai giường trong cùng transaction; giải phóng kết thúc phân công nhưng không tự đổi trạng thái nhập viện. Chi tiết quy tắc khóa và lịch sử nằm trong `ROOM_BED_MANAGEMENT.md`.
+
+**Gửi yêu cầu chăm sóc:** Family tạo Care Request → Manager nhận và giao Doctor/nhân viên → cập nhật trạng thái `RECEIVED`, `ASSESSING`, `IN_PROGRESS`, `RESOLVED` hoặc `CLOSED` → thông báo/phản hồi để Family theo dõi. Yêu cầu tiếp nhận có các trạng thái kết thúc riêng như `ACCEPTED` và `REJECTED`.
+
+**Hồ sơ sức khỏe khi xin tiếp nhận:** Family điền yêu cầu và có thể tải biểu mẫu khám DOCX → trình duyệt gọi `/care/check-exam-file` để kiểm tra sơ bộ → server kiểm tra định dạng/kích thước và đọc các trường trong biểu mẫu → khi gửi yêu cầu, tệp được lưu riêng ngoài webroot, dữ liệu biểu mẫu được ghi vào `health_exam_form` → Doctor mở `/doctor/patients`, chọn hồ sơ được giao, xem dữ liệu và tải tệp gốc. Không có migration mới cho luồng này; nó dùng các bảng nghiệp vụ đã có.
+
+**Quên mật khẩu:** Người dùng nhập email → ứng dụng giới hạn gửi lại 60 giây → tạo OTP 6 số và chỉ lưu hash trong session → gửi Gmail SMTP → OTP hết hạn sau 10 phút, tối đa 5 lần nhập sai → xác nhận mật khẩu mới → ghi hash mật khẩu bằng PBKDF2. Nếu Gmail/SMTP hoặc MySQL lỗi, màn hình hiển thị lỗi cấu hình/kết nối tương ứng.
+
+**Hồ sơ nhân sự:** Ứng viên chuyên môn nộp hồ sơ riêng → tài khoản ở `PENDING` → Admin xem ảnh/chứng chỉ và duyệt. Admin cũng có thể tạo nhân sự trực tiếp; tài khoản kích hoạt ngay và popup hiển thị email/mật khẩu tạm một lần. Mọi role có thể cập nhật avatar và tự đổi mật khẩu trong `/profile`.
+
+### Thay đổi cơ sở dữ liệu
+
+| Thay đổi | Cách áp dụng | Ghi chú |
+|---|---|---|
+| Thêm bảng `user_documents` | Chạy một lần `SWPBL5/sql/20261214_user_documents.sql` trên database `dementia_care`. | Lưu metadata avatar/chứng chỉ: `user_id`, loại tài liệu, khóa lưu file, tên gốc, MIME, kích thước, thời điểm tạo. Có foreign key tới `users(user_id)` và xóa metadata theo tài khoản. |
+| Mật khẩu | Không thêm cột hay đổi kiểu cột. | Hash PBKDF2 nằm trong `users.password` hiện có; username nội bộ nhận email theo schema hiện tại. Không có cột theo dõi đổi mật khẩu lần đầu. |
+| Ảnh/chứng chỉ thật | Không lưu blob trong MySQL. | File nằm ngoài webroot tại `DSCC_UPLOAD_DIR` hoặc `dscc-private-uploads`; `storage_key` trong bảng trỏ tới file. Route tải kiểm tra Admin hoặc chủ sở hữu. |
+| Admission, Family, hồ sơ sức khỏe, Room/Bed | Không có migration mới kèm các module này trong nhánh. | Code dùng schema `dementia_care` hiện có như `family_request`, `patient`, `patient_family`, `health_exam_form`, `room`, `bed`, `patient_assignment`, `staff`, `notification` và view `v_admission_capacity`. Biểu mẫu khám được bóc tách vào `health_exam_form`; file DOCX nằm trong kho tệp riêng. Module Room/Bed không đổi cấu trúc DB. |
+
+Repository hiện không chứa bản dump/schema khởi tạo đầy đủ cho toàn bộ database. Vì vậy, migration `user_documents` chỉ bổ sung bảng này; không thay thế schema nghiệp vụ đã có trong MySQL.
+
 ## 3. Luồng nghiệp vụ chính
 
 1. **Tiếp nhận (`BP02`, `BP09`):** Family gửi hồ sơ → Manager kiểm tra sức chứa → Doctor đánh giá → Manager duyệt, xếp phòng/giường và liên kết tài khoản Family.
@@ -73,6 +131,17 @@ Hệ thống chỉ có một tài khoản `ADMIN`. Không thể cấp vai trò A
 - `RoleAccessFilter` kiểm tra session và role ở server cho các không gian `/admin/*`, `/manager/*`, `/doctor/*`, `/care/*`; `/admin/users` còn tự kiểm tra quyền tại controller. Các phân hệ ngoài admin chưa có servlet trong project sẽ được bảo vệ ngay khi được triển khai dưới đúng URL prefix.
 - Dashboard admin truy vấn 10 tài khoản mỗi trang; bộ tìm kiếm/lọc trên giao diện hiện lọc trong trang đang mở.
 - JSP dashboard admin đặt trong `WEB-INF`, không thể mở trực tiếp bằng URL; đăng nhập cũng đổi session ID để giảm nguy cơ session fixation, cookie session bật `HttpOnly`.
+
+### Đăng ký Family, hồ sơ ứng tuyển và tài khoản nhân sự
+
+- `/register` chỉ tạo tài khoản `FAMILY`; controller luôn gán `role_id = 6`, không tin role gửi từ trình duyệt.
+- Ứng viên `DOCTOR`, `NURSE` hoặc `CAREGIVER` dùng đường dẫn riêng `/staff-application`. Form hiện trong popup riêng, yêu cầu thông tin cơ bản, mật khẩu, ảnh đại diện và ít nhất một chứng chỉ/bằng cấp. Hồ sơ tạo tài khoản `PENDING` để Admin xét duyệt. Không có đăng ký công khai cho `MANAGER` hoặc `ADMIN`.
+- Admin dùng **Thêm nhân sự** trong `/admin/users/add` để tạo tài khoản `MANAGER`, `DOCTOR`, `NURSE` hoặc `CAREGIVER`, kèm ảnh và chứng chỉ. Mật khẩu không nhập trên form: hệ thống sinh ngẫu nhiên và chỉ hiện một lần cùng email trong popup. Nhân viên có thể dùng ngay hoặc tự đổi trong trang hồ sơ.
+- Mọi role có thể cập nhật ảnh đại diện tại `/profile`; Doctor, Nurse và Caregiver cũng xem được chứng chỉ của chính mình. Admin xem hồ sơ trong dashboard. Trang hồ sơ cho phép mọi role tự mở popup để đổi mật khẩu khi muốn.
+- Trước khi chạy các form hồ sơ, chạy migration `sql/20261214_user_documents.sql` trong database `dementia_care`. Migration tạo bảng metadata `user_documents`; file thật không lưu trong MySQL.
+- Mặc định tệp nằm ngoài webroot tại thư mục `dscc-private-uploads` trong thư mục home của tài khoản chạy Tomcat. Có thể đặt `DSCC_UPLOAD_DIR` để chọn ổ/thư mục riêng; không đặt trong `web/`, `build/`, thư mục Git hoặc thư mục đồng bộ công khai. Ảnh giới hạn 3 MB; mỗi chứng chỉ PDF/JPG/PNG giới hạn 10 MB, tối đa 3 chứng chỉ; tên lưu được sinh ngẫu nhiên và chỉ Admin hoặc chính chủ tài khoản được tải hồ sơ.
+- Ảnh minh họa công khai dùng chung của trang web đặt trong `web/assets/img/`; hướng dẫn đặt tên và tham chiếu nằm tại `web/assets/img/README.md`. Không lưu ảnh đại diện/chứng chỉ hồ sơ trong thư mục công khai này.
+- Khi triển khai production hoặc nhiều máy Tomcat, chuyển file sang private object storage (bucket riêng, không public); giữ trong database khóa đối tượng, rồi tải qua backend có kiểm tra quyền hoặc URL ký hạn ngắn. Google Drive cá nhân hợp cho chia sẻ thủ công, không phải kho tài liệu nghiệp vụ của ứng dụng.
 
 ## 4. Cấu trúc dự án
 
@@ -152,7 +221,7 @@ Dùng font **Be Vietnam Pro**. Màn hình nhân viên mặc định 14px; Family
 ## 6. Chạy dự án
 
 1. Cài JDK 11, Apache Tomcat 10 và MySQL.
-2. Tạo/import database `dementia_care`, sau đó chạy schema và dữ liệu seed tương ứng với database này.
+2. Tạo/import database `dementia_care`, sau đó chạy schema và dữ liệu seed tương ứng; chạy migration `SWPBL5/sql/20261214_user_documents.sql` để bật lưu ảnh đại diện và chứng chỉ hồ sơ.
 3. Kiểm tra thông tin kết nối trong `src/java/common/DBContext.java`. Cấu hình hiện tại là MySQL `localhost:3306`, database `dementia_care`, user `root`; đổi URL, tài khoản và mật khẩu cho khớp máy cá nhân/schema đã tạo.
 4. Trong NetBeans, mở thư mục `SWPBL5`, chọn Tomcat 10 làm server và chạy project.
 5. Mở đường dẫn gốc ứng dụng do Tomcat hiển thị để vào trang chủ; chọn **Đăng nhập** hoặc **Đăng ký tài khoản** từ đó.

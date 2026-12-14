@@ -525,6 +525,14 @@ body.dscc-auth-body.dscc-login-body {
 .dscc-login-info-note i { color: var(--bm-teal); font-size: 1.15rem; }
 .dscc-login-info-decoration { display: none; }
 
+.admin-user-avatar {
+    width: 42px;
+    height: 42px;
+    object-fit: cover;
+    border: 2px solid #D9E6DD;
+    border-radius: 50%;
+}
+
 /* ==========================================================================
    Public home page
    ========================================================================== */

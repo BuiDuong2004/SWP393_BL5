@@ -44,14 +44,8 @@ public class RegisterController extends HttpServlet {
         newUser.setEmail(email);
         newUser.setUsername(email); // Cột username vẫn bắt buộc ở schema, giá trị được tạo từ email.
         newUser.setPhone(request.getParameter("phone"));
-        // Mặc định người tự đăng ký là FAMILY (role_id = 6) hoặc chọn vai trò xin cấp
-        try {
-            newUser.setRoleId(Integer.parseInt(request.getParameter("roleId")));
-        } catch (NumberFormatException e) {
-            request.setAttribute("error", "Vai trò đăng ký không hợp lệ.");
-            request.getRequestDispatcher("/views/admin/register.jsp").forward(request, response);
-            return;
-        }
+        // The public registration endpoint is intentionally restricted to FAMILY.
+        newUser.setRoleId(6);
 
         try {
             authService.register(newUser);
