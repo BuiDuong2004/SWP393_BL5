@@ -17,6 +17,16 @@
                     <span class="badge bg-primary-subtle text-primary"><c:out value="${sessionScope.currentUser.roleName}" /></span>.
                 </p>
                 <p class="text-muted mb-0">Các chức năng theo vai trò sẽ hiển thị tại menu điều hướng khi được triển khai.</p>
+                <c:if test="${sessionScope.currentUser.roleName == 'NURSE' || sessionScope.currentUser.roleName == 'CAREGIVER'}">
+                    <div class="d-flex flex-wrap gap-2 mt-3">
+                        <a href="${pageContext.request.contextPath}/care/my-tasks" class="btn btn-bm-primary">
+                            <i class="bi bi-clipboard2-check-fill me-1"></i>Nhiệm vụ của tôi
+                        </a>
+                        <a href="${pageContext.request.contextPath}/care/task-result" class="btn btn-outline-primary">
+                            <i class="bi bi-pencil-square me-1"></i>Ghi nhận kết quả
+                        </a>
+                    </div>
+                </c:if>
             </div>
         </div>
     </main>
