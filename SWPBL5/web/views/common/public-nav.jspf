@@ -7,6 +7,7 @@
             <a class="public-nav-workspace" href="${pageContext.request.contextPath}/home"><i class="bi bi-grid-1x2 me-1"></i>Không gian làm việc</a>
         </c:if>
         <c:if test="${sessionScope.currentUser.roleName == 'NURSE' or sessionScope.currentUser.roleName == 'CAREGIVER'}">
+            <a class="public-nav-workspace" href="${pageContext.request.contextPath}/care/my-tasks"><i class="bi bi-clipboard2-check-fill me-1"></i>Nhiệm vụ của tôi</a>
             <a class="public-nav-workspace" href="${pageContext.request.contextPath}/staff/news"><i class="bi bi-pencil-square me-1"></i>Đăng tin</a>
         </c:if>
     </div>

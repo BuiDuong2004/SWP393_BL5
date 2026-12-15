@@ -105,4 +105,19 @@ public class TaskDAO {
         return update("INSERT INTO care_task (patient_id, task_type, title, scheduled_at, assigned_staff_id, assigned_by) "
                 + "VALUES (?, 'OTHER', ?, ?, ?, ?)", patientId, title, at, staffId, managerStaffId);
     }
+
+    // ---- Lịch sử chăm sóc theo bệnh nhân ----
+    public static List<Map<String, Object>> historyOf(int patientId, Timestamp from, Timestamp to, String status)
+            throws SQLException, ClassNotFoundException {
+        String sql = "SELECT t.id, t.title, t.task_type, t.status, t.scheduled_at, t.completed_at, "
+                + "t.patient_condition, t.result_note, au.full_name AS staff_name, pu.full_name AS performer_name "
+                + "FROM care_task t "
+                + "JOIN staff a ON a.id = t.assigned_staff_id JOIN users au ON au.user_id = a.user_id "
+                + "LEFT JOIN staff p ON p.id = t.performed_by LEFT JOIN users pu ON pu.user_id = p.user_id "
+                + "WHERE t.patient_id = ? AND t.scheduled_at >= ? AND t.scheduled_at < ? ";
+        if (status != null && !status.isEmpty()) {
+            return query(sql + "AND t.status = ? ORDER BY t.scheduled_at DESC", patientId, from, to, status);
+        }
+        return query(sql + "ORDER BY t.scheduled_at DESC", patientId, from, to);
+    }
 }
