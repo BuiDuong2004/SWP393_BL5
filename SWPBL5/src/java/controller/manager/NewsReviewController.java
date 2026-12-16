@@ -92,17 +92,20 @@ public class NewsReviewController extends HttpServlet {
             response.sendError(HttpServletResponse.SC_FORBIDDEN, "Biểu mẫu đã hết hạn. Tải lại trang rồi thử lại."); return;
         }
         String decision = request.getParameter("decision");
-        if (!"PUBLISHED".equals(decision) && !"REJECTED".equals(decision)) {
+        if (!"PUBLISHED".equals(decision) && !"REJECTED".equals(decision) && !"UNPUBLISH".equals(decision)) {
             response.sendError(HttpServletResponse.SC_BAD_REQUEST); return;
         }
         String note = request.getParameter("reviewNote");
         note = note == null ? "" : note.trim();
-        if (note.length() > 500 || ("REJECTED".equals(decision) && note.isEmpty())) {
+        if (note.length() > 500 || (("REJECTED".equals(decision) || "UNPUBLISH".equals(decision)) && note.isEmpty())) {
             response.sendRedirect(request.getContextPath() + "/manager/news?error=note"); return;
         }
         try {
             int postId = Integer.parseInt(request.getParameter("postId"));
-            if (!newsDAO.review(postId, manager.getUserId(), decision, note)) {
+            boolean changed = "UNPUBLISH".equals(decision)
+                    ? newsDAO.unpublish(postId, manager.getUserId(), note)
+                    : newsDAO.review(postId, manager.getUserId(), decision, note);
+            if (!changed) {
                 response.sendRedirect(request.getContextPath() + "/manager/news?error=stale"); return;
             }
             response.sendRedirect(request.getContextPath() + "/manager/news?reviewed=1");

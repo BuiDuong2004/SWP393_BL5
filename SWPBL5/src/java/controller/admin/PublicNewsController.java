@@ -9,8 +9,6 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.sql.SQLException;
 import java.util.Collections;
 import java.util.Map;
@@ -58,14 +56,11 @@ public class PublicNewsController extends HttpServlet {
             boolean owner = user != null && user.getUserId() == ((Number) image.get("authorId")).intValue();
             boolean manager = user != null && "MANAGER".equalsIgnoreCase(user.getRoleName());
             if (!published && !owner && !manager) { response.sendError(HttpServletResponse.SC_FORBIDDEN); return; }
-            Path file = NewsImageStorage.resolve(String.valueOf(image.get("imageKey")));
-            if (file == null) { response.sendError(HttpServletResponse.SC_NOT_FOUND); return; }
             response.setContentType(String.valueOf(image.get("imageContentType")));
             response.setHeader("X-Content-Type-Options", "nosniff");
             response.setHeader("Content-Disposition", "inline");
             response.setHeader("Cache-Control", published ? "public, max-age=3600" : "private, no-store");
-            response.setContentLengthLong(Files.size(file));
-            Files.copy(file, response.getOutputStream());
+            NewsImageStorage.copyTo(String.valueOf(image.get("imageKey")), response.getOutputStream());
         } catch (NumberFormatException ex) {
             response.sendError(HttpServletResponse.SC_BAD_REQUEST);
         } catch (SQLException | ClassNotFoundException ex) {
