@@ -61,6 +61,20 @@
                             </a>
                         </li>
                         <li>
+                            <a href="${pageContext.request.contextPath}/manager/task-assign"
+                               class="dscc-sidebar-link ${param.activeMenu == 'manager-task-assign' ? 'active' : ''}">
+                                <i class="bi bi-list-task"></i>
+                                <span>Phân công nhiệm vụ</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="${pageContext.request.contextPath}/doctor/care-history"
+                               class="dscc-sidebar-link ${param.activeMenu == 'doctor-care-history' ? 'active' : ''}">
+                                <i class="bi bi-clock-history"></i>
+                                <span>Lịch sử chăm sóc</span>
+                            </a>
+                        </li>
+                        <li>
                             <a href="${pageContext.request.contextPath}/manager/facility"
                                class="dscc-sidebar-link ${param.activeMenu == 'manager-facility' ? 'active' : ''}">
                                 <i class="bi bi-building-check"></i>
@@ -110,6 +124,13 @@
                             </a>
                         </li>
                         <li>
+                            <a href="${pageContext.request.contextPath}/doctor/care-history"
+                               class="dscc-sidebar-link ${param.activeMenu == 'doctor-care-history' ? 'active' : ''}">
+                                <i class="bi bi-clock-history"></i>
+                                <span>Lịch sử chăm sóc</span>
+                            </a>
+                        </li>
+                        <li>
                             <a href="${pageContext.request.contextPath}/doctor/care-plans"
                                class="dscc-sidebar-link ${param.activeMenu == 'doctor-careplan' ? 'active' : ''}">
                                 <i class="bi bi-clipboard2-pulse-fill"></i>
@@ -145,6 +166,20 @@
                     <div class="dscc-sidebar-section">Điều dưỡng y tế</div>
                     <ul class="dscc-sidebar-nav">
                         <li>
+                            <a href="${pageContext.request.contextPath}/care/my-tasks"
+                               class="dscc-sidebar-link ${param.activeMenu == 'care-my-tasks' ? 'active' : ''}">
+                                <i class="bi bi-clipboard2-check-fill"></i>
+                                <span>Nhiệm vụ của tôi</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="${pageContext.request.contextPath}/care/task-result"
+                               class="dscc-sidebar-link ${param.activeMenu == 'care-task-result' ? 'active' : ''}">
+                                <i class="bi bi-pencil-square"></i>
+                                <span>Ghi nhận kết quả</span>
+                            </a>
+                        </li>
+                        <li>
                             <a href="${pageContext.request.contextPath}/care/nurse-orders"
                                class="dscc-sidebar-link ${param.activeMenu == 'nurse-orders' ? 'active' : ''}">
                                 <i class="bi bi-capsule-pill"></i>
@@ -179,6 +214,20 @@
                 <c:when test="${userRole == 'CAREGIVER'}">
                     <div class="dscc-sidebar-section">Chăm sóc sinh hoạt</div>
                     <ul class="dscc-sidebar-nav">
+                        <li>
+                            <a href="${pageContext.request.contextPath}/care/my-tasks"
+                               class="dscc-sidebar-link ${param.activeMenu == 'care-my-tasks' ? 'active' : ''}">
+                                <i class="bi bi-clipboard2-check-fill"></i>
+                                <span>Nhiệm vụ của tôi</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="${pageContext.request.contextPath}/care/task-result"
+                               class="dscc-sidebar-link ${param.activeMenu == 'care-task-result' ? 'active' : ''}">
+                                <i class="bi bi-pencil-square"></i>
+                                <span>Ghi nhận kết quả</span>
+                            </a>
+                        </li>
                         <li>
                             <a href="${pageContext.request.contextPath}/care/daily-care"
                                class="dscc-sidebar-link ${param.activeMenu == 'caregiver-daily' ? 'active' : ''}">

@@ -6,7 +6,9 @@
 </jsp:include>
 
 <div class="d-flex dscc-layout">
-    <jsp:include page="/views/common/sidebar.jsp" />
+    <jsp:include page="/views/common/sidebar.jsp">
+        <jsp:param name="activeMenu" value="care-my-tasks" />
+    </jsp:include>
 
     <main class="flex-grow-1 p-4 dscc-main">
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
