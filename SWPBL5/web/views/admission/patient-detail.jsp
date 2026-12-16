@@ -177,7 +177,10 @@
                                                         <span class="badge bg-success-subtle text-success ms-1">Liên hệ chính</span>
                                                     </c:if>
                                                 </div>
-                                                <div class="text-muted"><c:out value="${fl.relationship}" /> &bull; <c:out value="${fl.familyEmail}" /></div>
+                                                <div class="text-muted">
+                                                    <c:out value="${fl.relationship}" /> &bull; <c:out value="${fl.familyEmail}" />
+                                                    <c:if test="${not empty fl.familyPhone}"> &bull; <c:out value="${fl.familyPhone}" /></c:if>
+                                                </div>
                                                 <div class="text-muted">Thông báo:
                                                     <span class="badge bg-light text-dark">
                                                         <c:choose>

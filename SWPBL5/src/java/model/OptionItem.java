@@ -8,6 +8,7 @@ public class OptionItem {
     private String label;
     private String secondary;
     private String tertiary;
+    private int capacity;
 
     public OptionItem() {
     }
@@ -58,5 +59,13 @@ public class OptionItem {
 
     public void setTertiary(String tertiary) {
         this.tertiary = tertiary;
+    }
+
+    public int getCapacity() {
+        return capacity;
+    }
+
+    public void setCapacity(int capacity) {
+        this.capacity = capacity;
     }
 }

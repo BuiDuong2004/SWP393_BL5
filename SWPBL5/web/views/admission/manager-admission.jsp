@@ -167,6 +167,11 @@
                                                         | Ngày đi: <strong><fmt:formatDate value="${req.expectedDepartureDate}" pattern="dd/MM/yyyy" /></strong>
                                                     </c:if>
                                                 </div>
+                                                <c:if test="${not empty req.roomPreference}">
+                                                    <div class="small text-primary">
+                                                        <i class="bi bi-door-open me-1"></i>Nhu cầu: <strong><c:out value="${req.roomPreference}" /></strong>
+                                                    </div>
+                                                </c:if>
                                                 <c:if test="${req.hasAttachment}">
                                                     <div class="mt-1">
                                                         <a href="${pageContext.request.contextPath}/care/medical-file?requestId=${req.id}"
@@ -265,39 +270,60 @@
 
                                                             <input type="hidden" name="capacityNote"
                                                                    value="Giường trống: ${capacity != null ? capacity.freeBeds : 0}, Suất chăm sóc còn: ${capacity != null ? capacity.freeCaregiverSlots : 0}">
+                                                            <c:if test="${not empty req.roomPreference}">
+                                                                <div class="alert alert-info small mb-3 py-2">
+                                                                    <i class="bi bi-door-open me-1"></i>
+                                                                    Nhu cầu phòng gia đình chọn: <strong><c:out value="${req.roomPreference}" /></strong>
+                                                                </div>
+                                                            </c:if>
                                                             <div class="row g-3">
-                                                                <c:set var="preferredStillFree" value="false" />
-                                                                <c:if test="${req.preferredBedId != null}">
+                                                                <c:set var="hasMatchingBed" value="false" />
+                                                                <c:if test="${not empty req.roomPreference}">
                                                                     <c:forEach var="b" items="${availableBeds}">
-                                                                        <c:if test="${req.preferredBedId == b.id}">
-                                                                            <c:set var="preferredStillFree" value="true" />
+                                                                        <c:if test="${req.matchesRoomPreference(b.capacity)}">
+                                                                            <c:set var="hasMatchingBed" value="true" />
                                                                         </c:if>
                                                                     </c:forEach>
                                                                 </c:if>
                                                                 <div class="col-md-6">
-                                                                    <label class="form-label small fw-semibold">Phòng / giường tiếp nhận *</label>
-                                                                    <c:choose>
-                                                                        <c:when test="${preferredStillFree}">
-                                                                            <input type="hidden" name="bedId" value="${req.preferredBedId}">
-                                                                            <div class="border rounded px-3 py-2 bg-success-subtle text-success small fw-semibold">
-                                                                                <i class="bi bi-door-open-fill me-1"></i><c:out value="${req.preferredBedLabel}" />
-                                                                            </div>
-                                                                            <div class="form-text text-success">Gia đình đã chọn trước phòng/giường này.</div>
-                                                                        </c:when>
-                                                                        <c:otherwise>
-                                                                            <select name="bedId" class="form-select" required>
-                                                                                <option value="">-- Chọn phòng / giường trống --</option>
+                                                                    <label class="form-label small fw-semibold">Phân phòng / giường tiếp nhận *</label>
+                                                                    <select name="bedId" class="form-select" required>
+                                                                        <option value="">-- Chọn phòng / giường trống --</option>
+                                                                        <c:choose>
+                                                                            <c:when test="${hasMatchingBed}">
+                                                                                <optgroup label="Phù hợp nhu cầu gia đình">
+                                                                                    <c:forEach var="b" items="${availableBeds}">
+                                                                                        <c:if test="${req.matchesRoomPreference(b.capacity)}">
+                                                                                            <option value="${b.id}" ${req.preferredBedId == b.id ? 'selected' : ''}>
+                                                                                                <c:out value="${b.label}" />
+                                                                                            </option>
+                                                                                        </c:if>
+                                                                                    </c:forEach>
+                                                                                </optgroup>
+                                                                                <optgroup label="Phòng / giường trống khác">
+                                                                                    <c:forEach var="b" items="${availableBeds}">
+                                                                                        <c:if test="${not req.matchesRoomPreference(b.capacity)}">
+                                                                                            <option value="${b.id}" ${req.preferredBedId == b.id ? 'selected' : ''}>
+                                                                                                <c:out value="${b.label}" />
+                                                                                            </option>
+                                                                                        </c:if>
+                                                                                    </c:forEach>
+                                                                                </optgroup>
+                                                                            </c:when>
+                                                                            <c:otherwise>
                                                                                 <c:forEach var="b" items="${availableBeds}">
-                                                                                    <option value="${b.id}"><c:out value="${b.label}" /></option>
+                                                                                    <option value="${b.id}" ${req.preferredBedId == b.id ? 'selected' : ''}>
+                                                                                        <c:out value="${b.label}" />
+                                                                                    </option>
                                                                                 </c:forEach>
-                                                                            </select>
-                                                                            <c:if test="${req.preferredBedId != null}">
-                                                                                <div class="form-text text-warning-emphasis">
-                                                                                    Giường đặt trước (<c:out value="${req.preferredBedLabel}" />) vừa hết trống, vui lòng chọn giường khác.
-                                                                                </div>
-                                                                            </c:if>
-                                                                        </c:otherwise>
-                                                                    </c:choose>
+                                                                            </c:otherwise>
+                                                                        </c:choose>
+                                                                    </select>
+                                                                    <c:if test="${not empty req.roomPreference and not hasMatchingBed}">
+                                                                        <div class="form-text text-warning-emphasis">
+                                                                            Hiện chưa có giường trống khớp "<c:out value="${req.roomPreference}" />", Manager có thể chọn phòng trống phù hợp khác.
+                                                                        </div>
+                                                                    </c:if>
                                                                 </div>
                                                                 <div class="col-md-6">
                                                                     <label class="form-label small fw-semibold">Quan hệ với Family *</label>

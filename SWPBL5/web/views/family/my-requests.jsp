@@ -202,9 +202,6 @@
                                                 ${req.stayType == 'SHORT_TERM' ? 'Ngắn ngày' : 'Ở lâu dài'}
                                             </span>
                                         </c:if>
-                                        <c:if test="${not empty req.patientCode}">
-                                            <span class="badge bg-success-subtle text-success"><c:out value="${req.patientCode}" /></span>
-                                        </c:if>
                                         <c:if test="${req.cancelledByFamily}">
                                             <span class="badge bg-secondary-subtle text-secondary-emphasis">Gia đình đã hủy</span>
                                         </c:if>
@@ -237,7 +234,13 @@
                                                     <strong class="text-dark"><fmt:formatDate value="${req.expectedDepartureDate}" pattern="dd/MM/yyyy" /></strong>
                                                 </span>
                                             </c:if>
-                                            <c:if test="${not empty req.preferredBedLabel}">
+                                            <c:if test="${not empty req.roomPreference}">
+                                                <span>
+                                                    <i class="bi bi-door-open text-primary me-1"></i>
+                                                    <strong class="text-dark"><c:out value="${req.roomPreference}" /></strong>
+                                                </span>
+                                            </c:if>
+                                            <c:if test="${empty req.roomPreference and not empty req.preferredBedLabel}">
                                                 <span>
                                                     <i class="bi bi-door-open text-primary me-1"></i>
                                                     <strong class="text-dark"><c:out value="${req.preferredBedLabel}" /></strong>
@@ -247,7 +250,7 @@
                                         <c:if test="${not empty req.linkedPatientName and req.requestType != 'ADMISSION'}">
                                             <span>
                                                 <i class="bi bi-person-heart text-primary me-1"></i>
-                                                <strong class="text-dark"><c:out value="${req.linkedPatientName}" /></strong> (<c:out value="${req.patientCode}" />)
+                                                <strong class="text-dark"><c:out value="${req.linkedPatientName}" /></strong>
                                             </span>
                                         </c:if>
                                         <c:if test="${not empty req.doctorName}">
@@ -418,8 +421,8 @@
                                                                         <select name="stayType" class="form-select dscc-stay-select"
                                                                                 data-departure-input-id="editDepartureDisplay-${req.id}"
                                                                                 data-departure-req-mark-id="editDepartureReqMark-${req.id}">
-                                                                            <option value="LONG_TERM" ${req.stayType != 'SHORT_TERM' ? 'selected' : ''}>Ở lâu dài (Chưa ấn định ngày đi)</option>
-                                                                            <option value="SHORT_TERM" ${req.stayType == 'SHORT_TERM' ? 'selected' : ''}>Ở ngắn ngày (Có ngày đón về)</option>
+                                                                            <option value="LONG_TERM" ${req.stayType != 'SHORT_TERM' ? 'selected' : ''}>Ở lâu dài</option>
+                                                                            <option value="SHORT_TERM" ${req.stayType == 'SHORT_TERM' ? 'selected' : ''}>Ở ngắn ngày</option>
                                                                         </select>
                                                                     </div>
                                                                     <div class="col-md-4">
@@ -449,12 +452,12 @@
                                                                         <input type="hidden" id="editDepartureInput-${req.id}" name="expectedDepartureDate" value="${req.expectedDepartureDate}">
                                                                     </div>
                                                                     <div class="col-md-6">
-                                                                        <label class="form-label small fw-semibold">Phòng / giường còn trống mong muốn</label>
-                                                                        <select name="preferredBedId" class="form-select">
+                                                                        <label class="form-label small fw-semibold">Nhu cầu phòng</label>
+                                                                        <select name="roomPreference" class="form-select">
                                                                             <option value="">-- Để Quản lý sắp xếp --</option>
-                                                                            <c:forEach var="b" items="${availableBeds}">
-                                                                                <option value="${b.id}" ${req.preferredBedId == b.id ? 'selected' : ''}>
-                                                                                    <c:out value="${b.label}" />
+                                                                            <c:forEach var="opt" items="${roomPreferenceOptions}">
+                                                                                <option value="${opt.code}" ${req.roomPreference == opt.label ? 'selected' : ''}>
+                                                                                    <c:out value="${opt.label}" />
                                                                                 </option>
                                                                             </c:forEach>
                                                                         </select>
@@ -482,7 +485,7 @@
                                                                             <option value="">-- Chọn người thân / Yêu cầu chung --</option>
                                                                             <c:forEach var="lp" items="${linkedPatients}">
                                                                                 <option value="${lp.id}" ${req.patientId == lp.id ? 'selected' : ''}>
-                                                                                    <c:out value="${lp.patientCode}" /> - <c:out value="${lp.fullName}" />
+                                                                                    <c:out value="${lp.fullName}" />
                                                                                 </option>
                                                                             </c:forEach>
                                                                         </select>
@@ -593,10 +596,12 @@
                                                                         </c:choose>
                                                                     </strong>
                                                                 </div>
-                                                                <c:if test="${not empty req.preferredBedLabel}">
+                                                                <c:if test="${not empty req.roomPreference or not empty req.preferredBedLabel}">
                                                                     <div class="col-sm-6">
-                                                                        <span class="text-muted">Phòng / giường đặt trước:</span>
-                                                                        <strong class="text-primary"><c:out value="${req.preferredBedLabel}" /></strong>
+                                                                        <span class="text-muted">Nhu cầu phòng:</span>
+                                                                        <strong class="text-primary">
+                                                                            <c:out value="${not empty req.roomPreference ? req.roomPreference : req.preferredBedLabel}" />
+                                                                        </strong>
                                                                     </div>
                                                                 </c:if>
                                                                 <c:if test="${not empty req.idCardNo}">
@@ -611,12 +616,6 @@
                                                                         <strong><c:out value="${req.address}" /></strong>
                                                                     </div>
                                                                 </c:if>
-                                                                <c:if test="${not empty req.patientCode}">
-                                                                    <div class="col-sm-6">
-                                                                        <span class="text-muted">Mã hồ sơ:</span>
-                                                                        <span class="badge bg-success-subtle text-success"><c:out value="${req.patientCode}" /></span>
-                                                                    </div>
-                                                                </c:if>
                                                             </div>
                                                         </div>
                                                     </c:when>
@@ -624,7 +623,6 @@
                                                         <div class="border rounded p-3 bg-light mb-3 small">
                                                             <span class="text-muted">Người thân liên quan:</span>
                                                             <strong class="text-primary"><c:out value="${req.linkedPatientName}" /></strong>
-                                                            (<c:out value="${req.patientCode}" />)
                                                         </div>
                                                     </c:when>
                                                 </c:choose>

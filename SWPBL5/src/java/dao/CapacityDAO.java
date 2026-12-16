@@ -59,7 +59,7 @@ public class CapacityDAO {
 
     public List<OptionItem> findAvailableBeds() throws SQLException, ClassNotFoundException {
         List<OptionItem> list = new ArrayList<>();
-        String sql = "SELECT b.id, r.room_code, r.name AS room_name, r.floor_no, b.bed_number "
+        String sql = "SELECT b.id, r.room_code, r.name AS room_name, r.floor_no, r.capacity, b.bed_number "
                 + "FROM bed b JOIN room r ON b.room_id = r.id "
                 + "WHERE b.status = 'AVAILABLE' AND r.room_type = 'PATIENT_ROOM' AND r.status = 'ACTIVE' "
                 + "ORDER BY r.floor_no ASC, r.room_code ASC, b.bed_number ASC";
@@ -67,9 +67,13 @@ public class CapacityDAO {
                 PreparedStatement ps = conn.prepareStatement(sql);
                 ResultSet rs = ps.executeQuery()) {
             while (rs.next()) {
+                int cap = rs.getObject("capacity") == null ? 0 : rs.getInt("capacity");
                 String floor = rs.getObject("floor_no") == null ? "" : ("Tầng " + rs.getInt("floor_no") + " - ");
-                String label = floor + rs.getString("room_name") + " - Giường " + rs.getString("bed_number");
-                list.add(new OptionItem(rs.getInt("id"), rs.getString("room_code"), label, rs.getString("bed_number"), null));
+                String capText = cap > 0 ? (" (" + cap + " giường)") : "";
+                String label = floor + rs.getString("room_name") + " - Giường " + rs.getString("bed_number") + capText;
+                OptionItem item = new OptionItem(rs.getInt("id"), rs.getString("room_code"), label, rs.getString("bed_number"), null);
+                item.setCapacity(cap);
+                list.add(item);
             }
         }
         return list;

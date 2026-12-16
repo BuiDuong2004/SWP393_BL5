@@ -3,7 +3,7 @@
 <%@ taglib prefix="fmt" uri="jakarta.tags.fmt" %>
 
 <jsp:include page="/views/common/header.jsp">
-    <jsp:param name="pageTitle" value="Đánh giá tiếp nhận & Tư vấn gia đình" />
+    <jsp:param name="pageTitle" value="Tư vấn gia đình" />
 </jsp:include>
 
 <div class="d-flex dscc-layout">
@@ -14,13 +14,13 @@
     <main class="flex-grow-1 p-4 dscc-main">
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
             <div>
-                <h4 class="fw-bold text-primary mb-0">ĐÁNH GIÁ TIẾP NHẬN &amp; TƯ VẤN GIA ĐÌNH</h4>
+                <h4 class="fw-bold text-primary mb-0">TƯ VẤN GIA ĐÌNH</h4>
             </div>
         </div>
 
         <c:if test="${param.msg == 'saved'}">
             <div class="alert alert-success alert-dismissible fade show mb-4">
-                <i class="bi bi-check-circle-fill me-2"></i>Đã lưu đánh giá chuyên môn / phản hồi tư vấn thành công!
+                <i class="bi bi-check-circle-fill me-2"></i>Đã lưu phản hồi tư vấn thành công!
                 <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng"></button>
             </div>
         </c:if>
@@ -33,11 +33,10 @@
 
         <div class="card-medical">
             <div class="card-medical-header">
-                <span><i class="bi bi-clipboard2-pulse-fill me-2"></i>YÊU CẦU CẦN BÁC SĨ ĐÁNH GIÁ / TƯ VẤN</span>
+                <span><i class="bi bi-clipboard2-pulse-fill me-2"></i>YÊU CẦU CẦN BÁC SĨ TƯ VẤN</span>
                 <form action="${pageContext.request.contextPath}/doctor/care-requests" method="get" class="d-flex gap-2">
                     <select name="filterType" class="form-select form-select-sm" onchange="this.form.submit()">
                         <option value="">Tất cả loại</option>
-                        <option value="ADMISSION" ${filterType == 'ADMISSION' ? 'selected' : ''}>Xin tiếp nhận</option>
                         <option value="CARE_REQUEST" ${filterType == 'CARE_REQUEST' ? 'selected' : ''}>Yêu cầu chăm sóc</option>
                         <option value="QUESTION" ${filterType == 'QUESTION' ? 'selected' : ''}>Câu hỏi</option>
                         <option value="BEHAVIOR_CHANGE" ${filterType == 'BEHAVIOR_CHANGE' ? 'selected' : ''}>Thay đổi hành vi</option>
@@ -50,10 +49,10 @@
                     <table class="table table-medical table-hover align-middle mb-0">
                         <thead>
                             <tr>
-                                <th>Loại / Trạng thái</th>
-                                <th>Bệnh nhân &amp; Family</th>
+                                <th>Loại &amp; Trạng thái</th>
+                                <th>Bệnh nhân &amp; Người nhà</th>
                                 <th>Nội dung yêu cầu</th>
-                                <th>Đánh giá của Bác sĩ</th>
+                                <th>Phản hồi của Bác sĩ</th>
                                 <th class="text-end">Thao tác</th>
                             </tr>
                         </thead>
@@ -83,30 +82,14 @@
                                                 </div>
                                             </td>
                                             <td>
-                                                <c:if test="${req.requestType == 'ADMISSION'}">
-                                                    <div class="fw-bold text-primary"><c:out value="${req.patientName}" /></div>
-                                                    <div class="small">
-                                                        Sinh: <fmt:formatDate value="${req.patientDob}" pattern="dd/MM/yyyy" />
-                                                        <span class="badge ${req.stayType == 'SHORT_TERM' ? 'bg-warning-subtle text-warning-emphasis' : 'bg-info-subtle text-info-emphasis'} ms-1">
-                                                            ${req.stayType == 'SHORT_TERM' ? 'Ngắn ngày' : 'Ở lâu dài'}
-                                                        </span>
-                                                    </div>
-                                                    <c:if test="${req.desiredAdmitDate != null or req.expectedDepartureDate != null}">
-                                                        <div class="small text-muted">
-                                                            <c:if test="${req.desiredAdmitDate != null}">
-                                                                Vào: <fmt:formatDate value="${req.desiredAdmitDate}" pattern="dd/MM/yyyy" />
-                                                            </c:if>
-                                                            <c:if test="${req.expectedDepartureDate != null}">
-                                                                | Đi: <fmt:formatDate value="${req.expectedDepartureDate}" pattern="dd/MM/yyyy" />
-                                                            </c:if>
-                                                        </div>
-                                                    </c:if>
-                                                </c:if>
-                                                <c:if test="${not empty req.linkedPatientName and req.requestType != 'ADMISSION'}">
+                                                <c:if test="${not empty req.linkedPatientName}">
                                                     <div class="fw-bold text-primary"><c:out value="${req.linkedPatientName}" /></div>
                                                     <div class="small text-muted"><c:out value="${req.patientCode}" /></div>
                                                 </c:if>
-                                                <div class="small text-muted">Family: <c:out value="${req.familyName}" /></div>
+                                                <div class="small text-muted">Người gửi: <c:out value="${req.familyName}" /></div>
+                                                <c:if test="${not empty req.familyPhone}">
+                                                    <div class="small text-muted">SĐT: <c:out value="${req.familyPhone}" /></div>
+                                                </c:if>
                                             </td>
                                             <td>
                                                 <div class="fw-bold"><c:out value="${req.title}" /></div>
@@ -114,38 +97,34 @@
                                                 <c:if test="${req.hasAttachment}">
                                                     <div class="mt-1">
                                                         <a href="${pageContext.request.contextPath}/care/medical-file?requestId=${req.id}"
-                                                           target="_blank" class="btn btn-sm btn-outline-danger py-0 px-2">
-                                                            <i class="bi bi-file-earmark-pdf-fill me-1"></i>Xem bệnh án PDF
+                                                           class="btn btn-sm btn-outline-primary py-0 px-2">
+                                                            <i class="bi bi-file-earmark-word-fill me-1"></i>Bệnh án (.docx)
                                                         </a>
                                                     </div>
                                                 </c:if>
                                             </td>
                                             <td class="small">
-                                                <c:if test="${req.hasClinicalScores}">
-                                                    <div class="d-flex flex-wrap gap-1 mb-1">
-                                                        <span class="badge bg-primary-subtle text-primary">${req.cognitiveLevel}</span>
-                                                        <c:if test="${req.mmseScore != null}">
-                                                            <span class="badge bg-info-subtle text-info-emphasis">MMSE: ${req.mmseScore}/30</span>
-                                                        </c:if>
-                                                        <span class="badge bg-warning-subtle text-warning-emphasis">Đi lạc: ${req.wanderingRisk}</span>
-                                                        <span class="badge bg-warning-subtle text-warning-emphasis">Té ngã: ${req.fallRisk}</span>
-                                                    </div>
+                                                <c:if test="${not empty req.staffReplyNote}">
+                                                    <div class="text-info-emphasis mb-1">NV phản hồi: <c:out value="${req.staffReplyNote}" /></div>
                                                 </c:if>
                                                 <c:if test="${not empty req.clinicalNoteBody}">
-                                                    <div class="fw-medium text-success"><c:out value="${req.clinicalNoteBody}" /></div>
+                                                    <div class="fw-medium text-success">BS tư vấn: <c:out value="${req.clinicalNoteBody}" /></div>
                                                 </c:if>
                                                 <c:if test="${req.assessedAt != null}">
                                                     <div class="text-muted"><fmt:formatDate value="${req.assessedAt}" pattern="dd/MM/yyyy HH:mm" /></div>
                                                 </c:if>
-                                                <c:if test="${not empty req.response}">
+                                                <c:if test="${req.assessedAt != null and req.status == 'IN_PROGRESS'}">
+                                                    <div class="text-warning-emphasis mt-1">Đã gửi tư vấn (chờ nhân viên hoàn tất)</div>
+                                                </c:if>
+                                                <c:if test="${not empty req.response and empty req.clinicalNoteBody and empty req.staffReplyNote}">
                                                     <div class="mt-1">Phản hồi: <c:out value="${req.response}" /></div>
                                                 </c:if>
                                             </td>
                                             <td class="text-end">
-                                                <c:if test="${req.status != 'ACCEPTED' and req.status != 'REJECTED' and req.status != 'CLOSED'}">
+                                                <c:if test="${req.status != 'ACCEPTED' and req.status != 'RESOLVED' and req.status != 'REJECTED' and req.status != 'CLOSED' and req.assessedAt == null}">
                                                     <button type="button" class="btn btn-sm btn-bm-primary"
                                                             data-bs-toggle="modal" data-bs-target="#assessModal-${req.id}">
-                                                        <i class="bi bi-pencil-square me-1"></i>Ghi đánh giá
+                                                        <i class="bi bi-pencil-square me-1"></i>Tư vấn
                                                     </button>
                                                 </c:if>
                                             </td>
@@ -157,7 +136,7 @@
                                                     <form action="${pageContext.request.contextPath}/doctor/care-requests" method="post">
                                                         <input type="hidden" name="requestId" value="${req.id}">
                                                         <div class="modal-header">
-                                                            <h5 class="modal-title fw-bold text-primary">Đánh giá chuyên môn #${req.id}</h5>
+                                                            <h5 class="modal-title fw-bold text-primary">Phản hồi tư vấn gia đình</h5>
                                                             <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
                                                         </div>
                                                         <div class="modal-body">
@@ -167,101 +146,27 @@
                                                                 <c:if test="${req.hasAttachment}">
                                                                     <div class="mt-2">
                                                                         <a href="${pageContext.request.contextPath}/care/medical-file?requestId=${req.id}"
-                                                                           target="_blank" class="btn btn-sm btn-outline-danger">
-                                                                            <i class="bi bi-file-earmark-pdf-fill me-1"></i>Mở bệnh án PDF (<c:out value="${req.attachmentName}" />)
+                                                                           class="btn btn-sm btn-outline-primary">
+                                                                            <i class="bi bi-file-earmark-word-fill me-1"></i>Tải bệnh án (.docx) (<c:out value="${req.attachmentName}" />)
                                                                         </a>
                                                                     </div>
                                                                 </c:if>
                                                             </div>
-                                                            <c:if test="${req.requestType == 'ADMISSION'}">
-                                                                <div class="border rounded p-3 mb-3 bg-light">
-                                                                    <div class="fw-semibold text-primary small mb-2">
-                                                                        <i class="bi bi-clipboard2-pulse me-1"></i>Thăm khám &amp; Đánh giá chỉ số lâm sàng
-                                                                    </div>
-                                                                    <div class="row g-3">
-                                                                        <div class="col-md-6">
-                                                                            <label class="form-label small fw-semibold">Mức độ sa sút trí tuệ *</label>
-                                                                            <select name="cognitiveLevel" class="form-select" required>
-                                                                                <option value="MILD" ${req.cognitiveLevel == 'MILD' ? 'selected' : ''}>MILD (Nhẹ)</option>
-                                                                                <option value="MODERATE" ${req.cognitiveLevel == 'MODERATE' ? 'selected' : ''}>MODERATE (Trung bình)</option>
-                                                                                <option value="SEVERE" ${req.cognitiveLevel == 'SEVERE' ? 'selected' : ''}>SEVERE (Nặng)</option>
-                                                                            </select>
-                                                                        </div>
-                                                                        <div class="col-md-6">
-                                                                            <label class="form-label small fw-semibold">Điểm MMSE (0-30)</label>
-                                                                            <input type="number" name="mmseScore" min="0" max="30" class="form-control"
-                                                                                   value="${req.mmseScore}" placeholder="VD: 18">
-                                                                        </div>
-                                                                        <div class="col-md-3">
-                                                                            <label class="form-label small fw-semibold">Khả năng đi lại</label>
-                                                                            <select name="mobilityLevel" class="form-select">
-                                                                                <option value="INDEPENDENT" ${req.mobilityLevel == 'INDEPENDENT' ? 'selected' : ''}>INDEPENDENT</option>
-                                                                                <option value="ASSISTED" ${req.mobilityLevel == 'ASSISTED' ? 'selected' : ''}>ASSISTED</option>
-                                                                                <option value="WHEELCHAIR" ${req.mobilityLevel == 'WHEELCHAIR' ? 'selected' : ''}>WHEELCHAIR</option>
-                                                                                <option value="BEDRIDDEN" ${req.mobilityLevel == 'BEDRIDDEN' ? 'selected' : ''}>BEDRIDDEN</option>
-                                                                            </select>
-                                                                        </div>
-                                                                        <div class="col-md-3">
-                                                                            <label class="form-label small fw-semibold">Tự chăm sóc</label>
-                                                                            <select name="selfCareLevel" class="form-select">
-                                                                                <option value="INDEPENDENT" ${req.selfCareLevel == 'INDEPENDENT' ? 'selected' : ''}>INDEPENDENT</option>
-                                                                                <option value="PARTIAL" ${req.selfCareLevel == 'PARTIAL' ? 'selected' : ''}>PARTIAL</option>
-                                                                                <option value="FULL_ASSISTANCE" ${req.selfCareLevel == 'FULL_ASSISTANCE' ? 'selected' : ''}>FULL_ASSISTANCE</option>
-                                                                            </select>
-                                                                        </div>
-                                                                        <div class="col-md-3">
-                                                                            <label class="form-label small fw-semibold">Nguy cơ đi lạc</label>
-                                                                            <select name="wanderingRisk" class="form-select">
-                                                                                <option value="LOW" ${req.wanderingRisk == 'LOW' ? 'selected' : ''}>LOW</option>
-                                                                                <option value="MEDIUM" ${req.wanderingRisk == 'MEDIUM' ? 'selected' : ''}>MEDIUM</option>
-                                                                                <option value="HIGH" ${req.wanderingRisk == 'HIGH' ? 'selected' : ''}>HIGH</option>
-                                                                            </select>
-                                                                        </div>
-                                                                        <div class="col-md-3">
-                                                                            <label class="form-label small fw-semibold">Nguy cơ té ngã</label>
-                                                                            <select name="fallRisk" class="form-select">
-                                                                                <option value="LOW" ${req.fallRisk == 'LOW' ? 'selected' : ''}>LOW</option>
-                                                                                <option value="MEDIUM" ${req.fallRisk == 'MEDIUM' ? 'selected' : ''}>MEDIUM</option>
-                                                                                <option value="HIGH" ${req.fallRisk == 'HIGH' ? 'selected' : ''}>HIGH</option>
-                                                                            </select>
-                                                                        </div>
-                                                                        <div class="col-12">
-                                                                            <label class="form-label small fw-semibold">Đánh giá điều kiện tiếp nhận vào viện dưỡng lão *</label>
-                                                                            <select name="admissionAdvice" class="form-select" required>
-                                                                                <option value="INPATIENT" ${req.admissionAdvice != 'OUTPATIENT' ? 'selected' : ''}>Đủ điều kiện tiếp nhận vào viện dưỡng lão</option>
-                                                                                <option value="OUTPATIENT" ${req.admissionAdvice == 'OUTPATIENT' ? 'selected' : ''}>Chưa phù hợp / Cần gia đình theo dõi thêm</option>
-                                                                            </select>
-                                                                        </div>
-                                                                    </div>
+                                                            <c:if test="${not empty req.staffReplyNote}">
+                                                                <div class="alert alert-info small py-2 mb-3">
+                                                                    <strong>Phản hồi của nhân viên:</strong> <c:out value="${req.staffReplyNote}" />
                                                                 </div>
                                                             </c:if>
-                                                            <div class="mb-3">
-                                                                <label class="form-label fw-semibold small">Kết quả khám / kết luận chuyên môn gửi về *</label>
+                                                            <input type="hidden" name="nextStatus" value="RESOLVED">
+                                                            <div>
+                                                                <label class="form-label fw-semibold small">Nội dung tư vấn chuyên môn *</label>
                                                                 <textarea name="assessmentNote" rows="4" class="form-control" required
-                                                                          placeholder="VD: Kết quả khám MMSE, tình trạng sức khỏe, khả năng sinh hoạt và đề xuất mức độ chăm sóc tại viện..."><c:out value="${req.clinicalNoteBody}" /></textarea>
+                                                                          placeholder="Nhập lời khuyên y khoa, hướng xử lý hoặc tư vấn cho yêu cầu của gia đình..."><c:out value="${req.clinicalNoteBody}" /></textarea>
                                                             </div>
-                                                            <c:if test="${req.requestType != 'ADMISSION'}">
-                                                                <div class="row g-3">
-                                                                    <div class="col-md-5">
-                                                                        <label class="form-label fw-semibold small">Trạng thái sau tư vấn</label>
-                                                                        <select name="nextStatus" class="form-select">
-                                                                            <option value="RESOLVED" selected>RESOLVED (Đã tư vấn xong)</option>
-                                                                            <option value="IN_PROGRESS">IN_PROGRESS (Tiếp tục theo dõi)</option>
-                                                                        </select>
-                                                                    </div>
-                                                                    <div class="col-md-7">
-                                                                        <label class="form-label fw-semibold small">Nội dung phản hồi gửi Family</label>
-                                                                        <input type="text" name="responseNote" class="form-control"
-                                                                               value="<c:out value='${req.response}' />" placeholder="Lời khuyên / hướng xử lý cho gia đình">
-                                                                    </div>
-                                                                </div>
-                                                            </c:if>
                                                         </div>
                                                         <div class="modal-footer">
                                                             <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Đóng</button>
-                                                            <button type="submit" class="btn btn-bm-primary">
-                                                                ${req.requestType == 'ADMISSION' ? 'Gửi hồ sơ kết quả khám' : 'Lưu tư vấn'}
-                                                            </button>
+                                                            <button type="submit" class="btn btn-bm-primary">Gửi phản hồi</button>
                                                         </div>
                                                     </form>
                                                 </div>

@@ -201,6 +201,13 @@
                             </a>
                         </li>
                         <li>
+                            <a href="${pageContext.request.contextPath}/care/family-requests"
+                               class="dscc-sidebar-link ${param.activeMenu == 'care-family-requests' ? 'active' : ''}">
+                                <i class="bi bi-chat-left-heart-fill"></i>
+                                <span>Yêu cầu gia đình</span>
+                            </a>
+                        </li>
+                        <li>
                             <a href="${pageContext.request.contextPath}/staff/news"
                                class="dscc-sidebar-link ${param.activeMenu == 'staff-news' ? 'active' : ''}">
                                 <i class="bi bi-pencil-square"></i>
@@ -254,6 +261,13 @@
                                class="dscc-sidebar-link ${param.activeMenu == 'caregiver-incidents' ? 'active' : ''}">
                                 <i class="bi bi-exclamation-octagon-fill"></i>
                                 <span>Báo cáo sự cố</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="${pageContext.request.contextPath}/care/family-requests"
+                               class="dscc-sidebar-link ${param.activeMenu == 'care-family-requests' ? 'active' : ''}">
+                                <i class="bi bi-chat-left-heart-fill"></i>
+                                <span>Yêu cầu gia đình</span>
                             </a>
                         </li>
                         <li>

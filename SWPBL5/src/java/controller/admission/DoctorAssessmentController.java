@@ -68,7 +68,7 @@ public class DoctorAssessmentController extends HttpServlet {
                     request.getParameter("nextStatus")
             );
             response.sendRedirect(response.encodeRedirectURL(request.getContextPath() + "/doctor/care-requests?msg=saved"));
-        } catch (IllegalArgumentException e) {
+        } catch (IllegalArgumentException | IllegalStateException e) {
             response.sendRedirect(response.encodeRedirectURL(
                     request.getContextPath() + "/doctor/care-requests?err=" + java.net.URLEncoder.encode(e.getMessage(), "UTF-8")));
         } catch (SQLException | ClassNotFoundException e) {

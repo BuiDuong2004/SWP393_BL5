@@ -8,9 +8,14 @@ import java.sql.Date;
 import java.sql.SQLException;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import model.AdmissionCapacity;
 import model.FamilyRequest;
@@ -18,9 +23,7 @@ import model.Notification;
 import model.OptionItem;
 import model.Patient;
 import model.PatientFamily;
-import java.util.Map;
 import dao.ExamFormDAO;
-import java.util.Map;
 
 public class AdmissionFamilyService {
 
@@ -41,6 +44,15 @@ public class AdmissionFamilyService {
             Arrays.asList("ADMITTED", "DISCHARGED", "DECEASED"));
     private static final Set<String> VALID_NOTIFY_LEVEL = new HashSet<>(
             Arrays.asList("ALL", "INCIDENT_ONLY", "NONE"));
+    private static final Map<String, String> ROOM_PREFERENCES;
+
+    static {
+        Map<String, String> prefs = new LinkedHashMap<>();
+        prefs.put("STANDARD", "Phòng tiêu chuẩn (nhiều giường)");
+        prefs.put("DOUBLE", "Phòng 2 giường (yên tĩnh)");
+        prefs.put("SINGLE", "Phòng đơn (riêng tư, 1 giường)");
+        ROOM_PREFERENCES = Collections.unmodifiableMap(prefs);
+    }
 
     private final FamilyRequestDAO requestDAO = new FamilyRequestDAO();
     private final PatientDAO patientDAO = new PatientDAO();
@@ -51,11 +63,19 @@ public class AdmissionFamilyService {
 
     // ==================== B1 & B2: FAMILY REQUESTS ====================
 
+    public List<OptionItem> getRoomPreferenceOptions() {
+        List<OptionItem> list = new ArrayList<>();
+        for (Map.Entry<String, String> entry : ROOM_PREFERENCES.entrySet()) {
+            list.add(new OptionItem(0, entry.getKey(), entry.getValue(), null, null));
+        }
+        return list;
+    }
+
     public int submitFamilyRequest(int familyUserId, String requestType, Integer patientId,
                                    String patientName, String patientDobStr, String patientGender,
                                    String idCardNo, String address,
                                    String desiredAdmitDateStr, String stayType, String expectedDepartureDateStr,
-                                   Integer preferredBedId, String title, String content, Part pdfPart)
+                                   String roomPreference, String title, String content, Part pdfPart)
             throws SQLException, ClassNotFoundException, IOException {
         if (!VALID_REQUEST_TYPES.contains(requestType)) {
 
@@ -84,7 +104,7 @@ public class AdmissionFamilyService {
                     "Vui lòng chọn ngày dự kiến vào viện hợp lệ (từ hôm nay đến năm 2099).");
             req.setDesiredAdmitDate(admitDate);
             req.setContent(buildStayContent(stayType, admitDate, expectedDepartureDateStr,
-                    preferredBedId, cleanIdCard, cleanAddress, cleanContent));
+                    roomPreference, cleanIdCard, cleanAddress, cleanContent));
             req.setPatientId(null);
             exam = MedicalFileStorage.validateDocxPart(pdfPart); // null nếu không có file
         } else {
@@ -104,7 +124,7 @@ public class AdmissionFamilyService {
                                   String patientName, String patientDobStr, String patientGender,
                                   String idCardNo, String address,
                                   String desiredAdmitDateStr, String stayType, String expectedDepartureDateStr,
-                                  Integer preferredBedId, String title, String content, Part pdfPart)
+                                  String roomPreference, String title, String content, Part pdfPart)
             throws SQLException, ClassNotFoundException, IOException {
         FamilyRequest existing = requestDAO.findById(requestId);
         if (existing == null || existing.getFamilyUserId() != familyUserId) {
@@ -141,7 +161,7 @@ public class AdmissionFamilyService {
                     "Vui lòng chọn ngày dự kiến vào viện hợp lệ (từ hôm nay đến năm 2099).");
             updated.setDesiredAdmitDate(admitDate);
             updated.setContent(buildStayContent(stayType, admitDate, expectedDepartureDateStr,
-                    preferredBedId, cleanIdCard, cleanAddress, cleanContent));
+                    roomPreference, cleanIdCard, cleanAddress, cleanContent));
             updated.setPatientId(null);
             exam = MedicalFileStorage.validateDocxPart(pdfPart);
         } else {
@@ -179,8 +199,7 @@ public class AdmissionFamilyService {
     }
 
     private String buildStayContent(String stayType, Date admitDate, String departureDateStr,
-            Integer preferredBedId, String idCardNo, String address, String cleanContent)
-            throws SQLException, ClassNotFoundException {
+            String roomPreference, String idCardNo, String address, String cleanContent) {
         boolean shortTerm = "SHORT_TERM".equals(stayType);
         StringBuilder header = new StringBuilder("Hình thức lưu trú: ")
                 .append(shortTerm ? "Ngắn ngày" : "Lâu dài");
@@ -197,19 +216,12 @@ public class AdmissionFamilyService {
             }
             header.append(" | Dự kiến rời viện: ").append(depDate.toLocalDate().toString());
         }
-        if (preferredBedId != null) {
-            String bedLabel = null;
-            for (OptionItem bed : capacityDAO.findAvailableBeds()) {
-                if (bed.getId() == preferredBedId) {
-                    bedLabel = bed.getLabel();
-                    break;
-                }
+        if (roomPreference != null && !roomPreference.trim().isEmpty()) {
+            String prefLabel = ROOM_PREFERENCES.get(roomPreference.trim());
+            if (prefLabel == null) {
+                throw new IllegalArgumentException("Nhu cầu phòng lựa chọn không hợp lệ.");
             }
-            if (bedLabel == null) {
-                throw new IllegalArgumentException("Phòng / giường bạn chọn hiện không còn trống. Vui lòng chọn giường khác hoặc để Quản lý sắp xếp.");
-            }
-            header.append(" | Giường mong muốn: #").append(preferredBedId)
-                    .append(" - ").append(bedLabel.replace("|", "-"));
+            header.append(" | Nhu cầu phòng: ").append(prefLabel);
         }
         if (idCardNo != null && !idCardNo.isEmpty()) {
             header.append(" | CCCD: ").append(idCardNo);
@@ -307,10 +319,24 @@ public class AdmissionFamilyService {
                 || "CLOSED".equals(existing.getStatus())) {
             throw new IllegalStateException("Yêu cầu đã hoàn tất hoặc đóng, không thể thay đổi trạng thái nữa.");
         }
+        String resp = responseText == null ? "" : responseText.trim();
+        if ("AUTO".equals(nextStatus) || nextStatus == null || nextStatus.trim().isEmpty()) {
+            boolean assignmentChanged = !Objects.equals(doctorStaffId, existing.getDoctorId())
+                    || !Objects.equals(assignedStaffId, existing.getAssignedStaffId());
+            boolean hasAnyAssignee = doctorStaffId != null || assignedStaffId != null;
+            if (assignmentChanged && hasAnyAssignee) {
+                nextStatus = "IN_PROGRESS";
+            } else if (!resp.isEmpty()) {
+                nextStatus = "RESOLVED";
+            } else if (hasAnyAssignee) {
+                nextStatus = "IN_PROGRESS";
+            } else {
+                throw new IllegalArgumentException("Vui lòng chỉ định Bác sĩ / Nhân viên thực hiện hoặc nhập phản hồi gửi gia đình.");
+            }
+        }
         if (!VALID_QUEUE_STATUSES.contains(nextStatus)) {
             throw new IllegalArgumentException("Trạng thái xử lý không hợp lệ.");
         }
-        String resp = responseText == null ? "" : responseText.trim();
         if ("RESOLVED".equals(nextStatus) && resp.isEmpty()) {
             throw new IllegalArgumentException("Vui lòng nhập nội dung phản hồi gửi gia đình trước khi chốt Đã phản hồi.");
         }
@@ -322,7 +348,7 @@ public class AdmissionFamilyService {
         requestDAO.receiveAndAssign(requestId, managerStaffId, doctorStaffId, assignedStaffId,
                 nextStatus, capacityNote, responseText);
 
-        if (doctorStaffId != null) {
+        if (doctorStaffId != null && !doctorStaffId.equals(existing.getDoctorId())) {
             Integer docUserId = capacityDAO.findUserIdByStaffId(doctorStaffId);
             if (docUserId != null) {
                 notificationDAO.createNotification(docUserId, "TASK_ASSIGNED",
@@ -330,7 +356,7 @@ public class AdmissionFamilyService {
                         existing.getTitle(), "family_request", requestId);
             }
         }
-        if (assignedStaffId != null) {
+        if (assignedStaffId != null && !assignedStaffId.equals(existing.getAssignedStaffId())) {
             Integer staffUserId = capacityDAO.findUserIdByStaffId(assignedStaffId);
             if (staffUserId != null) {
                 notificationDAO.createNotification(staffUserId, "TASK_ASSIGNED",
@@ -355,8 +381,11 @@ public class AdmissionFamilyService {
 
     public List<FamilyRequest> getDoctorRequests(int doctorUserId, String typeFilter, String statusFilter)
             throws SQLException, ClassNotFoundException {
+        if ("ADMISSION".equals(typeFilter)) {
+            typeFilter = null;
+        }
         Integer doctorStaffId = capacityDAO.findStaffIdByUserId(doctorUserId);
-        return requestDAO.findForDoctor(doctorStaffId, typeFilter, statusFilter);
+        return requestDAO.findCareConsultationsForDoctor(doctorStaffId, typeFilter, statusFilter);
     }
 
     public void saveDoctorAssessment(int requestId, int doctorUserId,
@@ -368,9 +397,19 @@ public class AdmissionFamilyService {
         if (existing == null) {
             throw new IllegalArgumentException("Không tìm thấy yêu cầu #" + requestId);
         }
+        if ("ACCEPTED".equals(existing.getStatus())
+                || "RESOLVED".equals(existing.getStatus())
+                || "REJECTED".equals(existing.getStatus())
+                || "CLOSED".equals(existing.getStatus())) {
+            throw new IllegalStateException("Yêu cầu đã hoàn tất hoặc đóng, không thể chỉnh sửa đánh giá.");
+        }
+        if (!"ADMISSION".equals(existing.getRequestType()) && existing.getAssessedAt() != null) {
+            throw new IllegalStateException("Bác sĩ đã gửi tư vấn cho yêu cầu này rồi.");
+        }
         String cleanNote = requireText(assessmentNote, "Vui lòng nhập nội dung kết quả khám / đánh giá chuyên môn.");
         String targetStatus = nextStatus;
         String storedAssessmentNote = cleanNote;
+        String effectiveResponse = responseNote;
 
         if ("ADMISSION".equals(existing.getRequestType())) {
             targetStatus = "ASSESSING";
@@ -390,31 +429,127 @@ public class AdmissionFamilyService {
                     + " | Té ngã=" + fr
                     + " | Đề xuất=" + advice
                     + "\n" + cleanNote;
-        } else if (!"IN_PROGRESS".equals(targetStatus) && !"RESOLVED".equals(targetStatus)) {
+        } else if (existing.getAssignedStaffId() != null) {
+            String staffNote = existing.getStaffReplyNote();
+            if (staffNote == null) {
+                targetStatus = "IN_PROGRESS";
+                effectiveResponse = null;
+            } else {
+                targetStatus = "RESOLVED";
+                if (effectiveResponse == null || effectiveResponse.trim().isEmpty()) {
+                    effectiveResponse = combineCareReplies(cleanNote, staffNote);
+                }
+            }
+        } else {
             targetStatus = "RESOLVED";
+            if (effectiveResponse == null || effectiveResponse.trim().isEmpty()) {
+                effectiveResponse = cleanNote;
+            }
         }
 
         Integer doctorStaffId = capacityDAO.findStaffIdByUserId(doctorUserId);
-        requestDAO.saveDoctorAssessment(requestId, doctorStaffId, storedAssessmentNote, responseNote, targetStatus);
+        requestDAO.saveDoctorAssessment(requestId, doctorStaffId, storedAssessmentNote, effectiveResponse, targetStatus);
 
         if (existing.getReceivedBy() != null) {
             Integer mgrUserId = capacityDAO.findUserIdByStaffId(existing.getReceivedBy());
             if (mgrUserId != null) {
+                String notifTitle;
+                if ("ADMISSION".equals(existing.getRequestType())) {
+                    notifTitle = "Bác sĩ đã gửi hồ sơ kết quả khám (#" + requestId + ")";
+                } else if ("IN_PROGRESS".equals(targetStatus)) {
+                    notifTitle = "Bác sĩ đã tư vấn (#" + requestId + "), chờ nhân viên hoàn tất";
+                } else {
+                    notifTitle = "Bác sĩ đã phản hồi tư vấn (#" + requestId + ")";
+                }
                 notificationDAO.createNotification(mgrUserId, "REQUEST_UPDATE",
-                        "Bác sĩ đã gửi hồ sơ kết quả khám (#" + requestId + ")",
-                        cleanNote, "family_request", requestId);
+                        notifTitle, cleanNote, "family_request", requestId);
             }
         }
         if ("ADMISSION".equals(existing.getRequestType())) {
             notificationDAO.createNotification(existing.getFamilyUserId(), "REQUEST_UPDATE",
                     "Đã có hồ sơ kết quả khám từ Bác sĩ: " + existing.getTitle(),
                     cleanNote, "family_request", requestId);
-        } else if ("RESOLVED".equals(targetStatus) || (responseNote != null && !responseNote.trim().isEmpty())) {
-            String msg = (responseNote != null && !responseNote.trim().isEmpty()) ? responseNote.trim() : cleanNote;
+        } else if ("RESOLVED".equals(targetStatus)) {
+            String msg = (effectiveResponse != null && !effectiveResponse.trim().isEmpty()) ? effectiveResponse.trim() : cleanNote;
             notificationDAO.createNotification(existing.getFamilyUserId(), "REQUEST_UPDATE",
                     "Bác sĩ phản hồi yêu cầu: " + existing.getTitle(),
                     msg, "family_request", requestId);
         }
+    }
+
+    public List<FamilyRequest> getStaffAssignedRequests(int staffUserId, String typeFilter, String statusFilter)
+            throws SQLException, ClassNotFoundException {
+        if ("ADMISSION".equals(typeFilter)) {
+            typeFilter = null;
+        }
+        Integer staffId = capacityDAO.findStaffIdByUserId(staffUserId);
+        return requestDAO.findCareRequestsForAssignedStaff(staffId, typeFilter, statusFilter);
+    }
+
+    public void saveStaffRequestReply(int requestId, int staffUserId, String staffNote)
+            throws SQLException, ClassNotFoundException {
+        FamilyRequest existing = requestDAO.findById(requestId);
+        if (existing == null || "ADMISSION".equals(existing.getRequestType())) {
+            throw new IllegalArgumentException("Không tìm thấy yêu cầu #" + requestId);
+        }
+        Integer staffId = capacityDAO.findStaffIdByUserId(staffUserId);
+        if (staffId == null || !staffId.equals(existing.getAssignedStaffId())) {
+            throw new IllegalStateException("Yêu cầu này không được phân công cho bạn.");
+        }
+        if ("ACCEPTED".equals(existing.getStatus())
+                || "RESOLVED".equals(existing.getStatus())
+                || "REJECTED".equals(existing.getStatus())
+                || "CLOSED".equals(existing.getStatus())) {
+            throw new IllegalStateException("Yêu cầu đã hoàn tất hoặc đóng, không thể chỉnh sửa nữa.");
+        }
+        if (existing.getStaffReplyNote() != null) {
+            throw new IllegalStateException("Bạn đã gửi phản hồi cho yêu cầu này rồi.");
+        }
+        String cleanNote = requireText(staffNote, "Vui lòng nhập nội dung phản hồi hoặc kết quả thực hiện.");
+        String storedStaffNote = cleanNote.length() > 250 ? (cleanNote.substring(0, 247) + "...") : cleanNote;
+
+        boolean waitingForDoctor = existing.getDoctorId() != null && existing.getAssessedAt() == null;
+        String targetStatus = waitingForDoctor ? "IN_PROGRESS" : "RESOLVED";
+        String finalResponse = waitingForDoctor
+                ? null
+                : (existing.getDoctorId() != null
+                        ? combineCareReplies(existing.getClinicalNoteBody(), cleanNote)
+                        : cleanNote);
+
+        requestDAO.saveStaffReply(requestId, staffId, storedStaffNote, finalResponse, targetStatus);
+
+        if (existing.getReceivedBy() != null) {
+            Integer mgrUserId = capacityDAO.findUserIdByStaffId(existing.getReceivedBy());
+            if (mgrUserId != null) {
+                String title = waitingForDoctor
+                        ? ("Nhân viên đã phản hồi yêu cầu (#" + requestId + "), chờ Bác sĩ tư vấn")
+                        : ("Nhân viên đã hoàn thành yêu cầu (#" + requestId + ")");
+                notificationDAO.createNotification(mgrUserId, "REQUEST_UPDATE",
+                        title, cleanNote, "family_request", requestId);
+            }
+        }
+        if (waitingForDoctor && existing.getDoctorId() != null) {
+            Integer docUserId = capacityDAO.findUserIdByStaffId(existing.getDoctorId());
+            if (docUserId != null) {
+                notificationDAO.createNotification(docUserId, "REQUEST_UPDATE",
+                        "Nhân viên đã phản hồi (#" + requestId + "), chờ Bác sĩ tư vấn",
+                        cleanNote, "family_request", requestId);
+            }
+        }
+        if (!waitingForDoctor && finalResponse != null) {
+            notificationDAO.createNotification(existing.getFamilyUserId(), "REQUEST_UPDATE",
+                    "Yêu cầu đã hoàn thành: " + existing.getTitle(),
+                    finalResponse, "family_request", requestId);
+        }
+    }
+
+    private static String combineCareReplies(String doctorNote, String staffNote) {
+        String doc = doctorNote == null ? "" : doctorNote.trim();
+        String staff = staffNote == null ? "" : staffNote.trim();
+        if (!doc.isEmpty() && !staff.isEmpty()) {
+            return "BS: " + doc + "\nNV: " + staff;
+        }
+        return !doc.isEmpty() ? doc : staff;
     }
 
     public void completeOutpatientConsultation(int requestId, int managerUserId, String responseMessage)

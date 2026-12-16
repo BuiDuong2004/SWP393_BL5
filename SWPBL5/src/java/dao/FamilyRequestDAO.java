@@ -13,7 +13,11 @@ public class FamilyRequestDAO {
     private static final String BASE_SELECT =
             "SELECT fr.*, fu.full_name AS family_name, fu.email AS family_email, fu.phone AS family_phone, "
             + "p.patient_code, p.full_name AS linked_patient_name, "
-            + "um.full_name AS manager_name, ud.full_name AS doctor_name, us.full_name AS assigned_staff_name "
+            + "um.full_name AS manager_name, ud.full_name AS doctor_name, us.full_name AS assigned_staff_name, "
+            + "(SELECT pa.staff_id FROM patient_assignment pa WHERE pa.patient_id = fr.patient_id AND pa.assign_type = 'DOCTOR' AND pa.to_date IS NULL ORDER BY pa.id DESC LIMIT 1) AS patient_doctor_id, "
+            + "(SELECT u.full_name FROM patient_assignment pa JOIN staff s ON pa.staff_id = s.id JOIN users u ON s.user_id = u.user_id WHERE pa.patient_id = fr.patient_id AND pa.assign_type = 'DOCTOR' AND pa.to_date IS NULL ORDER BY pa.id DESC LIMIT 1) AS patient_doctor_name, "
+            + "(SELECT pa.staff_id FROM patient_assignment pa WHERE pa.patient_id = fr.patient_id AND pa.assign_type = 'CAREGIVER' AND pa.to_date IS NULL ORDER BY pa.id DESC LIMIT 1) AS patient_caregiver_id, "
+            + "(SELECT u.full_name FROM patient_assignment pa JOIN staff s ON pa.staff_id = s.id JOIN users u ON s.user_id = u.user_id WHERE pa.patient_id = fr.patient_id AND pa.assign_type = 'CAREGIVER' AND pa.to_date IS NULL ORDER BY pa.id DESC LIMIT 1) AS patient_caregiver_name "
             + "FROM family_request fr "
             + "JOIN users fu ON fr.family_user_id = fu.user_id "
             + "LEFT JOIN patient p ON fr.patient_id = p.id "
@@ -147,6 +151,31 @@ public class FamilyRequestDAO {
         return executeQuery(sql.toString(), params, list);
     }
 
+    public List<FamilyRequest> findCareConsultationsForDoctor(Integer doctorStaffId, String typeFilter, String statusFilter)
+            throws SQLException, ClassNotFoundException {
+        return findCareRequestsByAssigneeColumn("doctor_id", doctorStaffId, typeFilter, statusFilter);
+    }
+
+    public List<FamilyRequest> findCareRequestsForAssignedStaff(Integer staffId, String typeFilter, String statusFilter)
+            throws SQLException, ClassNotFoundException {
+        return findCareRequestsByAssigneeColumn("assigned_staff_id", staffId, typeFilter, statusFilter);
+    }
+
+    private List<FamilyRequest> findCareRequestsByAssigneeColumn(String columnName, Integer staffId,
+            String typeFilter, String statusFilter) throws SQLException, ClassNotFoundException {
+        List<FamilyRequest> list = new ArrayList<>();
+        if (staffId == null) {
+            return list;
+        }
+        StringBuilder sql = new StringBuilder(BASE_SELECT)
+                .append("WHERE fr.request_type <> 'ADMISSION' AND fr.").append(columnName).append(" = ? ");
+        List<Object> params = new ArrayList<>();
+        params.add(staffId);
+        appendTypeStatusFilters(sql, params, typeFilter, statusFilter);
+        sql.append("ORDER BY fr.created_at DESC, fr.id DESC");
+        return executeQuery(sql.toString(), params, list);
+    }
+
     public FamilyRequest findById(int id) throws SQLException, ClassNotFoundException {
         String sql = BASE_SELECT + "WHERE fr.id = ?";
         try (Connection conn = DBContext.getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
@@ -196,6 +225,27 @@ public class FamilyRequestDAO {
         try (Connection conn = DBContext.getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
             setNullableInt(ps, 1, doctorStaffId);
             ps.setString(2, assessmentNote);
+            String resp = responseNote == null ? "" : responseNote.trim();
+            ps.setString(3, resp);
+            ps.setString(4, resp);
+            ps.setString(5, nextStatus);
+            ps.setInt(6, requestId);
+            return ps.executeUpdate() > 0;
+        }
+    }
+
+    public boolean saveStaffReply(int requestId, Integer staffId, String staffNote,
+            String responseNote, String nextStatus) throws SQLException, ClassNotFoundException {
+        String sql = "UPDATE family_request SET "
+                + "assigned_staff_id = COALESCE(?, assigned_staff_id), "
+                + "capacity_note = ?, "
+                + "response = COALESCE(NULLIF(?, ''), response), "
+                + "responded_at = CASE WHEN NULLIF(?, '') IS NOT NULL THEN NOW() ELSE responded_at END, "
+                + "status = ? "
+                + "WHERE id = ?";
+        try (Connection conn = DBContext.getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
+            setNullableInt(ps, 1, staffId);
+            ps.setString(2, staffNote);
             String resp = responseNote == null ? "" : responseNote.trim();
             ps.setString(3, resp);
             ps.setString(4, resp);
@@ -340,6 +390,10 @@ public class FamilyRequestDAO {
         fr.setManagerName(rs.getString("manager_name"));
         fr.setDoctorName(rs.getString("doctor_name"));
         fr.setAssignedStaffName(rs.getString("assigned_staff_name"));
+        fr.setPatientDoctorId(getNullableInt(rs, "patient_doctor_id"));
+        fr.setPatientDoctorName(rs.getString("patient_doctor_name"));
+        fr.setPatientCaregiverId(getNullableInt(rs, "patient_caregiver_id"));
+        fr.setPatientCaregiverName(rs.getString("patient_caregiver_name"));
         boolean hasPdf = MedicalFileStorage.hasDocx(fr.getId());
         fr.setHasAttachment(hasPdf);
         if (hasPdf) {

@@ -30,7 +30,7 @@
                     <a href="${pageContext.request.contextPath}/care/family-portal?patientId=${lp.id}"
                        class="btn ${selectedPatient != null and selectedPatient.id == lp.id ? 'btn-bm-primary' : 'btn-outline-secondary'}">
                         <i class="bi bi-person-heart me-1"></i>
-                        <c:out value="${lp.fullName}" /> (${lp.patientCode})
+                        <c:out value="${lp.fullName}" />
                     </a>
                 </c:forEach>
             </div>
@@ -57,7 +57,7 @@
                         <!-- Thông tin tổng quan người thân -->
                         <div class="card-medical mb-4">
                             <div class="card-medical-header">
-                                <span><i class="bi bi-person-vcard-fill me-2"></i><c:out value="${selectedPatient.fullName}" /> (${selectedPatient.patientCode})</span>
+                                <span><i class="bi bi-person-vcard-fill me-2"></i><c:out value="${selectedPatient.fullName}" /></span>
                                 <span class="badge ${selectedPatient.admissionStatus == 'ADMITTED' ? 'bg-success-subtle text-success' : 'bg-secondary-subtle text-secondary-emphasis'}">
                                     <c:choose>
                                         <c:when test="${selectedPatient.admissionStatus == 'ADMITTED'}">Đang nội trú</c:when>
@@ -145,41 +145,7 @@
                             </div>
                         </div>
 
-                        <!-- Chỉ số sức khỏe & Hoạt động chăm sóc gần đây -->
-                        <div class="card-medical mb-4">
-                            <div class="card-medical-header teal-accent">
-                                <span><i class="bi bi-heart-pulse-fill me-2"></i>CHỈ SỐ SỨC KHỎE &amp; KHÁM GẦN ĐÂY</span>
-                            </div>
-                            <div class="p-3">
-                                <c:choose>
-                                    <c:when test="${empty recentHealth}">
-                                        <p class="text-muted mb-0 small">Chưa có ghi nhận chỉ số sức khỏe nào.</p>
-                                    </c:when>
-                                    <c:otherwise>
-                                        <ul class="list-group list-group-flush">
-                                            <c:forEach var="hr" items="${recentHealth}">
-                                                <li class="list-group-item px-0">
-                                                    <div class="d-flex justify-content-between align-items-center">
-                                                        <span class="badge bg-primary-subtle text-primary">
-                                                            <c:choose>
-                                                                <c:when test="${hr.code == 'VITAL_SIGN'}">Sinh hiệu</c:when>
-                                                                <c:when test="${hr.code == 'EXAM'}">Khám lâm sàng</c:when>
-                                                                <c:when test="${hr.code == 'DIAGNOSIS'}">Chẩn đoán</c:when>
-                                                                <c:when test="${hr.code == 'LAB_RESULT'}">Xét nghiệm</c:when>
-                                                                <c:otherwise><c:out value="${hr.code}" /></c:otherwise>
-                                                            </c:choose>
-                                                        </span>
-                                                        <small class="text-muted">${hr.secondary}</small>
-                                                    </div>
-                                                    <div class="mt-1"><c:out value="${hr.label}" /></div>
-                                                </li>
-                                            </c:forEach>
-                                        </ul>
-                                    </c:otherwise>
-                                </c:choose>
-                            </div>
-                        </div>
-
+                        <!-- Nhật ký chăm sóc gần đây -->
                         <div class="card-medical mb-4">
                             <div class="card-medical-header">
                                 <span><i class="bi bi-journal-check me-2"></i>NHẬT KÝ CHĂM SÓC HẰNG NGÀY</span>
