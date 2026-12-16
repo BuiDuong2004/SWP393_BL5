@@ -213,7 +213,7 @@ public class FamilyRequestDAO {
                 + "response = ?, "
                 + "responded_at = NOW(), "
                 + "status = 'REJECTED' "
-                + "WHERE id = ? AND status NOT IN ('ACCEPTED','REJECTED','CLOSED')";
+                + "WHERE id = ? AND status NOT IN ('ACCEPTED','RESOLVED','REJECTED','CLOSED')";
         try (Connection conn = DBContext.getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
             setNullableInt(ps, 1, managerStaffId);
             ps.setString(2, capacityNote == null ? "" : capacityNote.trim());
@@ -340,7 +340,7 @@ public class FamilyRequestDAO {
         fr.setManagerName(rs.getString("manager_name"));
         fr.setDoctorName(rs.getString("doctor_name"));
         fr.setAssignedStaffName(rs.getString("assigned_staff_name"));
-        boolean hasPdf = MedicalFileStorage.hasPdf(fr.getId());
+        boolean hasPdf = MedicalFileStorage.hasDocx(fr.getId());
         fr.setHasAttachment(hasPdf);
         if (hasPdf) {
             fr.setAttachmentName(MedicalFileStorage.getOriginalFilename(fr.getId()));

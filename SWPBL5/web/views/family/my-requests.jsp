@@ -124,15 +124,15 @@
             </a>
             <a href="${actChipUrl}"
                class="dscc-chip-link ${filterStatus == 'ACTIVE' ? 'active' : ''}">
-                <i class="bi bi-clipboard2-pulse"></i>Đang xử lý / Khám
+                <i class="bi bi-clipboard2-pulse"></i>Đang xử lý
             </a>
             <a href="${doneChipUrl}"
                class="dscc-chip-link ${filterStatus == 'DONE' ? 'active' : ''}">
-                <i class="bi bi-check-circle"></i>Đã chấp nhận / Xong
+                <i class="bi bi-check-circle"></i>Hoàn tất
             </a>
             <a href="${endChipUrl}"
                class="dscc-chip-link ${filterStatus == 'ENDED' ? 'active' : ''}">
-                <i class="bi bi-x-circle"></i>Từ chối / Đã hủy
+                <i class="bi bi-x-circle"></i>Đã đóng
             </a>
         </div>
 
@@ -202,6 +202,9 @@
                                                 ${req.stayType == 'SHORT_TERM' ? 'Ngắn ngày' : 'Ở lâu dài'}
                                             </span>
                                         </c:if>
+                                        <c:if test="${not empty req.patientCode}">
+                                            <span class="badge bg-success-subtle text-success"><c:out value="${req.patientCode}" /></span>
+                                        </c:if>
                                         <c:if test="${req.cancelledByFamily}">
                                             <span class="badge bg-secondary-subtle text-secondary-emphasis">Gia đình đã hủy</span>
                                         </c:if>
@@ -240,21 +243,6 @@
                                                     <strong class="text-dark"><c:out value="${req.preferredBedLabel}" /></strong>
                                                 </span>
                                             </c:if>
-                                            <c:if test="${not empty req.idCardNo}">
-                                                <span>
-                                                    <i class="bi bi-person-vcard text-primary me-1"></i>CCCD:
-                                                    <strong class="text-dark"><c:out value="${req.idCardNo}" /></strong>
-                                                </span>
-                                            </c:if>
-                                            <c:if test="${not empty req.address}">
-                                                <span>
-                                                    <i class="bi bi-geo-alt text-primary me-1"></i>Địa chỉ:
-                                                    <strong class="text-dark"><c:out value="${req.address}" /></strong>
-                                                </span>
-                                            </c:if>
-                                            <c:if test="${not empty req.patientCode}">
-                                                <span class="badge bg-success-subtle text-success"><c:out value="${req.patientCode}" /></span>
-                                            </c:if>
                                         </c:if>
                                         <c:if test="${not empty req.linkedPatientName and req.requestType != 'ADMISSION'}">
                                             <span>
@@ -276,9 +264,9 @@
                                 <c:if test="${req.hasAttachment}">
                                     <div class="mb-2">
                                         <a href="${pageContext.request.contextPath}/care/medical-file?requestId=${req.id}"
-                                           target="_blank" class="btn btn-sm btn-outline-danger rounded-pill px-3 dscc-pdf-pill"
+                                           class="btn btn-sm btn-outline-primary rounded-pill px-3 dscc-pdf-pill"
                                            title="<c:out value='${req.attachmentName}' />">
-                                            <i class="bi bi-file-earmark-pdf-fill me-1"></i>Bệnh án PDF: <c:out value="${req.attachmentName}" />
+                                            <i class="bi bi-file-earmark-word-fill me-1"></i>Bệnh án (.docx)
                                         </a>
                                     </div>
                                 </c:if>
@@ -472,10 +460,9 @@
                                                                         </select>
                                                                     </div>
                                                                     <div class="col-md-6">
-                                                                        <label class="form-label small fw-semibold">Thay file bệnh án PDF (&lt; 10MB)</label>
-                                                                        <input type="file" name="medicalFile" class="form-control dscc-pdf-input"
-                                                                               accept=".pdf,application/pdf" data-error-id="editPdfErr-${req.id}">
-                                                                        <div id="editPdfErr-${req.id}" class="invalid-feedback">Chỉ nhận PDF nhỏ hơn 10MB.</div>
+                                                                        <label class="form-label small fw-semibold">Thay file bệnh án (.docx)</label>
+                                                                        <input type="file" name="medicalFile" class="form-control"
+                                                                               accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document">
                                                                     </div>
                                                                 </div>
                                                             </c:when>
@@ -490,9 +477,9 @@
                                                                         </select>
                                                                     </div>
                                                                     <div class="col-md-6">
-                                                                        <label class="form-label small fw-semibold">Người thân liên quan</label>
+                                                                        <label class="form-label small fw-semibold">Người thân đang ở viện</label>
                                                                         <select name="patientId" class="form-select">
-                                                                            <option value="">-- Yêu cầu chung --</option>
+                                                                            <option value="">-- Chọn người thân / Yêu cầu chung --</option>
                                                                             <c:forEach var="lp" items="${linkedPatients}">
                                                                                 <option value="${lp.id}" ${req.patientId == lp.id ? 'selected' : ''}>
                                                                                     <c:out value="${lp.patientCode}" /> - <c:out value="${lp.fullName}" />
@@ -650,8 +637,8 @@
                                                 <c:if test="${req.hasAttachment}">
                                                     <div class="mb-3">
                                                         <a href="${pageContext.request.contextPath}/care/medical-file?requestId=${req.id}"
-                                                           target="_blank" class="btn btn-sm btn-outline-danger">
-                                                            <i class="bi bi-file-earmark-pdf-fill me-1"></i>Mở file bệnh án PDF (<c:out value="${req.attachmentName}" />)
+                                                           class="btn btn-sm btn-outline-primary">
+                                                            <i class="bi bi-file-earmark-word-fill me-1"></i>Tải bệnh án (.docx) (<c:out value="${req.attachmentName}" />)
                                                         </a>
                                                     </div>
                                                 </c:if>

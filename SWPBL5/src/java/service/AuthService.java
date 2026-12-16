@@ -9,10 +9,12 @@ package service;
  * @author ADMIN
  */
 
+import common.PasswordUtil;
 import dao.UserDAO;
 import java.sql.SQLException;
 import java.util.List;
 import model.User;
+import model.UserDocument;
 
 public class AuthService {
     private final UserDAO userDAO = new UserDAO();
@@ -40,27 +42,105 @@ public class AuthService {
 
     // Nghiệp vụ Register: Kiểm tra trùng lặp trước khi lưu
     public void register(User user) throws Exception {
-        if (user.getRoleId() < 2 || user.getRoleId() > 6) {
-            throw new IllegalArgumentException("Không thể đăng ký hoặc cấp thêm tài khoản Admin.");
-        }
-        String email = user.getEmail() == null ? "" : user.getEmail().trim().toLowerCase(java.util.Locale.ROOT);
-        if (!email.matches("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")) {
-            throw new IllegalArgumentException("Vui lòng nhập địa chỉ email hợp lệ.");
-        }
-        user.setEmail(email);
-        // Cột username vẫn bắt buộc trong schema hiện tại; lưu email vào đó thay vì yêu cầu người dùng tự đặt.
-        user.setUsername(email);
-        if (userDAO.isUserExist(email, email)) {
-            throw new Exception("Email này đã được đăng ký.");
-        }
+        if (user.getRoleId() != 6) throw new IllegalArgumentException("Form đăng ký công khai chỉ dành cho người nhà bệnh nhân.");
+        prepareNewUser(user);
         boolean isInserted = userDAO.insertUser(user);
         if (!isInserted) {
             throw new Exception("Đăng ký thất bại do lỗi hệ thống, vui lòng thử lại!");
         }
     }
 
+    public int submitSpecialistApplication(User user, List<UserDocument> documents) throws Exception {
+        if (user.getRoleId() < 3 || user.getRoleId() > 5) {
+            throw new IllegalArgumentException("Hồ sơ ứng tuyển chỉ dành cho Bác sĩ, Điều dưỡng/Y tá hoặc Nhân viên chăm sóc.");
+        }
+        requireApplicationDocuments(documents);
+        prepareNewUser(user);
+        return userDAO.createUserWithDocuments(user, "PENDING", documents);
+    }
+
+    public int createStaffAccount(User user, List<UserDocument> documents) throws Exception {
+        if (user.getRoleId() < 2 || user.getRoleId() > 5) {
+            throw new IllegalArgumentException("Chỉ có thể tạo tài khoản nhân sự với vai trò Manager, Doctor, Nurse hoặc Caregiver.");
+        }
+        requireApplicationDocuments(documents);
+        prepareNewUser(user);
+        return userDAO.createUserWithDocuments(user, "ACTIVE", documents);
+    }
+
+    private void prepareNewUser(User user) throws Exception {
+        String email = user.getEmail() == null ? "" : user.getEmail().trim().toLowerCase(java.util.Locale.ROOT);
+        String fullName = user.getFullName() == null ? "" : user.getFullName().trim();
+        if (!email.matches("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$") || fullName.length() < 2 || fullName.length() > 100) {
+            throw new IllegalArgumentException("Vui lòng nhập họ tên và địa chỉ email hợp lệ.");
+        }
+        if (user.getPassword() == null || user.getPassword().length() < 8) {
+            throw new IllegalArgumentException("Mật khẩu phải có ít nhất 8 ký tự.");
+        }
+        if (userDAO.findByEmail(email) != null) throw new IllegalArgumentException("Email này đã được đăng ký.");
+        user.setEmail(email);
+        user.setUsername(email);
+        user.setFullName(fullName);
+        String phone = user.getPhone() == null ? "" : user.getPhone().trim();
+        if (phone.length() > 20 || (!phone.isEmpty() && !phone.matches("[+0-9 ()-]{8,20}"))) {
+            throw new IllegalArgumentException("Số điện thoại không hợp lệ.");
+        }
+        user.setPhone(phone.isEmpty() ? null : phone);
+        user.setPassword(PasswordUtil.hash(user.getPassword()));
+    }
+
+    private void requireApplicationDocuments(List<UserDocument> documents) {
+        boolean hasAvatar = documents != null && documents.stream().anyMatch(d -> "AVATAR".equals(d.getDocumentType()));
+        long certificates = documents == null ? 0 : documents.stream().filter(d -> "CERTIFICATE".equals(d.getDocumentType())).count();
+        if (!hasAvatar) throw new IllegalArgumentException("Vui lòng tải ảnh đại diện.");
+        if (certificates == 0) throw new IllegalArgumentException("Vui lòng tải lên ít nhất một chứng chỉ/bằng cấp chuyên môn.");
+        if (certificates > 3) throw new IllegalArgumentException("Mỗi hồ sơ nhận tối đa 3 chứng chỉ/bằng cấp.");
+    }
+
+    public List<UserDocument> getUserDocuments(int userId) throws SQLException, ClassNotFoundException {
+        return userDAO.getUserDocuments(userId);
+    }
+
+    public List<String> replaceUserAvatar(int userId, UserDocument avatar) throws SQLException, ClassNotFoundException {
+        if (avatar == null || !"AVATAR".equals(avatar.getDocumentType())) {
+            throw new IllegalArgumentException("Ảnh đại diện không hợp lệ.");
+        }
+        return userDAO.replaceUserAvatar(userId, avatar);
+    }
+
+    public UserDocument getUserDocument(int documentId) throws SQLException, ClassNotFoundException {
+        return userDAO.findUserDocument(documentId);
+    }
+
     public List<User> getAllUsersForDashboard() {
         return userDAO.getAllUsers();
+    }
+
+    public List<User> getUsersPage(int limit, int offset) { return userDAO.getUsersPage(limit, offset); }
+    public int countUsers() { return userDAO.countUsers(); }
+    public java.util.Map<String, Integer> countUsersByStatus() { return userDAO.countUsersByStatus(); }
+
+    public boolean updateProfile(int userId, String fullName, String phone) throws SQLException, ClassNotFoundException {
+        String name = fullName == null ? "" : fullName.trim();
+        String normalizedPhone = phone == null ? "" : phone.trim();
+        if (name.length() < 2 || name.length() > 100) return false;
+        if (normalizedPhone.length() > 20 || (!normalizedPhone.isEmpty() && !normalizedPhone.matches("[+0-9 ()-]{8,20}"))) return false;
+        return userDAO.updateProfile(userId, name, normalizedPhone.isEmpty() ? null : normalizedPhone);
+    }
+
+    public boolean changePassword(int userId, String currentPassword, String newPassword)
+            throws SQLException, ClassNotFoundException {
+        if (currentPassword == null || currentPassword.isEmpty() || newPassword == null || newPassword.length() < 8) {
+            throw new IllegalArgumentException("Nhập mật khẩu hiện tại và mật khẩu mới tối thiểu 8 ký tự.");
+        }
+        String currentHash = userDAO.getPasswordHashByUserId(userId);
+        if (currentHash == null || !PasswordUtil.verify(currentPassword, currentHash)) {
+            throw new IllegalArgumentException("Mật khẩu hiện tại chưa chính xác.");
+        }
+        if (PasswordUtil.verify(newPassword, currentHash)) {
+            throw new IllegalArgumentException("Mật khẩu mới phải khác mật khẩu hiện tại.");
+        }
+        return userDAO.updatePasswordByUserId(userId, PasswordUtil.hash(newPassword));
     }
 
     public boolean updateAccountStatus(int userId, String status) {
@@ -85,6 +165,6 @@ public class AuthService {
         if (newPassword == null || newPassword.isEmpty()) {
             return false;
         }
-        return userDAO.updatePasswordByEmail(email, newPassword);
+        return userDAO.updatePasswordByEmail(email, PasswordUtil.hash(newPassword));
     }
 }

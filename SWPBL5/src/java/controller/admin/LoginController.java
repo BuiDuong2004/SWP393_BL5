@@ -51,7 +51,6 @@ public class LoginController extends HttpServlet {
             // Lưu vào Session
             HttpSession session = request.getSession();
             session.setAttribute("currentUser", loggedInUser);
-
             redirectByRole(loggedInUser, request, response);
         } catch (IllegalArgumentException e) {
             request.setAttribute("error", e.getMessage());

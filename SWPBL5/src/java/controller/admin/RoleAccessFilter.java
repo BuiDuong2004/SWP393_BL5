@@ -20,12 +20,17 @@ import java.util.Set;
 import model.User;
 
 /** Server-side role guard for every role-specific URL namespace. */
-@WebFilter(urlPatterns = {"/admin/*", "/manager/*", "/doctor/*", "/care/*"})
+@WebFilter(urlPatterns = {"/admin/*", "/manager/*", "/doctor/*", "/care/*", "/staff/*"})
 public class RoleAccessFilter implements Filter {
     private static final Map<String, Set<String>> ACCESS = new HashMap<>();
     static {
         ACCESS.put("/admin/users", roles("ADMIN"));
+        ACCESS.put("/admin/users/add", roles("ADMIN"));
+        // Controller further restricts this route to Admin or the document's owner.
+        ACCESS.put("/admin/user-document", roles("ADMIN", "MANAGER", "DOCTOR", "NURSE", "CAREGIVER", "FAMILY"));
         ACCESS.put("/manager/dashboard", roles("MANAGER"));
+        ACCESS.put("/manager/news", roles("MANAGER"));
+        ACCESS.put("/staff/news", roles("NURSE", "CAREGIVER"));
         ACCESS.put("/manager/admission", roles("MANAGER"));
         ACCESS.put("/manager/patients", roles("MANAGER"));
         ACCESS.put("/manager/staff", roles("MANAGER"));
@@ -33,11 +38,13 @@ public class RoleAccessFilter implements Filter {
         ACCESS.put("/manager/activities", roles("MANAGER"));
         ACCESS.put("/manager/incidents", roles("MANAGER"));
         ACCESS.put("/manager/care-requests", roles("MANAGER"));
-        ACCESS.put("/doctor/patients", roles("DOCTOR"));
+        ACCESS.put("/doctor/care-history", roles("DOCTOR", "MANAGER"));
         ACCESS.put("/doctor/care-plans", roles("DOCTOR"));
         ACCESS.put("/doctor/activities", roles("DOCTOR"));
         ACCESS.put("/doctor/incidents", roles("DOCTOR"));
         ACCESS.put("/doctor/care-requests", roles("DOCTOR"));
+        ACCESS.put("/doctor/patient-health", roles("DOCTOR"));
+        ACCESS.put("/doctor/patient-health/file", roles("DOCTOR"));
         ACCESS.put("/care/nurse-orders", roles("NURSE"));
         ACCESS.put("/care/care-plans", roles("NURSE", "CAREGIVER"));
         ACCESS.put("/care/incidents", roles("NURSE", "CAREGIVER", "FAMILY", "MANAGER", "DOCTOR"));
@@ -46,8 +53,13 @@ public class RoleAccessFilter implements Filter {
         ACCESS.put("/care/family-portal", roles("FAMILY"));
         ACCESS.put("/care/admission-request", roles("FAMILY"));
         ACCESS.put("/care/care-request", roles("FAMILY"));
-        ACCESS.put("/care/care-requests", roles("FAMILY", "MANAGER", "DOCTOR"));
+        ACCESS.put("/care/care-requests", roles("FAMILY"));
         ACCESS.put("/care/medical-file", roles("FAMILY", "MANAGER", "DOCTOR"));
+        ACCESS.put("/care/check-exam-file", roles("FAMILY"));
+        ACCESS.put("/doctor/patients", roles("DOCTOR"));
+        ACCESS.put("/care/my-tasks", roles("NURSE", "CAREGIVER"));
+        ACCESS.put("/care/task-result", roles("NURSE", "CAREGIVER"));
+        ACCESS.put("/manager/task-assign", roles("MANAGER"));
     }
 
     private static Set<String> roles(String... roleNames) {

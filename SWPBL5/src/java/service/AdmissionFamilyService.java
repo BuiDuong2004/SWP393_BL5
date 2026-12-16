@@ -1,10 +1,7 @@
 package service;
 
 import common.MedicalFileStorage;
-import dao.CapacityDAO;
-import dao.FamilyRequestDAO;
-import dao.NotificationDAO;
-import dao.PatientDAO;
+import dao.*;
 import jakarta.servlet.http.Part;
 import java.io.IOException;
 import java.sql.Date;
@@ -21,6 +18,9 @@ import model.Notification;
 import model.OptionItem;
 import model.Patient;
 import model.PatientFamily;
+import java.util.Map;
+import dao.ExamFormDAO;
+import java.util.Map;
 
 public class AdmissionFamilyService {
 
@@ -46,16 +46,19 @@ public class AdmissionFamilyService {
     private final PatientDAO patientDAO = new PatientDAO();
     private final CapacityDAO capacityDAO = new CapacityDAO();
     private final NotificationDAO notificationDAO = new NotificationDAO();
+    private final ExamFormDAO examDAO = new ExamFormDAO();
+
 
     // ==================== B1 & B2: FAMILY REQUESTS ====================
 
     public int submitFamilyRequest(int familyUserId, String requestType, Integer patientId,
-            String patientName, String patientDobStr, String patientGender,
-            String idCardNo, String address,
-            String desiredAdmitDateStr, String stayType, String expectedDepartureDateStr,
-            Integer preferredBedId, String title, String content, Part pdfPart)
+                                   String patientName, String patientDobStr, String patientGender,
+                                   String idCardNo, String address,
+                                   String desiredAdmitDateStr, String stayType, String expectedDepartureDateStr,
+                                   Integer preferredBedId, String title, String content, Part pdfPart)
             throws SQLException, ClassNotFoundException, IOException {
         if (!VALID_REQUEST_TYPES.contains(requestType)) {
+
             throw new IllegalArgumentException("Loại yêu cầu không hợp lệ.");
         }
         String cleanTitle = requireText(title, "Vui lòng nhập tiêu đề yêu cầu.");
@@ -67,6 +70,7 @@ public class AdmissionFamilyService {
         req.setTitle(cleanTitle);
         req.setContent(cleanContent);
 
+        Map<String, String> exam = null; // dữ liệu Mẫu 03 đọc từ file Word
         if ("ADMISSION".equals(requestType)) {
             req.setPatientName(requireText(patientName, "Vui lòng nhập họ tên người cần tiếp nhận."));
             req.setPatientDob(parseBirthDate(patientDobStr, "Vui lòng chọn ngày sinh hợp lệ (năm 4 chữ số, không vượt quá hôm nay)."));
@@ -82,27 +86,25 @@ public class AdmissionFamilyService {
             req.setContent(buildStayContent(stayType, admitDate, expectedDepartureDateStr,
                     preferredBedId, cleanIdCard, cleanAddress, cleanContent));
             req.setPatientId(null);
-            MedicalFileStorage.validatePdfPart(pdfPart);
+            exam = MedicalFileStorage.validateDocxPart(pdfPart); // null nếu không có file
         } else {
-            if (patientId != null) {
-                if (!familyOwnsPatient(familyUserId, patientId)) {
-                    throw new IllegalArgumentException("Bạn không có quyền chọn hồ sơ bệnh nhân này.");
-                }
-                req.setPatientId(patientId);
-            }
+            req.setPatientId(validateCareRequestPatient(familyUserId, requestType, patientId));
         }
         int newId = requestDAO.insert(req);
         if ("ADMISSION".equals(requestType) && pdfPart != null && pdfPart.getSize() > 0 && newId > 0) {
-            MedicalFileStorage.savePdf(newId, pdfPart);
+            MedicalFileStorage.saveDocx(newId, pdfPart);
+            if (exam != null) {
+                examDAO.save(newId, MedicalFileStorage.getOriginalFilename(newId), exam);
+            }
         }
         return newId;
     }
 
     public void editFamilyRequest(int requestId, int familyUserId, String requestType, Integer patientId,
-            String patientName, String patientDobStr, String patientGender,
-            String idCardNo, String address,
-            String desiredAdmitDateStr, String stayType, String expectedDepartureDateStr,
-            Integer preferredBedId, String title, String content, Part pdfPart)
+                                  String patientName, String patientDobStr, String patientGender,
+                                  String idCardNo, String address,
+                                  String desiredAdmitDateStr, String stayType, String expectedDepartureDateStr,
+                                  Integer preferredBedId, String title, String content, Part pdfPart)
             throws SQLException, ClassNotFoundException, IOException {
         FamilyRequest existing = requestDAO.findById(requestId);
         if (existing == null || existing.getFamilyUserId() != familyUserId) {
@@ -125,6 +127,7 @@ public class AdmissionFamilyService {
         updated.setTitle(cleanTitle);
         updated.setContent(cleanContent);
 
+        Map<String, String> exam = null; // dữ liệu Mẫu 03 đọc từ file Word (null nếu không chọn file mới)
         if ("ADMISSION".equals(effectiveType)) {
             updated.setPatientName(requireText(patientName, "Vui lòng nhập họ tên người cần tiếp nhận."));
             updated.setPatientDob(parseBirthDate(patientDobStr, "Vui lòng chọn ngày sinh hợp lệ (từ 01/01/1900 đến hôm nay)."));
@@ -140,18 +143,18 @@ public class AdmissionFamilyService {
             updated.setContent(buildStayContent(stayType, admitDate, expectedDepartureDateStr,
                     preferredBedId, cleanIdCard, cleanAddress, cleanContent));
             updated.setPatientId(null);
-            MedicalFileStorage.validatePdfPart(pdfPart);
+            exam = MedicalFileStorage.validateDocxPart(pdfPart);
         } else {
-            if (patientId != null && !familyOwnsPatient(familyUserId, patientId)) {
-                throw new IllegalArgumentException("Bạn không có quyền chọn hồ sơ bệnh nhân này.");
-            }
-            updated.setPatientId(patientId);
+            updated.setPatientId(validateCareRequestPatient(familyUserId, effectiveType, patientId));
         }
         if (!requestDAO.updateByFamily(updated)) {
             throw new IllegalStateException("Không thể cập nhật yêu cầu ở trạng thái hiện tại.");
         }
         if ("ADMISSION".equals(effectiveType) && pdfPart != null && pdfPart.getSize() > 0) {
-            MedicalFileStorage.savePdf(requestId, pdfPart);
+            MedicalFileStorage.saveDocx(requestId, pdfPart);
+            if (exam != null) {
+                examDAO.save(requestId, MedicalFileStorage.getOriginalFilename(requestId), exam);
+            }
         }
     }
 
@@ -299,12 +302,20 @@ public class AdmissionFamilyService {
             throw new IllegalStateException("Đơn xin tiếp nhận được xử lý tại màn Tiếp nhận bệnh nhân.");
         }
         if ("ACCEPTED".equals(existing.getStatus())
+                || "RESOLVED".equals(existing.getStatus())
                 || "REJECTED".equals(existing.getStatus())
                 || "CLOSED".equals(existing.getStatus())) {
-            throw new IllegalStateException("Yêu cầu đã chốt kết quả / đóng, không thể thay đổi trạng thái nữa.");
+            throw new IllegalStateException("Yêu cầu đã hoàn tất hoặc đóng, không thể thay đổi trạng thái nữa.");
         }
         if (!VALID_QUEUE_STATUSES.contains(nextStatus)) {
             throw new IllegalArgumentException("Trạng thái xử lý không hợp lệ.");
+        }
+        String resp = responseText == null ? "" : responseText.trim();
+        if ("RESOLVED".equals(nextStatus) && resp.isEmpty()) {
+            throw new IllegalArgumentException("Vui lòng nhập nội dung phản hồi gửi gia đình trước khi chốt Đã phản hồi.");
+        }
+        if (doctorStaffId != null && doctorStaffId.equals(assignedStaffId)) {
+            throw new IllegalArgumentException("Không thể chọn cùng một nhân sự cho cả hai vai trò.");
         }
 
         Integer managerStaffId = capacityDAO.findStaffIdByUserId(managerUserId);
@@ -327,7 +338,6 @@ public class AdmissionFamilyService {
                         existing.getTitle(), "family_request", requestId);
             }
         }
-        String resp = responseText == null ? "" : responseText.trim();
         if (!resp.isEmpty() || "RECEIVED".equals(nextStatus) || "RESOLVED".equals(nextStatus) || "CLOSED".equals(nextStatus)) {
             notificationDAO.createNotification(existing.getFamilyUserId(), "REQUEST_UPDATE",
                     "Cập nhật yêu cầu: " + existing.getTitle(),
@@ -541,6 +551,18 @@ public class AdmissionFamilyService {
         return patientDAO.findByFamilyUserId(familyUserId);
     }
 
+    public List<Patient> getActiveLinkedPatientsForFamily(int familyUserId)
+            throws SQLException, ClassNotFoundException {
+        List<Patient> all = patientDAO.findByFamilyUserId(familyUserId);
+        List<Patient> active = new java.util.ArrayList<>();
+        for (Patient p : all) {
+            if ("ADMITTED".equals(p.getAdmissionStatus())) {
+                active.add(p);
+            }
+        }
+        return active;
+    }
+
     public List<Notification> getNotifications(int userId, int limit)
             throws SQLException, ClassNotFoundException {
         return notificationDAO.findByRecipient(userId, limit);
@@ -593,7 +615,32 @@ public class AdmissionFamilyService {
         return capacityDAO.findStaffOptionsByRoles("DOCTOR", "NURSE", "CAREGIVER");
     }
 
+    public List<OptionItem> getCareStaffOptions() throws SQLException, ClassNotFoundException {
+        return capacityDAO.findStaffOptionsByRoles("NURSE", "CAREGIVER");
+    }
+
     // ==================== VALIDATION HELPERS ====================
+
+    private Integer validateCareRequestPatient(int familyUserId, String requestType, Integer patientId)
+            throws SQLException, ClassNotFoundException {
+        boolean requiresPatient = "CARE_REQUEST".equals(requestType) || "BEHAVIOR_CHANGE".equals(requestType);
+        if (patientId == null) {
+            if (requiresPatient) {
+                throw new IllegalArgumentException("Vui lòng chọn người thân đang ở viện cho loại yêu cầu này.");
+            }
+            return null;
+        }
+        List<Patient> owned = patientDAO.findByFamilyUserId(familyUserId);
+        for (Patient p : owned) {
+            if (p.getId() == patientId) {
+                if (!"ADMITTED".equals(p.getAdmissionStatus())) {
+                    throw new IllegalArgumentException("Chỉ có thể gửi yêu cầu cho người thân đang nội trú tại trung tâm.");
+                }
+                return patientId;
+            }
+        }
+        throw new IllegalArgumentException("Bạn không có quyền chọn hồ sơ bệnh nhân này.");
+    }
 
     private boolean familyOwnsPatient(int familyUserId, int patientId)
             throws SQLException, ClassNotFoundException {

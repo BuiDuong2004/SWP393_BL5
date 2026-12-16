@@ -162,8 +162,8 @@
                                                 <c:if test="${req.hasAttachment}">
                                                     <div class="mt-1">
                                                         <a href="${pageContext.request.contextPath}/care/medical-file?requestId=${req.id}"
-                                                           target="_blank" class="btn btn-sm btn-outline-danger py-0 px-2">
-                                                            <i class="bi bi-file-earmark-pdf-fill me-1"></i>Bệnh án PDF
+                                                           class="btn btn-sm btn-outline-primary py-0 px-2">
+                                                            <i class="bi bi-file-earmark-word-fill me-1"></i>Bệnh án (.docx)
                                                         </a>
                                                     </div>
                                                 </c:if>
@@ -180,11 +180,17 @@
                                                 </c:if>
                                             </td>
                                             <td class="text-end text-nowrap">
-                                                <c:if test="${req.status != 'ACCEPTED' and req.status != 'REJECTED' and req.status != 'CLOSED'}">
-                                                    <button type="button" class="btn btn-sm btn-bm-teal"
-                                                            data-bs-toggle="modal" data-bs-target="#assignModal-${req.id}">
-                                                        <i class="bi bi-sliders2-vertical me-1"></i>Xử lý yêu cầu
-                                                    </button>
+                                                <c:if test="${req.status != 'ACCEPTED' and req.status != 'RESOLVED' and req.status != 'REJECTED' and req.status != 'CLOSED'}">
+                                                    <div class="d-inline-flex gap-1">
+                                                        <button type="button" class="btn btn-sm btn-bm-teal"
+                                                                data-bs-toggle="modal" data-bs-target="#assignModal-${req.id}">
+                                                            <i class="bi bi-sliders2-vertical me-1"></i>Xử lý yêu cầu
+                                                        </button>
+                                                        <button type="button" class="btn btn-sm btn-outline-danger"
+                                                                data-bs-toggle="modal" data-bs-target="#rejectModal-${req.id}">
+                                                            Từ chối
+                                                        </button>
+                                                    </div>
                                                 </c:if>
                                             </td>
                                         </tr>
@@ -214,7 +220,7 @@
                                                                     </select>
                                                                 </div>
                                                                 <div class="col-md-6">
-                                                                    <label class="form-label fw-semibold small">Chuyển Bác sĩ đánh giá / tư vấn</label>
+                                                                    <label class="form-label fw-semibold small">Chuyển Bác sĩ tư vấn</label>
                                                                     <select name="doctorId" class="form-select">
                                                                         <option value="">-- Không chỉ định --</option>
                                                                         <c:forEach var="doc" items="${doctors}">
@@ -225,7 +231,7 @@
                                                                     </select>
                                                                 </div>
                                                                 <div class="col-md-6">
-                                                                    <label class="form-label fw-semibold small">Chuyển nhân viên thực hiện</label>
+                                                                    <label class="form-label fw-semibold small">Chuyển Y tá / Nhân viên chăm sóc</label>
                                                                     <select name="assignedStaffId" class="form-select">
                                                                         <option value="">-- Không chỉ định --</option>
                                                                         <c:forEach var="st" items="${clinicalStaff}">
@@ -236,21 +242,53 @@
                                                                     </select>
                                                                 </div>
                                                                 <div class="col-12">
-                                                                    <label class="form-label fw-semibold small">Phản hồi gửi Family (nếu có)</label>
+                                                                    <label class="form-label fw-semibold small">Phản hồi gửi gia đình (nếu có)</label>
                                                                     <textarea name="responseText" rows="3" class="form-control"
                                                                               placeholder="Nhập nội dung phản hồi tới gia đình..."><c:out value="${req.response}" /></textarea>
                                                                 </div>
                                                             </div>
                                                         </div>
                                                         <div class="modal-footer justify-content-between">
-                                                            <button type="submit" name="action" value="reject" class="btn btn-outline-danger"
-                                                                    onclick="return confirm('Xác nhận từ chối yêu cầu này? Nhớ điền lý do vào ô Phản hồi.')">
+                                                            <button type="button" class="btn btn-outline-danger"
+                                                                    data-bs-dismiss="modal"
+                                                                    data-bs-toggle="modal" data-bs-target="#rejectModal-${req.id}">
                                                                 Từ chối
                                                             </button>
                                                             <div class="d-flex gap-2">
                                                                 <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Đóng</button>
                                                                 <button type="submit" name="action" value="assign" class="btn btn-bm-primary">Lưu điều phối</button>
                                                             </div>
+                                                        </div>
+                                                    </form>
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        <!-- Modal Từ chối yêu cầu -->
+                                        <div class="modal fade" id="rejectModal-${req.id}" tabindex="-1" aria-hidden="true">
+                                            <div class="modal-dialog">
+                                                <div class="modal-content">
+                                                    <form action="${pageContext.request.contextPath}/manager/care-requests" method="post">
+                                                        <input type="hidden" name="requestId" value="${req.id}">
+                                                        <input type="hidden" name="action" value="reject">
+                                                        <div class="modal-header">
+                                                            <h5 class="modal-title fw-bold text-danger">Từ chối yêu cầu</h5>
+                                                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+                                                        </div>
+                                                        <div class="modal-body">
+                                                            <div class="mb-3 p-3 rounded bg-light small">
+                                                                <div class="fw-bold mb-1"><c:out value="${req.title}" /></div>
+                                                                <div class="text-muted"><c:out value="${req.contentBody}" /></div>
+                                                            </div>
+                                                            <div>
+                                                                <label class="form-label small fw-semibold">Lý do từ chối gửi gia đình *</label>
+                                                                <textarea name="responseText" rows="3" class="form-control" required
+                                                                          placeholder="Nêu rõ lý do từ chối để gia đình nắm được..."></textarea>
+                                                            </div>
+                                                        </div>
+                                                        <div class="modal-footer">
+                                                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Đóng</button>
+                                                            <button type="submit" class="btn btn-danger">Xác nhận từ chối</button>
                                                         </div>
                                                     </form>
                                                 </div>

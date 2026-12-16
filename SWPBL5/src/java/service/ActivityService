@@ -1,0 +1,33 @@
+package service;
+
+import dao.ActivityDAO;
+import model.Activity;
+import java.sql.SQLException;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeParseException;
+import java.util.*;
+
+public class ActivityService {
+    public static final List<String> TYPES=List.of("MUSIC","ART","MEMORY_GAME","READING","GARDENING","EXERCISE","GROUP","OTHER");
+    public static final List<String> STATUSES=List.of("PLANNED","ONGOING","DONE","CANCELLED");
+    private final ActivityDAO dao=new ActivityDAO();
+    public boolean isActiveManager(int userId) throws SQLException,ClassNotFoundException {return dao.isActiveManager(userId);}
+    public List<Activity> findAll(String q,String type,String status) throws SQLException,ClassNotFoundException {return dao.findAll(q,TYPES.contains(type)?type:"",STATUSES.contains(status)?status:"");}
+    public Activity findById(int id) throws SQLException,ClassNotFoundException{return dao.findById(id);}
+    public List<Map<String,Object>> rooms() throws SQLException,ClassNotFoundException{return dao.rooms();}
+    public List<Map<String,Object>> caregivers() throws SQLException,ClassNotFoundException{return dao.caregivers();}
+    public void save(Activity a,int userId) throws SQLException,ClassNotFoundException {
+        if(a.getTitle()==null || a.getTitle().isBlank() || a.getTitle().length()>200) throw new IllegalArgumentException("Tên hoạt động phải có từ 1 đến 200 ký tự.");
+        if(!TYPES.contains(a.getActivityType())) throw new IllegalArgumentException("Loại hoạt động không hợp lệ.");
+        if(a.getDescription()!=null && a.getDescription().length()>5000) throw new IllegalArgumentException("Mô tả tối đa 5000 ký tự.");
+        if(a.getRoomId()<=0 || a.getCaregiverId()<=0) throw new IllegalArgumentException("Chọn phòng và Caregiver phụ trách.");
+        if(a.getMaxParticipants()<1 || a.getMaxParticipants()>65535) throw new IllegalArgumentException("Số người phải từ 1 đến 65535.");
+        try {
+            LocalDateTime start=LocalDateTime.parse(a.getStartTime()),end=LocalDateTime.parse(a.getEndTime());
+            if(!end.isAfter(start))throw new IllegalArgumentException("Thời gian kết thúc phải sau thời gian bắt đầu.");
+            if(start.getYear()<1000 || end.getYear()>9999)throw new IllegalArgumentException("Ngày nằm ngoài phạm vi MySQL.");
+        }catch(DateTimeParseException e){throw new IllegalArgumentException("Ngày giờ không hợp lệ.");}
+        dao.save(a,userId);
+    }
+    public void cancel(int id,int userId) throws SQLException,ClassNotFoundException {if(id<=0)throw new IllegalArgumentException("ID không hợp lệ.");dao.cancel(id,userId);}
+}

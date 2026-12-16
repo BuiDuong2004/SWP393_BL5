@@ -25,6 +25,26 @@ public final class PasswordUtil {
                 + "$" + Base64.getEncoder().encodeToString(derived);
     }
 
+    /** Generates a one-time staff password with characters from every required class. */
+    public static String generateTemporaryPassword() {
+        final String upper = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+        final String lower = "abcdefghijkmnopqrstuvwxyz";
+        final String digits = "23456789";
+        final String symbols = "!@#$%*-_";
+        final String all = upper + lower + digits + symbols;
+        char[] password = new char[20];
+        password[0] = upper.charAt(RANDOM.nextInt(upper.length()));
+        password[1] = lower.charAt(RANDOM.nextInt(lower.length()));
+        password[2] = digits.charAt(RANDOM.nextInt(digits.length()));
+        password[3] = symbols.charAt(RANDOM.nextInt(symbols.length()));
+        for (int i = 4; i < password.length; i++) password[i] = all.charAt(RANDOM.nextInt(all.length()));
+        for (int i = password.length - 1; i > 0; i--) {
+            int j = RANDOM.nextInt(i + 1);
+            char temp = password[i]; password[i] = password[j]; password[j] = temp;
+        }
+        return new String(password);
+    }
+
     /** Supports legacy plaintext hashes for one-time upgrade on successful login. */
     public static boolean verify(String password, String stored) {
         if (password == null || stored == null) return false;

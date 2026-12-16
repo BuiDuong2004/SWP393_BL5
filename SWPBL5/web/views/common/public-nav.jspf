@@ -1,0 +1,14 @@
+<nav class="public-site-nav" aria-label="Điều hướng chính">
+    <div class="container public-site-nav-inner">
+        <a class="public-nav-link ${requestScope.publicPageTitle == 'Trang chủ' ? 'active' : ''}" href="${pageContext.request.contextPath}/">Trang chủ</a>
+        <a class="public-nav-link ${requestScope.publicPageTitle == 'Giới thiệu' ? 'active' : ''}" href="${pageContext.request.contextPath}/about">Giới thiệu</a>
+        <a class="public-nav-link ${requestScope.publicPageTitle == 'Tin tức' ? 'active' : ''}" href="${pageContext.request.contextPath}/news">Tin tức</a>
+        <c:if test="${not empty sessionScope.currentUser}">
+            <a class="public-nav-workspace" href="${pageContext.request.contextPath}/home"><i class="bi bi-grid-1x2 me-1"></i>Không gian làm việc</a>
+        </c:if>
+        <c:if test="${sessionScope.currentUser.roleName == 'NURSE' or sessionScope.currentUser.roleName == 'CAREGIVER'}">
+            <a class="public-nav-workspace" href="${pageContext.request.contextPath}/care/my-tasks"><i class="bi bi-clipboard2-check-fill me-1"></i>Nhiệm vụ của tôi</a>
+            <a class="public-nav-workspace" href="${pageContext.request.contextPath}/staff/news"><i class="bi bi-pencil-square me-1"></i>Đăng tin</a>
+        </c:if>
+    </div>
+</nav>
