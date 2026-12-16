@@ -99,7 +99,11 @@ public class StaffScheduleDAO {
     public List<Map<String, Object>> shiftsBetween(Connection c, java.sql.Date fromDate, java.sql.Date toDate) throws SQLException {
         return query(c, "SELECT ws.id, ws.staff_id AS staffId, ws.shift_date AS shiftDate, ws.shift_type AS shiftType, "
                 + "ws.start_time AS startTime, ws.end_time AS endTime, ws.status, ws.note, "
-                + "u.full_name AS staffName, s.staff_code AS staffCode, r.role_name AS roleName "
+                + "u.full_name AS staffName, s.staff_code AS staffCode, r.role_name AS roleName, "
+                + "(SELECT GROUP_CONCAT(DISTINCT rm.room_code ORDER BY rm.room_code SEPARATOR ', ') "
+                + " FROM room_staff rs JOIN room rm ON rm.id = rs.room_id "
+                + " WHERE rs.staff_id = ws.staff_id AND rs.from_date <= ws.shift_date "
+                + " AND (rs.to_date IS NULL OR rs.to_date > ws.shift_date)) AS roomCodes "
                 + "FROM work_shift ws "
                 + "JOIN staff s ON s.id = ws.staff_id "
                 + "JOIN users u ON u.user_id = s.user_id "
@@ -108,6 +112,26 @@ public class StaffScheduleDAO {
                 + "ORDER BY ws.shift_date, FIELD(ws.shift_type,'MORNING','AFTERNOON','NIGHT'), "
                 + "FIELD(r.role_name,'DOCTOR','NURSE','CAREGIVER'), u.full_name",
                 fromDate, toDate);
+    }
+
+    /** Night duty grants the following morning off, including weekday room duty. */
+    public List<Map<String, Object>> nightRestMornings(Connection c, java.sql.Date fromDate,
+            java.sql.Date toDate, Integer staffId) throws SQLException {
+        return query(c, "SELECT ws.id AS nightShiftId, ws.staff_id AS staffId, "
+                + "ws.shift_date AS nightDate, DATE_ADD(ws.shift_date, INTERVAL 1 DAY) AS restDate, "
+                + "u.full_name AS staffName, r.role_name AS roleName, "
+                + "rm.room_code AS roomCode, rm.name AS roomName "
+                + "FROM work_shift ws "
+                + "JOIN staff s ON s.id = ws.staff_id JOIN users u ON u.user_id = s.user_id "
+                + "JOIN roles r ON r.role_id = u.role_id "
+                + "LEFT JOIN room_staff rs ON rs.staff_id = ws.staff_id "
+                + " AND rs.from_date <= DATE_ADD(ws.shift_date, INTERVAL 1 DAY) "
+                + " AND (rs.to_date IS NULL OR rs.to_date > DATE_ADD(ws.shift_date, INTERVAL 1 DAY)) "
+                + "LEFT JOIN room rm ON rm.id = rs.room_id "
+                + "WHERE ws.shift_type = 'NIGHT' AND ws.status IN ('SCHEDULED','WORKING','COMPLETED') "
+                + "AND ws.shift_date BETWEEN ? AND ? AND (? IS NULL OR ws.staff_id = ?) "
+                + "ORDER BY ws.shift_date, u.full_name, rm.room_code",
+                fromDate, toDate, staffId, staffId);
     }
 
     /** Lấy danh sách nguyện vọng nghỉ phép (lọc tùy chọn theo staffId). */

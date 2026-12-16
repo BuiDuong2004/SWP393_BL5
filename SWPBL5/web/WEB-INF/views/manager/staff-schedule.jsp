@@ -56,6 +56,31 @@
             <c:choose>
                 <%-- ==================== TAB 1: PHÂN CÔNG NHÂN VIÊN THEO PHÒNG ==================== --%>
                 <c:when test="${activeTab == 'rooms'}">
+                    <section class="card-medical p-3 mb-4">
+                        <h5 class="fs-6 fw-bold text-primary mb-2"><i class="bi bi-moon-stars me-2"></i>Nghỉ bù sáng sau ca đêm · tuần ${weekStart} → ${weekEnd}</h5>
+                        <p class="small text-muted mb-3">Nhân viên trực 22:00–06:00 được nghỉ sáng hôm sau. Các phòng dưới đây là phòng họ đang được phân công; cần bố trí người phụ trách thay trong buổi sáng đó.</p>
+                        <c:choose>
+                            <c:when test="${not empty restMornings}">
+                                <div class="table-responsive">
+                                    <table class="table table-sm table-hover align-middle mb-0">
+                                        <thead><tr><th>Sáng nghỉ bù</th><th>Nhân viên</th><th>Vai trò</th><th>Phòng phụ trách</th><th>Ca đêm trước đó</th></tr></thead>
+                                        <tbody>
+                                            <c:forEach var="rest" items="${restMornings}">
+                                                <tr>
+                                                    <td class="fw-semibold">${rest.restDate}</td>
+                                                    <td><c:out value="${rest.staffName}" /></td>
+                                                    <td><c:out value="${roleLabels[rest.roleName]}" /></td>
+                                                    <td><c:out value="${rest.roomCode}" default="Chưa phân công phòng" /> <c:if test="${not empty rest.roomName}">· <c:out value="${rest.roomName}" /></c:if></td>
+                                                    <td>${rest.nightDate} · 22:00–06:00</td>
+                                                </tr>
+                                            </c:forEach>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </c:when>
+                            <c:otherwise><span class="small text-muted">Tuần này không có sáng nghỉ bù sau trực đêm.</span></c:otherwise>
+                        </c:choose>
+                    </section>
                     <form action="${staffBase}" method="post">
                         <input type="hidden" name="csrfToken" value="${sessionScope.staffToken}">
                         <input type="hidden" name="action" value="assignRoomStaff">
@@ -175,6 +200,12 @@
 
                 <%-- ==================== TAB 2: LẬP & CHỐT LỊCH TRỰC 3 CA 8 TIẾNG ==================== --%>
                 <c:when test="${activeTab == 'schedule'}">
+                    <c:if test="${not empty restMornings}">
+                        <div class="alert alert-info small">
+                            Ca Đêm tạo nghỉ bù sáng hôm sau, kể cả với nhân viên đang phụ trách phòng giờ hành chính.
+                            <a href="${staffBase}?tab=rooms&amp;week=${weekStart}" class="alert-link">Xem nhân viên và phòng bị ảnh hưởng</a>.
+                        </div>
+                    </c:if>
                     <section class="card-medical p-3 mb-4">
                         <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
                             <div class="d-flex align-items-center gap-2">
@@ -276,6 +307,7 @@
                                                                     </span>
                                                                     <span class="ms-1"><c:out value="${sh.staffName}" /></span>
                                                                     <c:if test="${sh.status == 'LEAVE'}"><span class="badge bg-warning text-dark">Nghỉ</span></c:if>
+                                                                    <c:if test="${not empty sh.roomCodes}"><div class="text-muted ms-1">Phòng phụ trách: <c:out value="${sh.roomCodes}" /></div></c:if>
                                                                 </div>
                                                                 <c:if test="${not isLocked}">
                                                                     <form action="${staffBase}" method="post" class="m-0 ms-1">
@@ -363,8 +395,8 @@
                                         <label class="form-label small" for="swapS1">Ca thứ nhất *</label>
                                         <select id="swapS1" name="shift1Id" class="form-select form-select-sm" required>
                                             <option value="">-- Chọn ca 1 --</option>
-                                            <c:forEach var="sh" items="${shifts}">
-                                                <option value="${sh.id}">${sh.shiftDate} · ${sh.shiftType} · [${sh.roleName}] <c:out value="${sh.staffName}" /></option>
+                                            <c:forEach var="sh" items="${swappableShifts}">
+                                                <option value="${sh.id}">${sh.shiftDate} · ${sh.shiftType} · [${sh.roleName}] <c:out value="${sh.staffName}" /><c:if test="${not empty sh.roomCodes}"> · Phòng <c:out value="${sh.roomCodes}" /></c:if></option>
                                             </c:forEach>
                                         </select>
                                     </div>
@@ -372,8 +404,8 @@
                                         <label class="form-label small" for="swapS2">Ca thứ hai *</label>
                                         <select id="swapS2" name="shift2Id" class="form-select form-select-sm" required>
                                             <option value="">-- Chọn ca 2 --</option>
-                                            <c:forEach var="sh" items="${shifts}">
-                                                <option value="${sh.id}">${sh.shiftDate} · ${sh.shiftType} · [${sh.roleName}] <c:out value="${sh.staffName}" /></option>
+                                            <c:forEach var="sh" items="${swappableShifts}">
+                                                <option value="${sh.id}">${sh.shiftDate} · ${sh.shiftType} · [${sh.roleName}] <c:out value="${sh.staffName}" /><c:if test="${not empty sh.roomCodes}"> · Phòng <c:out value="${sh.roomCodes}" /></c:if></option>
                                             </c:forEach>
                                         </select>
                                     </div>

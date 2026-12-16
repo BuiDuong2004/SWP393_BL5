@@ -41,6 +41,21 @@
                 </c:choose>
             </section>
 
+            <c:if test="${not empty restMornings}">
+                <section class="card-medical p-3 mb-4">
+                    <h6 class="fw-bold text-primary mb-2"><i class="bi bi-moon-stars me-2"></i>Sáng nghỉ bù sau trực đêm</h6>
+                    <p class="small text-muted mb-2">Sau ca Đêm 22:00–06:00, bạn được nghỉ sáng hôm sau, kể cả khi đang phụ trách phòng vào giờ hành chính. Không cần gửi thêm đơn xin nghỉ cho buổi sáng này.</p>
+                    <ul class="mb-0 small">
+                        <c:forEach var="rest" items="${restMornings}">
+                            <li>
+                                <strong>${rest.restDate}</strong> (sau ca đêm ${rest.nightDate})
+                                <c:if test="${not empty rest.roomCodes}">· Phòng phụ trách: <c:out value="${rest.roomCodes}" /></c:if>
+                            </li>
+                        </c:forEach>
+                    </ul>
+                </section>
+            </c:if>
+
             <%-- Lịch trực cá nhân trong tuần --%>
             <section class="card-medical mb-4">
                 <div class="p-3 border-bottom d-flex flex-wrap justify-content-between align-items-center gap-2">
@@ -57,18 +72,19 @@
                 </div>
                 <div class="table-responsive">
                     <table class="table table-hover align-middle mb-0">
-                        <thead><tr><th>Ngày trực</th><th>Ca trực (8 tiếng)</th><th>Khung giờ</th><th>Trạng thái</th><th>Ghi chú</th></tr></thead>
+                        <thead><tr><th>Ngày trực</th><th>Ca trực (8 tiếng)</th><th>Khung giờ</th><th>Phòng phụ trách</th><th>Trạng thái</th><th>Ghi chú</th></tr></thead>
                         <tbody>
                             <c:forEach var="sh" items="${myShifts}">
                                 <tr>
                                     <td class="fw-semibold">${sh.shiftDate}</td>
                                     <td><c:out value="${shiftLabels[sh.shiftType]}" /></td>
                                     <td>${sh.startTime} – ${sh.endTime}</td>
+                                    <td><c:out value="${sh.roomCodes}" default="Chưa phân công" /></td>
                                     <td><span class="badge ${sh.status == 'LEAVE' ? 'bg-warning text-dark' : 'bg-primary-subtle text-primary'}"><c:out value="${sh.status}" /></span></td>
                                     <td><c:out value="${sh.note}" default="—" /></td>
                                 </tr>
                             </c:forEach>
-                            <c:if test="${empty myShifts}"><tr><td colspan="5" class="text-center text-muted py-4">Bạn chưa có ca trực nào trong tuần này.</td></tr></c:if>
+                            <c:if test="${empty myShifts}"><tr><td colspan="6" class="text-center text-muted py-4">Bạn chưa có ca trực nào trong tuần này.</td></tr></c:if>
                         </tbody>
                     </table>
                 </div>
@@ -87,7 +103,7 @@
                                 <label class="form-label small" for="myShiftId">Ca của tôi muốn đổi *</label>
                                 <select id="myShiftId" name="myShiftId" class="form-select form-select-sm" required>
                                     <option value="">-- Chọn ca của tôi --</option>
-                                    <c:forEach var="sh" items="${myShifts}">
+                                    <c:forEach var="sh" items="${mySwappableShifts}">
                                         <option value="${sh.id}">${sh.shiftDate} · ${shiftLabels[sh.shiftType]}</option>
                                     </c:forEach>
                                 </select>
@@ -97,7 +113,7 @@
                                 <select id="targetShiftId" name="targetShiftId" class="form-select form-select-sm" required>
                                     <option value="">-- Chọn ca đồng nghiệp --</option>
                                     <c:forEach var="ps" items="${peerShifts}">
-                                        <option value="${ps.id}">${ps.shiftDate} · ${shiftLabels[ps.shiftType]} · <c:out value="${ps.staffName}" /></option>
+                                        <option value="${ps.id}">${ps.shiftDate} · ${shiftLabels[ps.shiftType]} · <c:out value="${ps.staffName}" /><c:if test="${not empty ps.roomCodes}"> · Phòng <c:out value="${ps.roomCodes}" /></c:if></option>
                                     </c:forEach>
                                 </select>
                             </div>
@@ -106,7 +122,7 @@
                                 <input id="swapReason" name="reason" class="form-control form-control-sm" maxlength="255" required placeholder="Nhập lý do đổi ca...">
                             </div>
                             <div class="col-12 mt-2">
-                                <button type="submit" class="btn btn-sm btn-bm-primary" ${empty myShifts or empty peerShifts ? 'disabled' : ''}>Gửi đề nghị đổi ca</button>
+                                <button type="submit" class="btn btn-sm btn-bm-primary" ${empty mySwappableShifts or empty peerShifts ? 'disabled' : ''}>Gửi đề nghị đổi ca</button>
                             </div>
                         </form>
                     </section>
