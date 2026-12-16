@@ -1,33 +1,105 @@
 <%@ page pageEncoding="UTF-8" %>
+<%-- Màn hình tổng quan (view=rooms): Admin cấu hình phòng/giường; Manager xem tổng quan tỷ lệ lấp đầy & bố trí bệnh nhân --%>
 <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
-    <div><h4 class="fw-bold text-primary mb-1">Phòng &amp; giường</h4><p class="text-muted mb-0">Chọn một phòng để xem giường và bố trí bệnh nhân.</p></div>
+    <div>
+        <h4 class="fw-bold text-primary mb-1"><c:out value="${isAdminFacility ? 'Cấu hình phòng & giường chuẩn y tế' : 'Tổng quan phòng chăm sóc & tỷ lệ lấp đầy'}" /></h4>
+        <p class="text-muted mb-0"><c:out value="${isAdminFacility ? 'Admin thiết lập phòng chăm sóc và số giường tiêu chuẩn.' : 'Theo dõi công suất kinh doanh, tỷ lệ lấp đầy và bố trí / đổi giường cho bệnh nhân.'}" /></p>
+    </div>
+    <%-- Nút thao tác phân quyền tách biệt giữa ADMIN và MANAGER --%>
     <div class="d-flex flex-wrap gap-2">
-        <a class="btn btn-outline-secondary" href="${base}?view=history"><i class="bi bi-clock-history me-1"></i>Lịch sử phân công</a>
-        <button class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#assignModal" ${availableCount == 0 or empty patients ? 'disabled' : ''}><i class="bi bi-person-plus me-1"></i>Bố trí bệnh nhân</button>
-        <button class="btn btn-bm-primary" data-bs-toggle="modal" data-bs-target="#roomModal"><i class="bi bi-plus-lg me-1"></i>Thêm phòng</button>
+        <c:choose>
+            <c:when test="${isAdminFacility}">
+                <button class="btn btn-bm-primary" data-bs-toggle="modal" data-bs-target="#roomModal"><i class="bi bi-plus-lg me-1"></i>Thêm phòng</button>
+            </c:when>
+            <c:otherwise>
+                <a class="btn btn-outline-secondary" href="${pageContext.request.contextPath}/manager/staff"><i class="bi bi-people me-1"></i>Phân công phòng</a>
+                <a class="btn btn-outline-secondary" href="${base}?view=history"><i class="bi bi-clock-history me-1"></i>Lịch sử phân công</a>
+                <button class="btn btn-bm-primary" data-bs-toggle="modal" data-bs-target="#assignModal" ${availableCount == 0 or empty patients ? 'disabled' : ''}><i class="bi bi-person-plus me-1"></i>Bố trí bệnh nhân</button>
+            </c:otherwise>
+        </c:choose>
     </div>
 </div>
+
+<%-- 4 thẻ thống kê tổng hợp từ FacilityService.overview --%>
 <div class="row g-3 mb-4" aria-label="Tổng quan toàn trung tâm">
-    <div class="col-6 col-xl-3"><div class="stat-card"><div><div class="small text-muted">Tổng số phòng</div><div class="fs-3 fw-bold text-primary">${roomCount}</div></div><i class="bi bi-building fs-3 text-primary"></i></div></div>
-    <div class="col-6 col-xl-3"><div class="stat-card"><div><div class="small text-muted">Tổng số giường</div><div class="fs-3 fw-bold">${bedCount}</div></div><i class="bi bi-grid fs-3 text-primary"></i></div></div>
-    <div class="col-6 col-xl-3"><div class="stat-card"><div><div class="small text-muted">Có thể bố trí</div><div class="fs-3 fw-bold text-success">${availableCount}</div></div><i class="bi bi-check-circle fs-3 text-success"></i></div></div>
-    <div class="col-6 col-xl-3"><div class="stat-card"><div><div class="small text-muted">Đang sử dụng</div><div class="fs-3 fw-bold text-primary">${occupiedCount}</div></div><i class="bi bi-person-heart fs-3 text-primary"></i></div></div>
+    <div class="col-6 col-xl-3"><div class="stat-card"><div><div class="small text-muted">Phòng chăm sóc</div><div class="fs-3 fw-bold text-primary">${roomCount}</div><div class="small text-muted">${activeRoomCount} đang hoạt động</div></div><i class="bi bi-building fs-3 text-primary"></i></div></div>
+    <div class="col-6 col-xl-3"><div class="stat-card"><div><div class="small text-muted">Tổng số giường</div><div class="fs-3 fw-bold">${bedCount}</div><div class="small text-muted">${unavailableCount} bảo trì / phòng đóng</div></div><i class="bi bi-grid fs-3 text-primary"></i></div></div>
+    <div class="col-6 col-xl-3"><div class="stat-card"><div><div class="small text-muted">Tỷ lệ lấp đầy</div><div class="fs-3 fw-bold text-primary">${occupancyRate}%</div><div class="small text-muted">${occupiedCount}/${bedCount} giường đang dùng</div></div><i class="bi bi-pie-chart-fill fs-3 text-primary"></i></div></div>
+    <div class="col-6 col-xl-3"><div class="stat-card"><div><div class="small text-muted">Có thể bố trí</div><div class="fs-3 fw-bold text-success">${availableCount}</div><div class="small text-muted">Giường trống sẵn sàng</div></div><i class="bi bi-check-circle fs-3 text-success"></i></div></div>
 </div>
+
+<%-- Khối sơ đồ & biểu đồ thống kê tỷ lệ lấp đầy phục vụ Manager xem tình hình kinh doanh --%>
+<c:if test="${not isAdminFacility and not empty rooms}">
+<section class="occupancy-grid mb-4" aria-label="Biểu đồ tỷ lệ lấp đầy">
+    <div class="card-medical occupancy-donut-wrap">
+        <h6 class="fw-bold mb-3 align-self-start"><i class="bi bi-graph-up me-2 text-primary"></i>Tỷ lệ lấp đầy toàn khu</h6>
+        <div class="occupancy-donut" style="--occ: ${occupiedPct}%; --avail: ${occupiedPct + availablePct}%;">
+            <div class="occupancy-donut-center">
+                <div class="fs-3 fw-bold text-primary">${occupancyRate}%</div>
+                <div class="small text-muted">${occupiedCount}/${bedCount} giường</div>
+            </div>
+        </div>
+        <div class="occupancy-legend">
+            <span><i class="occupancy-dot" style="background: var(--bm-primary);"></i>Đang dùng (${occupiedCount})</span>
+            <span><i class="occupancy-dot" style="background: #22c55e;"></i>Sẵn sàng (${availableCount})</span>
+            <span><i class="occupancy-dot" style="background: #cbd5e1;"></i>Bảo trì/Đóng (${unavailableCount})</span>
+        </div>
+    </div>
+    <div class="card-medical p-3">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h6 class="fw-bold mb-0"><i class="bi bi-bar-chart-steps me-2 text-primary"></i>Sơ đồ tỷ lệ lấp đầy theo phòng chăm sóc</h6>
+            <span class="small text-muted">Bấm tên phòng để điều phối hoặc đổi giường</span>
+        </div>
+        <div class="occupancy-bar-list">
+            <c:forEach var="room" items="${rooms}">
+                <div class="occupancy-bar-row">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 small">
+                        <div>
+                            <a href="${base}?view=room&amp;roomId=${room.id}" class="fw-semibold text-primary text-decoration-none"><c:out value="${room.roomCode} — ${room.name}" /></a>
+                            <c:if test="${not empty room.doctorName}"><span class="badge bg-light text-dark border ms-1">BS: <c:out value="${room.doctorName}" /></span></c:if>
+                            <c:if test="${not empty room.nurseName}"><span class="badge bg-light text-dark border ms-1">YT: <c:out value="${room.nurseName}" /></span></c:if>
+                        </div>
+                        <div class="fw-semibold">
+                            <span>${room.occupiedCount}/${room.bedCount} giường</span>
+                            <span class="ms-1 text-primary">(${room.occupancyRate}%)</span>
+                            <c:if test="${room.status != 'ACTIVE'}"><span class="badge bg-warning-subtle text-warning-emphasis ms-1"><c:out value="${roomStatuses[room.status]}" /></span></c:if>
+                        </div>
+                    </div>
+                    <div class="occupancy-progress" role="progressbar" aria-valuenow="${room.occupancyPct}" aria-valuemin="0" aria-valuemax="100">
+                        <div class="occupancy-progress-fill ${room.status != 'ACTIVE' ? 'inactive' : (room.occupancyPct >= 100 ? 'full' : '')}" style="width: ${room.occupancyPct}%;"></div>
+                    </div>
+                </div>
+            </c:forEach>
+        </div>
+    </div>
+</section>
+</c:if>
+
 <section class="card-medical">
+    <%-- Thanh tìm kiếm & lọc trạng thái phòng phía client (xử lý bởi facility.js) --%>
     <div class="p-3 border-bottom d-flex flex-wrap gap-3 justify-content-between align-items-center">
-        <h5 class="mb-0 fs-6 fw-bold">Danh sách phòng</h5>
+        <h5 class="mb-0 fs-6 fw-bold">Danh sách phòng chăm sóc</h5>
         <div class="d-flex flex-wrap gap-2"><label class="visually-hidden" for="roomSearch">Tìm phòng</label><input id="roomSearch" type="search" class="form-control facility-search" placeholder="Tìm mã hoặc tên phòng…">
             <label class="visually-hidden" for="roomStatusFilter">Trạng thái phòng</label><select id="roomStatusFilter" class="form-select facility-search"><option value="">Tất cả trạng thái</option><c:forEach var="status" items="${roomStatuses}"><option value="${status.key}"><c:out value="${status.value}" /></option></c:forEach></select></div>
     </div>
+    <%-- Lưới thẻ phòng: mỗi thẻ gắn data-room-search và data-room-status để JS lọc tức thì --%>
     <div class="p-3"><div class="facility-room-grid" id="roomGrid">
         <c:forEach var="room" items="${rooms}">
             <article class="facility-room-card" data-room-search="<c:out value='${room.roomCode} ${room.name}' />" data-room-status="${room.status}">
                 <div class="d-flex justify-content-between align-items-start gap-2 mb-3"><div class="facility-room-icon"><i class="bi bi-door-open"></i></div><span class="badge ${room.status == 'ACTIVE' ? 'bg-success-subtle text-success' : 'bg-warning-subtle text-warning-emphasis'}"><c:out value="${roomStatuses[room.status]}" /></span></div>
                 <h5 class="mb-1"><a class="text-primary text-decoration-none" href="${base}?view=room&amp;roomId=${room.id}"><c:out value="${room.roomCode}" /></a></h5>
                 <p class="mb-1 text-break"><c:out value="${room.name}" /></p><p class="text-muted small"><c:out value="${roomTypes[room.roomType]}" /> <c:if test="${not empty room.floorNo}">· Tầng ${room.floorNo}</c:if></p>
-                <div class="facility-room-metrics"><span><strong>${room.bedCount}/${room.capacity}</strong> giường</span><span><strong>${room.occupiedCount}</strong> đang dùng</span><span class="text-success"><strong>${room.availableCount}</strong> sẵn sàng</span></div>
-                <div class="d-flex gap-2 mt-3"><a class="btn btn-bm-primary flex-grow-1" href="${base}?view=room&amp;roomId=${room.id}">Vào phòng <i class="bi bi-arrow-right ms-1"></i></a><%@ include file="facility-room-edit-button.jspf" %></div>
+                <c:if test="${not isAdminFacility and (not empty room.doctorName or not empty room.nurseName or not empty room.caregiverName)}">
+                    <div class="small text-muted mb-2">
+                        <c:if test="${not empty room.doctorName}"><div><i class="bi bi-person-badge me-1"></i>BS: <c:out value="${room.doctorName}" /></div></c:if>
+                        <c:if test="${not empty room.nurseName}"><div><i class="bi bi-heart-pulse me-1"></i>YT: <c:out value="${room.nurseName}" /></div></c:if>
+                        <c:if test="${not empty room.caregiverName}"><div><i class="bi bi-person-hearts me-1"></i>CS: <c:out value="${room.caregiverName}" /></div></c:if>
+                    </div>
+                </c:if>
+                <div class="facility-room-metrics"><span><strong>${room.bedCount}/${room.capacity}</strong> giường</span><span><strong>${room.occupiedCount}</strong> đang dùng (${room.occupancyRate}%)</span><span class="text-success"><strong>${room.availableCount}</strong> sẵn sàng</span></div>
+                <div class="d-flex gap-2 mt-3"><a class="btn btn-bm-primary flex-grow-1" href="${base}?view=room&amp;roomId=${room.id}">Vào phòng <i class="bi bi-arrow-right ms-1"></i></a><c:if test="${isAdminFacility}"><%@ include file="facility-room-edit-button.jspf" %></c:if></div>
             </article>
         </c:forEach>
-    </div><div id="noRooms" class="facility-empty" ${not empty rooms ? 'hidden' : ''}><i class="bi bi-building"></i><h6>Không có phòng phù hợp</h6><p class="text-muted mb-3">Thêm phòng mới hoặc thay đổi bộ lọc để xem danh sách.</p><button class="btn btn-bm-primary" data-bs-toggle="modal" data-bs-target="#roomModal">Thêm phòng</button></div></div>
+    <%-- Trạng thái rỗng khi chưa có phòng hoặc bộ lọc không khớp phòng nào --%>
+    </div><div id="noRooms" class="facility-empty" ${not empty rooms ? 'hidden' : ''}><i class="bi bi-building"></i><h6>Không có phòng phù hợp</h6><p class="text-muted mb-3"><c:out value="${isAdminFacility ? 'Thêm phòng mới hoặc thay đổi bộ lọc để xem danh sách.' : 'Chưa có phòng chăm sóc nào phù hợp bộ lọc.'}" /></p><c:if test="${isAdminFacility}"><button class="btn btn-bm-primary" data-bs-toggle="modal" data-bs-target="#roomModal">Thêm phòng</button></c:if></div></div>
 </section>

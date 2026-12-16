@@ -1,37 +1,46 @@
 <%@ page pageEncoding="UTF-8" %>
+<%-- Dữ liệu ẩn dùng cho facility.js: #facilityFormState giữ giá trị form lỗi để khôi phục; #availableBedOptions chứa các giường trống để lọc động theo phòng --%>
 <div id="facilityFormState" hidden><c:forEach var="field" items="${facilityForm}"><input data-field-name="${field.key}" value="<c:out value='${field.value}' />"></c:forEach></div>
 <template id="availableBedOptions"><c:forEach var="availableBed" items="${allBeds}"><c:if test="${availableBed.status == 'AVAILABLE' and availableBed.roomStatus == 'ACTIVE' and availableBed.roomType == 'PATIENT_ROOM' and empty availableBed.assignmentId}"><option value="${availableBed.id}" data-room-id="${availableBed.roomId}"><c:out value="${availableBed.bedNumber}" /></option></c:if></c:forEach></template>
 
+<%-- 1. Modal Thêm / Chỉnh sửa phòng & giường (CHỈ render cho ADMIN cấu hình chuẩn y tế) --%>
+<c:if test="${isAdminFacility}">
 <div class="modal fade" id="roomModal" tabindex="-1" aria-labelledby="roomModalTitle" aria-hidden="true"><div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable"><div class="modal-content">
-    <div class="modal-header"><h5 class="modal-title" id="roomModalTitle">Thêm phòng</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button></div>
+    <div class="modal-header"><h5 class="modal-title" id="roomModalTitle">Thêm phòng chăm sóc</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button></div>
     <form action="${base}" method="post" class="facility-modal-form">
         <%@ include file="facility-form-context.jspf" %><input type="hidden" name="action" value="saveRoom"><input type="hidden" name="id" value="0">
         <div class="modal-body"><div data-modal-error class="alert alert-danger" role="alert" hidden><c:out value="${facilityError}" /></div><div class="row g-3">
             <div class="col-md-4"><label for="roomCode" class="form-label">Mã phòng *</label><input id="roomCode" name="roomCode" class="form-control" required maxlength="20" placeholder="Ví dụ: P101"></div>
-            <div class="col-md-8"><label for="roomName" class="form-label">Tên phòng *</label><input id="roomName" name="name" class="form-control" required maxlength="100" placeholder="Nhập tên phòng"></div>
-            <div class="col-md-6"><label for="roomType" class="form-label">Loại phòng *</label><select id="roomType" name="roomType" class="form-select" required><c:forEach var="type" items="${roomTypes}"><option value="${type.key}" ${type.key == 'PATIENT_ROOM' ? 'selected' : ''}><c:out value="${type.value}" /></option></c:forEach></select></div>
+            <div class="col-md-8"><label for="roomName" class="form-label">Tên phòng *</label><input id="roomName" name="name" class="form-control" required maxlength="100" placeholder="Nhập tên phòng chăm sóc"></div>
+            <div class="col-md-6"><label for="roomType" class="form-label">Loại phòng *</label><select id="roomType" name="roomType" class="form-select" required><option value="PATIENT_ROOM" selected>Phòng chăm sóc</option></select></div>
             <div class="col-md-3"><label for="floorNo" class="form-label">Tầng</label><input id="floorNo" name="floorNo" type="number" min="-128" max="127" class="form-control"></div>
-            <div class="col-md-3"><label for="capacity" class="form-label">Sức chứa *</label><input id="capacity" name="capacity" type="number" min="1" max="65535" value="1" required class="form-control"></div>
+            <div class="col-md-3"><label for="capacity" class="form-label">Sức chứa chuẩn *</label><input id="capacity" name="capacity" type="number" min="1" max="65535" value="1" required class="form-control"></div>
             <div class="col-md-6"><label for="roomStatus" class="form-label">Trạng thái *</label><select id="roomStatus" name="status" class="form-select"><c:forEach var="status" items="${roomStatuses}"><option value="${status.key}" ${status.key == 'ACTIVE' ? 'selected' : ''}><c:out value="${status.value}" /></option></c:forEach></select></div>
-        </div><p class="small text-muted mt-3 mb-0" id="roomRuleHint">Chỉ phòng bệnh mới có thể thêm giường nội trú.</p></div>
+        </div><p class="small text-muted mt-3 mb-0" id="roomRuleHint">Admin cấu hình sức chứa và trạng thái phòng chăm sóc theo tiêu chuẩn y tế.</p></div>
         <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Hủy</button><button type="submit" class="btn btn-bm-primary">Lưu phòng</button></div>
     </form>
 </div></div></div>
 
+<%-- 2. Modal Thêm / Chỉnh sửa giường (action=saveBed, chỉ render cho ADMIN ở màn chi tiết phòng) --%>
 <c:if test="${facilityView == 'room'}">
 <div class="modal fade" id="bedModal" tabindex="-1" aria-labelledby="bedModalTitle" aria-hidden="true"><div class="modal-dialog modal-dialog-centered"><div class="modal-content">
     <div class="modal-header"><h5 class="modal-title" id="bedModalTitle">Thêm giường</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button></div>
     <form action="${base}" method="post" class="facility-modal-form">
         <%@ include file="facility-form-context.jspf" %><input type="hidden" name="action" value="saveBed"><input type="hidden" name="id" value="0"><input type="hidden" name="roomId" value="${selectedRoom.id}">
-        <div class="modal-body"><div data-modal-error class="alert alert-danger" role="alert" hidden><c:out value="${facilityError}" /></div><div class="facility-context mb-3"><span class="small text-muted">Phòng đang quản lý</span><strong class="d-block"><c:out value="${selectedRoom.roomCode} — ${selectedRoom.name}" /></strong><span class="small">${selectedRoom.bedCount}/${selectedRoom.capacity} giường</span></div>
+        <div class="modal-body"><div data-modal-error class="alert alert-danger" role="alert" hidden><c:out value="${facilityError}" /></div><div class="facility-context mb-3"><span class="small text-muted">Phòng đang cấu hình</span><strong class="d-block"><c:out value="${selectedRoom.roomCode} — ${selectedRoom.name}" /></strong><span class="small">${selectedRoom.bedCount}/${selectedRoom.capacity} giường</span></div>
             <label for="bedNumber" class="form-label">Số giường *</label><input id="bedNumber" name="bedNumber" class="form-control mb-3" maxlength="10" required placeholder="Ví dụ: G01">
+            <%-- occupiedBedStatus dùng để gửi giá trị OCCUPIED khi select #bedStatus bị khóa (giường đang có bệnh nhân) --%>
             <label for="bedStatus" class="form-label">Trạng thái *</label><select id="bedStatus" name="status" class="form-select"><option value="AVAILABLE">Trống</option><option value="MAINTENANCE">Bảo trì</option><option value="OCCUPIED" disabled>Đang sử dụng</option></select><input type="hidden" id="occupiedBedStatus" name="status" value="OCCUPIED" disabled>
-            <p class="small text-muted mt-3 mb-0" id="bedRuleHint">Số giường mới không được vượt sức chứa phòng.</p>
+            <p class="small text-muted mt-3 mb-0" id="bedRuleHint">Số giường mới không được vượt sức chứa chuẩn của phòng.</p>
         </div><div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Hủy</button><button type="submit" class="btn btn-bm-primary">Lưu giường</button></div>
     </form>
 </div></div></div>
 </c:if>
+</c:if>
 
+<%-- Các modal điều phối bệnh nhân (CHỈ render cho MANAGER) --%>
+<c:if test="${not isAdminFacility}">
+<%-- 3. Modal Bố trí bệnh nhân vào giường trống (action=assign) --%>
 <div class="modal fade" id="assignModal" tabindex="-1" aria-labelledby="assignModalTitle" aria-hidden="true"><div class="modal-dialog modal-dialog-centered modal-dialog-scrollable"><div class="modal-content">
     <div class="modal-header"><h5 class="modal-title" id="assignModalTitle">Bố trí bệnh nhân</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button></div>
     <form action="${base}" method="post" class="facility-modal-form">
@@ -39,28 +48,30 @@
         <div class="modal-body"><div data-modal-error class="alert alert-danger" role="alert" hidden><c:out value="${facilityError}" /></div>
             <label for="assignPatient" class="form-label">Bệnh nhân nội trú chưa có giường *</label><select id="assignPatient" name="patientId" class="form-select mb-3" required><option value="">Chọn bệnh nhân</option><c:forEach var="patient" items="${patients}"><option value="${patient.id}"><c:out value="${patient.patientCode} — ${patient.fullName}" /></option></c:forEach></select>
             <c:if test="${empty patients}"><p class="small text-muted">Không có bệnh nhân nội trú đang chờ bố trí.</p></c:if>
-            <label for="assignRoom" class="form-label">Phòng *</label><select id="assignRoom" name="assignRoomId" class="form-select mb-3" data-bed-select="assignBed" required><%@ include file="facility-available-rooms.jspf" %></select>
+            <label for="assignRoom" class="form-label">Phòng chăm sóc *</label><select id="assignRoom" name="assignRoomId" class="form-select mb-3" data-bed-select="assignBed" required><%@ include file="facility-available-rooms.jspf" %></select>
             <label for="assignBed" class="form-label">Giường trống *</label><select id="assignBed" name="bedId" class="form-select mb-3" required><option value="">Chọn phòng trước</option></select>
             <label for="assignNote" class="form-label">Ghi chú</label><textarea id="assignNote" name="note" class="form-control" rows="2" maxlength="255"></textarea>
-            <p class="small text-muted mt-3 mb-0">Danh sách chỉ hiển thị giường trống trong phòng bệnh đang hoạt động.</p>
+            <p class="small text-muted mt-3 mb-0">Danh sách chỉ hiển thị giường trống trong phòng chăm sóc đang hoạt động.</p>
         </div><div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Hủy</button><button type="submit" class="btn btn-bm-primary" ${empty patients or availableCount == 0 ? 'disabled' : ''}>Xác nhận bố trí</button></div>
     </form>
 </div></div></div>
 
+<%-- 4. Modal Đổi phòng / giường theo yêu cầu bệnh nhân (action=transfer) --%>
 <div class="modal fade" id="transferModal" tabindex="-1" aria-labelledby="transferModalTitle" aria-hidden="true"><div class="modal-dialog modal-dialog-centered modal-dialog-scrollable"><div class="modal-content">
-    <div class="modal-header"><h5 class="modal-title" id="transferModalTitle">Chuyển giường</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button></div>
+    <div class="modal-header"><h5 class="modal-title" id="transferModalTitle">Đổi phòng / giường theo yêu cầu</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button></div>
     <form action="${base}" method="post" class="facility-modal-form">
         <%@ include file="facility-form-context.jspf" %><input type="hidden" name="action" value="transfer"><input type="hidden" name="assignmentId"><input type="hidden" name="contextLabel">
-        <div class="modal-body"><div data-modal-error class="alert alert-danger" role="alert" hidden><c:out value="${facilityError}" /></div><div class="facility-context mb-3"><span class="small text-muted">Bệnh nhân và giường hiện tại</span><strong class="d-block" data-assignment-context></strong></div>
-            <label for="transferRoom" class="form-label">Chuyển đến phòng *</label><select id="transferRoom" name="transferRoomId" class="form-select mb-3" data-bed-select="targetBed" required><%@ include file="facility-available-rooms.jspf" %></select>
+        <div class="modal-body"><div data-modal-error class="alert alert-danger" role="alert" hidden><c:out value="${facilityError}" /></div><div class="facility-context mb-3"><span class="small text-muted">Bệnh nhân và phòng/giường hiện tại</span><strong class="d-block" data-assignment-context></strong></div>
+            <label for="transferRoom" class="form-label">Đổi sang phòng chăm sóc *</label><select id="transferRoom" name="transferRoomId" class="form-select mb-3" data-bed-select="targetBed" required><%@ include file="facility-available-rooms.jspf" %></select>
             <label for="targetBed" class="form-label">Giường mới *</label><select id="targetBed" name="targetBedId" class="form-select mb-3" required><option value="">Chọn phòng trước</option></select>
-            <label for="transferNote" class="form-label">Ghi chú chuyển giường</label><textarea id="transferNote" name="note" class="form-control" rows="2" maxlength="180"></textarea>
-            <p class="small text-muted mt-3 mb-0">Giường cũ sẽ được giải phóng và lần phân công cũ được giữ trong lịch sử.</p>
+            <label for="transferNote" class="form-label">Lý do / Ghi chú đổi phòng</label><textarea id="transferNote" name="note" class="form-control" rows="2" maxlength="180" placeholder="Ví dụ: Bệnh nhân / gia đình yêu cầu đổi phòng yên tĩnh hơn..."></textarea>
+            <p class="small text-muted mt-3 mb-0">Giường cũ sẽ được giải phóng và lần phân công cũ được giữ lại trong lịch sử.</p>
             <c:if test="${availableCount == 0}"><div class="alert alert-warning mt-3 mb-0">Hiện không còn giường có thể bố trí.</div></c:if>
-        </div><div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Hủy</button><button type="submit" class="btn btn-bm-primary" ${availableCount == 0 ? 'disabled' : ''}>Xác nhận chuyển</button></div>
+        </div><div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Hủy</button><button type="submit" class="btn btn-bm-primary" ${availableCount == 0 ? 'disabled' : ''}>Xác nhận đổi</button></div>
     </form>
 </div></div></div>
 
+<%-- 5. Modal Giải phóng giường đang sử dụng (action=release) --%>
 <div class="modal fade" id="releaseModal" tabindex="-1" aria-labelledby="releaseModalTitle" aria-hidden="true"><div class="modal-dialog modal-dialog-centered"><div class="modal-content">
     <div class="modal-header"><h5 class="modal-title" id="releaseModalTitle">Giải phóng giường</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button></div>
     <form action="${base}" method="post" class="facility-modal-form">
@@ -69,3 +80,4 @@
         <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Hủy</button><button type="submit" class="btn btn-danger">Xác nhận giải phóng</button></div>
     </form>
 </div></div></div>
+</c:if>

@@ -64,7 +64,7 @@
                                 <div class="input-group">
                                     <span class="input-group-text bg-light"><i class="bi bi-lock text-primary"></i></span>
                                     <input type="password" id="regPassword" name="password" class="form-control"
-                                           placeholder="Tối thiểu 8 ký tự" autocomplete="new-password" minlength="8" required>
+                                           placeholder="Nhập mật khẩu" autocomplete="new-password" required>
                                 </div>
                             </div>
                             <div class="col-md-6">
