@@ -59,6 +59,7 @@ public class RoleAccessFilter implements Filter {
         ACCESS.put("/doctor/patients", roles("DOCTOR"));
         ACCESS.put("/care/my-tasks", roles("NURSE", "CAREGIVER"));
         ACCESS.put("/care/task-result", roles("NURSE", "CAREGIVER"));
+        ACCESS.put("/care/family-requests", roles("NURSE", "CAREGIVER"));
         ACCESS.put("/manager/task-assign", roles("MANAGER"));
     }
 

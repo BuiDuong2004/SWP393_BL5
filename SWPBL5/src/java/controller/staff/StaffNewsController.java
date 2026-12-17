@@ -1,9 +1,6 @@
 package controller.staff;
 
 import common.AuthGuard;
-import common.NewsImageStorage;
-import common.NewsImageStorage.StoredImage;
-import dao.NewsDAO;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.MultipartConfig;
 import jakarta.servlet.annotation.WebServlet;
@@ -14,13 +11,15 @@ import jakarta.servlet.http.HttpSession;
 import jakarta.servlet.http.Part;
 import java.io.IOException;
 import java.sql.SQLException;
+import java.util.Map;
 import java.util.UUID;
 import model.User;
+import service.NewsService;
 
 @WebServlet(name = "StaffNewsController", urlPatterns = {"/staff/news"})
 @MultipartConfig(fileSizeThreshold = 1024 * 1024, maxFileSize = 5 * 1024 * 1024, maxRequestSize = 6 * 1024 * 1024)
 public class StaffNewsController extends HttpServlet {
-    private final NewsDAO newsDAO = new NewsDAO();
+    private final NewsService newsService = new NewsService();
 
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response) throws ServletException, IOException {
@@ -32,11 +31,16 @@ public class StaffNewsController extends HttpServlet {
             if (session.getAttribute("staffNewsToken") == null) session.setAttribute("staffNewsToken", UUID.randomUUID().toString());
         }
         request.setAttribute("activeMenu", "staff-news");
+        if ("1".equals(request.getParameter("create"))) {
+            request.getRequestDispatcher("/WEB-INF/views/staff/news-create.jsp").forward(request, response);
+            return;
+        }
         request.setAttribute("success", "1".equals(request.getParameter("submitted")));
         request.setAttribute("updated", "1".equals(request.getParameter("updated")));
         request.setAttribute("error", request.getParameter("error"));
         try {
-            request.setAttribute("myPosts", newsDAO.findForAuthor(user.getUserId()));
+            Map<String, Object> dashboard = newsService.authorDashboard(user.getUserId());
+            dashboard.forEach(request::setAttribute);
         } catch (SQLException | ClassNotFoundException ex) {
             getServletContext().log("Load staff news failed", ex);
             request.setAttribute("loadError", "Không thể tải danh sách bài viết.");
@@ -55,63 +59,40 @@ public class StaffNewsController extends HttpServlet {
         if (token == null || !token.equals(request.getParameter("csrfToken"))) {
             response.sendError(HttpServletResponse.SC_FORBIDDEN, "Biểu mẫu đã hết hạn. Tải lại trang rồi thử lại."); return;
         }
-        String title = trim(request.getParameter("title"));
-        String summary = trim(request.getParameter("summary"));
-        String content = trim(request.getParameter("content"));
-        if (title.isEmpty() || title.length() > 180 || summary.isEmpty() || summary.length() > 500
-                || content.isEmpty() || content.length() > 12000) {
-            redirectError(request, response, "fields"); return;
-        }
-
+        String title = request.getParameter("title");
+        String summary = request.getParameter("summary");
+        String content = request.getParameter("content");
         String action = trim(request.getParameter("action"));
-        StoredImage newImage = null;
-        String oldImageKey = null;
         try {
-            Part part = request.getPart("coverImage");
-            if (part != null && part.getSize() > 0) newImage = NewsImageStorage.save(part);
-            if ("resubmit".equals(action)) {
-                int postId = Integer.parseInt(request.getParameter("postId"));
-                oldImageKey = newsDAO.imageKeyForAuthor(postId, user.getUserId());
-                if (oldImageKey == null) {
-                    if (newImage != null) NewsImageStorage.delete(newImage.getKey());
-                    response.sendError(HttpServletResponse.SC_NOT_FOUND); return;
-                }
-                boolean updated = newsDAO.resubmitRejected(postId, user.getUserId(), title, summary, content,
-                        newImage == null ? null : newImage.getKey(),
-                        newImage == null ? null : newImage.getContentType(),
-                        newImage == null ? null : newImage.getOriginalFilename());
-                if (!updated) {
-                    if (newImage != null) NewsImageStorage.delete(newImage.getKey());
-                    redirectError(request, response, "stale"); return;
-                }
-                if (newImage != null) NewsImageStorage.delete(oldImageKey);
-                response.sendRedirect(request.getContextPath() + "/staff/news?updated=1");
-                return;
-            }
-            if (!"create".equals(action) || newImage == null) {
-                if (newImage != null) NewsImageStorage.delete(newImage.getKey());
-                redirectError(request, response, "image"); return;
-            }
-            int id = newsDAO.create(user.getUserId(), title, summary, content,
-                    newImage.getKey(), newImage.getContentType(), newImage.getOriginalFilename());
-            if (id < 1) throw new SQLException("News insert did not return an id");
-            response.sendRedirect(request.getContextPath() + "/staff/news?submitted=1");
-        } catch (NumberFormatException ex) {
-            if (newImage != null) NewsImageStorage.delete(newImage.getKey());
-            response.sendError(HttpServletResponse.SC_BAD_REQUEST);
+            Part image = request.getPart("coverImage");
+            boolean created = newsService.submit(user.getUserId(), action, request.getParameter("postId"),
+                    title, summary, content, image);
+            String message = created ? "submitted" : "updated";
+            response.sendRedirect(request.getContextPath() + "/staff/news?" + message + "=1");
         } catch (IllegalArgumentException | IllegalStateException ex) {
-            if (newImage != null) NewsImageStorage.delete(newImage.getKey());
-            redirectError(request, response, "image");
+            if ("create".equals(action)) showFormError(request, response, ex.getMessage(), title, summary, content);
+            else response.sendRedirect(request.getContextPath() + "/staff/news?error=invalid");
+        } catch (IOException ex) {
+            getServletContext().log("Read staff news upload failed", ex);
+            if ("create".equals(action)) showFormError(request, response, "Không đọc được ảnh đã chọn. Vui lòng chọn lại tệp.", title, summary, content);
+            else response.sendRedirect(request.getContextPath() + "/staff/news?error=image");
         } catch (SQLException | ClassNotFoundException ex) {
-            if (newImage != null) NewsImageStorage.delete(newImage.getKey());
             getServletContext().log("Submit staff news failed", ex);
-            redirectError(request, response, "db");
+            if ("create".equals(action)) showFormError(request, response, "Chưa lưu được bài viết do lỗi hệ thống. Vui lòng thử lại.", title, summary, content);
+            else response.sendRedirect(request.getContextPath() + "/staff/news?error=db");
         }
-    }
-
-    private static void redirectError(HttpServletRequest request, HttpServletResponse response, String error) throws IOException {
-        response.sendRedirect(request.getContextPath() + "/staff/news?error=" + error);
     }
 
     private static String trim(String value) { return value == null ? "" : value.trim(); }
+
+    private void showFormError(HttpServletRequest request, HttpServletResponse response,
+            String message, String title, String summary, String content) throws ServletException, IOException {
+        request.setAttribute("errorMessage", message);
+        request.setAttribute("titleValue", title);
+        request.setAttribute("summaryValue", summary);
+        request.setAttribute("contentValue", content);
+        request.setAttribute("activeMenu", "staff-news");
+        request.getRequestDispatcher("/WEB-INF/views/staff/news-create.jsp").forward(request, response);
+    }
+
 }

@@ -36,10 +36,15 @@ public class FamilyRequest {
     private String managerName;
     private String doctorName;
     private String assignedStaffName;
+    private Integer patientDoctorId;
+    private String patientDoctorName;
+    private Integer patientCaregiverId;
+    private String patientCaregiverName;
 
     // Parsed stay type, expected departure date, room/bed, CCCD & address (stored cleanly inside content)
     private String stayType = "LONG_TERM"; // LONG_TERM or SHORT_TERM
     private Date expectedDepartureDate;
+    private String roomPreference;
     private Integer preferredBedId;
     private String preferredBedLabel;
     private String idCardNo;
@@ -145,6 +150,7 @@ public class FamilyRequest {
     private void parseStayMetadata(String raw) {
         this.stayType = "LONG_TERM";
         this.expectedDepartureDate = null;
+        this.roomPreference = null;
         this.preferredBedId = null;
         this.preferredBedLabel = null;
         this.idCardNo = null;
@@ -176,6 +182,11 @@ public class FamilyRequest {
                     } catch (IllegalArgumentException ignored) {
                         // ignore invalid
                     }
+                }
+            } else if (p.startsWith("Nhu cầu phòng:")) {
+                String val = p.substring("Nhu cầu phòng:".length()).trim();
+                if (!val.isEmpty()) {
+                    this.roomPreference = val;
                 }
             } else if (p.startsWith("Giường mong muốn:")) {
                 String val = p.substring("Giường mong muốn:".length()).trim();
@@ -221,6 +232,27 @@ public class FamilyRequest {
 
     public Date getExpectedDepartureDate() {
         return expectedDepartureDate;
+    }
+
+    public String getRoomPreference() {
+        return roomPreference;
+    }
+
+    /** Kiểm tra phòng có sức chứa bedRoomCapacity có khớp với nhu cầu phòng gia đình đã chọn hay không. */
+    public boolean matchesRoomPreference(int bedRoomCapacity) {
+        if (roomPreference == null || bedRoomCapacity <= 0) {
+            return false;
+        }
+        if (roomPreference.contains("đơn")) {
+            return bedRoomCapacity == 1;
+        }
+        if (roomPreference.contains("2 giường")) {
+            return bedRoomCapacity == 2;
+        }
+        if (roomPreference.contains("tiêu chuẩn")) {
+            return bedRoomCapacity >= 3;
+        }
+        return false;
     }
 
     public Integer getPreferredBedId() {
@@ -269,6 +301,14 @@ public class FamilyRequest {
 
     public String getCapacityNote() {
         return capacityNote;
+    }
+
+    /** Ghi chú phản hồi của Điều dưỡng/Caregiver cho các yêu cầu không phải ADMISSION. */
+    public String getStaffReplyNote() {
+        if ("ADMISSION".equals(requestType) || capacityNote == null || capacityNote.trim().isEmpty()) {
+            return null;
+        }
+        return capacityNote.trim();
     }
 
     public void setCapacityNote(String capacityNote) {
@@ -496,6 +536,38 @@ public class FamilyRequest {
 
     public void setLinkedPatientName(String linkedPatientName) {
         this.linkedPatientName = linkedPatientName;
+    }
+
+    public Integer getPatientDoctorId() {
+        return patientDoctorId;
+    }
+
+    public void setPatientDoctorId(Integer patientDoctorId) {
+        this.patientDoctorId = patientDoctorId;
+    }
+
+    public String getPatientDoctorName() {
+        return patientDoctorName;
+    }
+
+    public void setPatientDoctorName(String patientDoctorName) {
+        this.patientDoctorName = patientDoctorName;
+    }
+
+    public Integer getPatientCaregiverId() {
+        return patientCaregiverId;
+    }
+
+    public void setPatientCaregiverId(Integer patientCaregiverId) {
+        this.patientCaregiverId = patientCaregiverId;
+    }
+
+    public String getPatientCaregiverName() {
+        return patientCaregiverName;
+    }
+
+    public void setPatientCaregiverName(String patientCaregiverName) {
+        this.patientCaregiverName = patientCaregiverName;
     }
 
     public String getManagerName() {

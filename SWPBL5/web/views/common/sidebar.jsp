@@ -215,6 +215,13 @@
                             </a>
                         </li>
                         <li>
+                            <a href="${pageContext.request.contextPath}/care/family-requests"
+                               class="dscc-sidebar-link ${param.activeMenu == 'care-family-requests' ? 'active' : ''}">
+                                <i class="bi bi-chat-left-heart-fill"></i>
+                                <span>Yêu cầu gia đình</span>
+                            </a>
+                        </li>
+                        <li>
                             <a href="${pageContext.request.contextPath}/staff/news"
                                class="dscc-sidebar-link ${param.activeMenu == 'staff-news' ? 'active' : ''}">
                                 <i class="bi bi-pencil-square"></i>
@@ -275,6 +282,13 @@
                                class="dscc-sidebar-link ${param.activeMenu == 'staff-schedule' ? 'active' : ''}">
                                 <i class="bi bi-calendar-week"></i>
                                 <span>Lịch trực &amp; Đổi ca</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="${pageContext.request.contextPath}/care/family-requests"
+                               class="dscc-sidebar-link ${param.activeMenu == 'care-family-requests' ? 'active' : ''}">
+                                <i class="bi bi-chat-left-heart-fill"></i>
+                                <span>Yêu cầu gia đình</span>
                             </a>
                         </li>
                         <li>

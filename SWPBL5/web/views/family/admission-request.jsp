@@ -182,23 +182,18 @@
                                     </div>
 
                                     <div class="col-md-6">
-                                        <label for="preferredBedSelect" class="form-label fw-semibold">
-                                            Chọn phòng / giường còn trống
+                                        <label for="roomPreferenceSelect" class="form-label fw-semibold">
+                                            Nhu cầu phòng dự kiến
                                         </label>
-                                        <select id="preferredBedSelect" name="preferredBedId" class="form-select">
-                                            <option value="">-- Để Quản lý sắp xếp phù hợp --</option>
-                                            <c:forEach var="b" items="${availableBeds}">
-                                                <option value="${b.id}" ${param.preferredBedId == b.id ? 'selected' : ''}>
-                                                    <c:out value="${b.label}" />
+                                        <select id="roomPreferenceSelect" name="roomPreference" class="form-select">
+                                            <option value="">-- Để Quản lý tư vấn &amp; sắp xếp phù hợp --</option>
+                                            <c:forEach var="opt" items="${roomPreferenceOptions}">
+                                                <option value="${opt.code}" ${param.roomPreference == opt.code ? 'selected' : ''}>
+                                                    <c:out value="${opt.label}" />
                                                 </option>
                                             </c:forEach>
                                         </select>
-                                        <div class="form-text">
-                                            <c:choose>
-                                                <c:when test="${empty availableBeds}">Hiện các giường đều đã có người ở; Quản lý sẽ sắp xếp khi có chỗ trống.</c:when>
-                                                <c:otherwise>Chọn phòng/giường đang trống nếu muốn đặt trước.</c:otherwise>
-                                            </c:choose>
-                                        </div>
+                                        <div class="form-text">Quản lý sẽ căn cứ vào nhu cầu này để tư vấn và phân phòng cụ thể.</div>
                                     </div>
 
                                     <div class="col-md-6">

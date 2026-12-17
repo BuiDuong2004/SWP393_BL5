@@ -3,6 +3,7 @@ package common;
 import jakarta.servlet.http.Part;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -25,28 +26,30 @@ public final class NewsImageStorage {
         String ext = original.substring(dot + 1).toLowerCase(Locale.ROOT);
         String contentType = detect(part, ext);
         String key = "news/" + UUID.randomUUID().toString() + "." + ext;
-        Path base = root();
-        Path target = base.resolve(key).normalize();
-        if (!target.startsWith(base)) throw new IllegalArgumentException("Đường dẫn ảnh không hợp lệ.");
-        Files.createDirectories(target.getParent());
-        try (InputStream in = part.getInputStream()) { Files.copy(in, target); }
-        if (Files.size(target) < 1 || Files.size(target) > MAX_IMAGE_BYTES) {
-            Files.deleteIfExists(target);
-            throw new IllegalArgumentException("Kích thước ảnh không hợp lệ.");
-        }
+        byte[] data;
+        try (InputStream in = part.getInputStream()) { data = in.readNBytes((int) MAX_IMAGE_BYTES + 1); }
+        if (data.length < 1 || data.length > MAX_IMAGE_BYTES) throw new IllegalArgumentException("Kích thước ảnh không hợp lệ.");
+        GoogleDriveSyncStorage.put(key, data, contentType, original);
         return new StoredImage(key, contentType, original);
     }
 
-    public static Path resolve(String key) throws IOException {
+    public static void copyTo(String key, OutputStream output) throws IOException {
         if (key == null || !key.matches(KEY_PATTERN)) throw new IOException("Invalid news image key");
-        Path base = root();
-        Path file = base.resolve(key).normalize();
-        return file.startsWith(base) && Files.isRegularFile(file) ? file : null;
+        byte[] data = GoogleDriveSyncStorage.get(key);
+        if (data == null) {
+            Path legacy = root().resolve(key).normalize();
+            if (!legacy.startsWith(root()) || !Files.isRegularFile(legacy)) throw new IOException("Không tìm thấy ảnh trên cloud.");
+            data = Files.readAllBytes(legacy);
+            GoogleDriveSyncStorage.put(key, data, Files.probeContentType(legacy), legacy.getFileName().toString());
+            Files.deleteIfExists(legacy);
+        }
+        output.write(data);
     }
 
     public static void delete(String key) {
-        try { Path file = resolve(key); if (file != null) Files.deleteIfExists(file); }
-        catch (IOException ignored) { }
+        if (key == null || !key.matches(KEY_PATTERN)) return;
+        try { GoogleDriveSyncStorage.delete(key); } catch (IOException ignored) { }
+        try { Files.deleteIfExists(root().resolve(key).normalize()); } catch (IOException ignored) { }
     }
 
     private static Path root() {

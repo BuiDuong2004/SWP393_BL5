@@ -81,7 +81,7 @@ public class FamilyRequestController extends HttpServlet {
         String desiredAdmitDate = request.getParameter("desiredAdmitDate");
         String stayType = request.getParameter("stayType");
         String expectedDepartureDate = request.getParameter("expectedDepartureDate");
-        Integer preferredBedId = parseOptionalInt(request.getParameter("preferredBedId"));
+        String roomPreference = request.getParameter("roomPreference");
         String title = request.getParameter("title");
         String content = request.getParameter("content");
 
@@ -91,7 +91,7 @@ public class FamilyRequestController extends HttpServlet {
                     currentUser.getUserId(), requestType, patientId,
                     patientName, patientDob, patientGender, idCardNo, address,
                     desiredAdmitDate, stayType, expectedDepartureDate,
-                    preferredBedId, title, content, pdfPart
+                    roomPreference, title, content, pdfPart
             );
             response.sendRedirect(response.encodeRedirectURL(
                     request.getContextPath() + "/care/care-requests?msg=submitted&reqId=" + createdId));
@@ -131,7 +131,7 @@ public class FamilyRequestController extends HttpServlet {
                         request.getParameter("desiredAdmitDate"),
                         request.getParameter("stayType"),
                         request.getParameter("expectedDepartureDate"),
-                        parseOptionalInt(request.getParameter("preferredBedId")),
+                        request.getParameter("roomPreference"),
                         request.getParameter("title"),
                         request.getParameter("content"),
                         pdfPart
@@ -160,7 +160,7 @@ public class FamilyRequestController extends HttpServlet {
         try {
             return request.getPart(name);
         } catch (IllegalStateException e) {
-            throw new IllegalArgumentException("File bệnh án PDF quá lớn (tối đa 10MB).");
+            throw new IllegalArgumentException("File bệnh án (.docx) quá lớn (tối đa 10MB).");
         }
     }
 
@@ -177,11 +177,7 @@ public class FamilyRequestController extends HttpServlet {
 
     private void prepareAdmissionForm(HttpServletRequest request) {
         request.setAttribute("todayDate", LocalDate.now().toString());
-        try {
-            request.setAttribute("availableBeds", service.getAvailableBeds());
-        } catch (SQLException | ClassNotFoundException e) {
-            getServletContext().log("Load available beds failed", e);
-        }
+        request.setAttribute("roomPreferenceOptions", service.getRoomPreferenceOptions());
     }
 
     private void prepareCareRequestForm(HttpServletRequest request, int familyUserId, String defaultType) {
@@ -209,7 +205,7 @@ public class FamilyRequestController extends HttpServlet {
         try {
             request.setAttribute("myRequests", service.getFamilyRequests(familyUserId, typeFilter, statusFilter, fromDate, toDate));
             request.setAttribute("linkedPatients", service.getActiveLinkedPatientsForFamily(familyUserId));
-            request.setAttribute("availableBeds", service.getAvailableBeds());
+            request.setAttribute("roomPreferenceOptions", service.getRoomPreferenceOptions());
         } catch (IllegalArgumentException e) {
             request.setAttribute("error", e.getMessage());
             try {

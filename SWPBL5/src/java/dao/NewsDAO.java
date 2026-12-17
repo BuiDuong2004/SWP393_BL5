@@ -32,6 +32,21 @@ public class NewsDAO {
         return query(BASE_SELECT + "WHERE n.author_user_id = ? ORDER BY n.created_at DESC, n.post_id DESC", authorId);
     }
 
+    public Map<String, Integer> statusCountsForAuthor(int authorId) throws SQLException, ClassNotFoundException {
+        Map<String, Integer> counts = new LinkedHashMap<>();
+        counts.put("PENDING", 0);
+        counts.put("PUBLISHED", 0);
+        counts.put("REJECTED", 0);
+        try (Connection c = DBContext.getConnection();
+                PreparedStatement ps = c.prepareStatement("SELECT status, COUNT(*) AS total FROM news_posts WHERE author_user_id = ? GROUP BY status")) {
+            ps.setInt(1, authorId);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) counts.put(rs.getString("status"), rs.getInt("total"));
+            }
+        }
+        return counts;
+    }
+
     public List<Map<String, Object>> findForManager(String status, String keyword, int limit, int offset)
             throws SQLException, ClassNotFoundException {
         String sql = BASE_SELECT + "WHERE (? = 'ALL' OR n.status = ?) "
@@ -97,6 +112,19 @@ public class NewsDAO {
                 + "WHERE post_id = ? AND status = 'PENDING'";
         try (Connection c = DBContext.getConnection(); PreparedStatement ps = c.prepareStatement(sql)) {
             ps.setString(1, next); ps.setInt(2, reviewerId); ps.setString(3, note); ps.setString(4, next); ps.setInt(5, postId);
+            return ps.executeUpdate() == 1;
+        }
+    }
+
+    /** Gỡ một bài đã xuất bản khỏi trang công khai; lưu lý do để tác giả biết cách chỉnh sửa. */
+    public boolean unpublish(int postId, int reviewerId, String note)
+            throws SQLException, ClassNotFoundException {
+        String sql = "UPDATE news_posts SET status = 'REJECTED', reviewer_user_id = ?, review_note = ?, "
+                + "reviewed_at = NOW(), published_at = NULL WHERE post_id = ? AND status = 'PUBLISHED'";
+        try (Connection c = DBContext.getConnection(); PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setInt(1, reviewerId);
+            ps.setString(2, note);
+            ps.setInt(3, postId);
             return ps.executeUpdate() == 1;
         }
     }

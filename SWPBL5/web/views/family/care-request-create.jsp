@@ -76,7 +76,7 @@
                                             <option id="patientEmptyOption" value="">-- Chọn người thân --</option>
                                             <c:forEach var="lp" items="${linkedPatients}">
                                                 <option value="${lp.id}" ${param.patientId == lp.id ? 'selected' : ''}>
-                                                    <c:out value="${lp.patientCode}" /> - <c:out value="${lp.fullName}" /> (<c:out value="${lp.relationship}" />)
+                                                    <c:out value="${lp.fullName}" /> (<c:out value="${lp.relationship}" />)
                                                 </option>
                                             </c:forEach>
                                         </select>
