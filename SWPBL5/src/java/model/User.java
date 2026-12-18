@@ -9,6 +9,7 @@ package model;
  * @author ADMIN
  */
 import java.sql.Timestamp;
+import java.util.Locale;
 
 public class User {
 
@@ -88,7 +89,7 @@ public class User {
     }
 
     public void setRoleName(String roleName) {
-        this.roleName = roleName;
+        this.roleName = roleName == null ? null : roleName.trim().toUpperCase(Locale.ROOT);
     }
 
     public String getStatus() {
@@ -98,6 +99,7 @@ public class User {
     public void setStatus(String status) {
         this.status = status;
     }
+
 
     public Timestamp getCreatedAt() {
         return createdAt;

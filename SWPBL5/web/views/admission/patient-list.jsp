@@ -121,7 +121,7 @@
                                                     <div>BS: <c:out value="${pt.doctorName}" /></div>
                                                 </c:if>
                                                 <c:if test="${not empty pt.caregiverName}">
-                                                    <div>CS: <c:out value="${pt.caregiverName}" /></div>
+                                                    <div>ĐD: <c:out value="${pt.caregiverName}" /></div>
                                                 </c:if>
                                                 <c:choose>
                                                     <c:when test="${not empty pt.primaryFamilySummary}">

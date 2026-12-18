@@ -1,4 +1,5 @@
 <%@ page pageEncoding="UTF-8" %>
+<%-- Các input ẩn dùng chung cho mọi form POST: xác thực CSRF token và lưu màn hình hiện tại để PRG redirect quay lại đúng chỗ --%>
 <input type="hidden" name="csrfToken" value="${sessionScope.facilityToken}">
 <input type="hidden" name="returnView" value="${facilityView}">
 <input type="hidden" name="returnRoomId" value="${selectedRoomId}">

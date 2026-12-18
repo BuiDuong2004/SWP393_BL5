@@ -1,0 +1,77 @@
+package controller.manager;
+
+import jakarta.servlet.ServletException;
+import jakarta.servlet.annotation.WebServlet;
+import jakarta.servlet.http.*;
+import java.io.IOException;
+import java.sql.SQLException;
+import java.util.*;
+import model.Activity;
+import model.User;
+import service.ActivityService;
+
+@WebServlet(name="ActivityController",urlPatterns={"/manager/activities","/manager/activities/create","/manager/activities/edit","/manager/activities/cancel"})
+public class ActivityController extends HttpServlet {
+    private final ActivityService service=new ActivityService();
+    private static final String BASE="/manager/activities";
+    private static final String LIST="/WEB-INF/views/flow5/activityList.jsp";
+    private static final String FORM="/WEB-INF/views/flow5/activityForm.jsp";
+    private User authorize(HttpServletRequest req,HttpServletResponse resp) throws IOException,SQLException,ClassNotFoundException {
+        HttpSession session=req.getSession(false);
+        User u=session==null?null:(User)session.getAttribute("currentUser");
+        if(u==null){resp.sendRedirect(req.getContextPath()+"/login");return null;}
+        if(!"MANAGER".equals(u.getRoleName()) || !service.isActiveManager(u.getUserId())){resp.sendError(403);return null;}
+        synchronized(session){if(session.getAttribute("activityCsrf")==null)session.setAttribute("activityCsrf",UUID.randomUUID().toString());}
+        return u;
+    }
+    private String val(HttpServletRequest req,String key){String s=req.getParameter(key);return s==null?"":s.trim();}
+    private int number(HttpServletRequest req,String key){try{return Integer.parseInt(val(req,key));}catch(NumberFormatException e){return 0;}}
+    private void options(HttpServletRequest req){req.setAttribute("types",ActivityService.TYPES);req.setAttribute("statuses",ActivityService.STATUSES);}
+    private void form(HttpServletRequest req,HttpServletResponse resp,Activity a) throws ServletException,IOException,SQLException,ClassNotFoundException {
+        options(req);req.setAttribute("activity",a);req.setAttribute("rooms",service.rooms());req.setAttribute("caregivers",service.caregivers());
+        req.getRequestDispatcher(FORM).forward(req,resp);
+    }
+    @Override protected void doGet(HttpServletRequest req,HttpServletResponse resp)throws ServletException,IOException{
+        req.setCharacterEncoding("UTF-8");
+        try {
+            if(authorize(req,resp)==null)return;
+            String path=req.getServletPath();
+            if((BASE+"/create").equals(path)){Activity a=new Activity();a.setMaxParticipants(10);a.setActivityType("MUSIC");form(req,resp,a);return;}
+            if((BASE+"/edit").equals(path)){
+                Activity a=service.findById(number(req,"id")); if(a==null){resp.sendError(404);return;}
+                if(!"PLANNED".equals(a.getStatus())){resp.sendError(409,"Only planned activities can be edited");return;}form(req,resp,a);return;
+            }
+            if(!BASE.equals(path)){resp.sendError(405);return;}
+            options(req);
+            String q=val(req,"q"),type=val(req,"type"),status=val(req,"status");
+            if(q.length()>200)q=q.substring(0,200);
+            if(!ActivityService.TYPES.contains(type))type="";if(!ActivityService.STATUSES.contains(status))status="";
+            List<Activity> all=service.findAll(q,type,status);int size=10;int pages=Math.max(1,(all.size()+size-1)/size);int page=Math.min(pages,Math.max(1,number(req,"page")));
+            req.setAttribute("activities",all.subList((page-1)*size,Math.min(page*size,all.size())));
+            req.setAttribute("total",all.size());req.setAttribute("pageNo",page);req.setAttribute("pageCount",pages);req.setAttribute("q",q);req.setAttribute("type",type);req.setAttribute("status",status);
+            req.setAttribute("planned",all.stream().filter(a->"PLANNED".equals(a.getStatus())).count());
+            req.setAttribute("ongoing",all.stream().filter(a->"ONGOING".equals(a.getStatus())).count());
+            req.setAttribute("done",all.stream().filter(a->"DONE".equals(a.getStatus())).count());
+            req.setAttribute("flash",req.getSession().getAttribute("activityFlash"));req.getSession().removeAttribute("activityFlash");
+            req.getRequestDispatcher(LIST).forward(req,resp);
+        }catch(SQLException|ClassNotFoundException e){getServletContext().log("Activity GET failed",e);resp.sendError(500,"Cannot access activity database. Check schema and connection.");}
+    }
+    @Override protected void doPost(HttpServletRequest req,HttpServletResponse resp)throws ServletException,IOException{
+        req.setCharacterEncoding("UTF-8");
+        try {
+            User u=authorize(req,resp);if(u==null)return;
+            if(!Objects.equals(req.getSession().getAttribute("activityCsrf"),req.getParameter("csrf"))){resp.sendError(403);return;}
+            String path=req.getServletPath();
+            if((BASE+"/cancel").equals(path)){
+                try{service.cancel(number(req,"id"),u.getUserId());req.getSession().setAttribute("activityFlash","Đã hủy hoạt động.");}
+                catch(IllegalArgumentException ex){req.getSession().setAttribute("activityFlash",ex.getMessage());}
+                resp.sendRedirect(req.getContextPath()+BASE);return;
+            }
+            boolean edit=(BASE+"/edit").equals(path);if(!edit && !(BASE+"/create").equals(path)){resp.sendError(405);return;}
+            Activity a=new Activity();a.setId(edit?number(req,"id"):0);if(edit && a.getId()<=0){resp.sendError(400);return;}
+            a.setTitle(val(req,"title"));a.setActivityType(val(req,"activityType"));a.setDescription(val(req,"description"));a.setRoomId(number(req,"roomId"));a.setCaregiverId(number(req,"caregiverId"));a.setStartTime(val(req,"startTime"));a.setEndTime(val(req,"endTime"));a.setMaxParticipants(number(req,"maxParticipants"));
+            try{service.save(a,u.getUserId());req.getSession().setAttribute("activityFlash",edit?"Cập nhật hoạt động thành công.":"Tạo hoạt động thành công.");resp.sendRedirect(req.getContextPath()+BASE);}
+            catch(IllegalArgumentException ex){req.setAttribute("error",ex.getMessage());resp.setStatus(400);form(req,resp,a);}
+        }catch(SQLException|ClassNotFoundException e){getServletContext().log("Activity POST failed",e);resp.sendError(500,"Cannot save activity. Check database or retry.");}
+    }
+}

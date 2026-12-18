@@ -77,17 +77,17 @@
                                                    data-hidden-id="patientDobInput"
                                                    data-picker-id="patientDobPicker"
                                                    data-error-id="patientDobError"
-                                                   data-min="1900-01-01" data-max="${todayDate}"
+                                                   data-min="1900-01-01" data-max="${maxBirthDate}"
                                                    data-min-msg="Ngày sinh không được dưới năm 1900 (từ 01/01/1900 trở đi)."
-                                                   data-max-msg="Ngày sinh không được lớn hơn ngày hiện tại."
+                                                   data-max-msg="Bệnh nhân phải từ 18 tuổi trở lên."
                                                    data-required="true">
                                             <button type="button" class="btn btn-outline-secondary dscc-date-btn" tabindex="-1" title="Chọn từ lịch">
                                                 <i class="bi bi-calendar3"></i>
                                             </button>
                                             <input type="date" id="patientDobPicker" class="visually-hidden"
-                                                   min="1900-01-01" max="${todayDate}" tabindex="-1" aria-hidden="true">
+                                                   min="1900-01-01" max="${maxBirthDate}" tabindex="-1" aria-hidden="true">
                                             <div id="patientDobError" class="invalid-feedback">
-                                                Ngày sinh phải từ 01/01/1900 đến hôm nay.
+                                                Ngày sinh phải từ 01/01/1900 (bệnh nhân từ 18 tuổi trở lên).
                                             </div>
                                         </div>
                                         <input type="hidden" id="patientDobInput" name="patientDob"
@@ -105,7 +105,8 @@
                                     <div class="col-md-4">
                                         <label for="patientIdCardInput" class="form-label fw-semibold">Số CCCD (12 số) <span class="text-danger">*</span></label>
                                         <input type="text" id="patientIdCardInput" name="idCardNo" class="form-control"
-                                               maxlength="12" pattern="\d{12}" inputmode="numeric" required
+                                               minlength="12" maxlength="12" pattern="\d{12}" inputmode="numeric"
+                                               title="Số CCCD phải gồm đúng 12 chữ số" required
                                                value="<c:out value='${param.idCardNo}' />" placeholder="Ví dụ: 001050123456">
                                     </div>
                                     <div class="col-md-8">
@@ -153,7 +154,7 @@
 
                                     <div class="col-md-4">
                                         <label for="expectedDepartureDisplay" class="form-label fw-semibold">
-                                            Ngày dự kiến đón về / rời viện <span id="departureReqMark" class="text-danger d-none">*</span>
+                                            Ngày dự kiến đón về <span id="departureReqMark" class="text-danger d-none">*</span>
                                         </label>
                                         <div class="input-group has-validation">
                                             <input type="text" id="expectedDepartureDisplay" class="form-control dscc-date-text"
@@ -179,39 +180,35 @@
                                         </div>
                                         <input type="hidden" id="expectedDepartureInput" name="expectedDepartureDate"
                                                value="<c:out value='${param.expectedDepartureDate}' />">
-                                        <div class="form-text">Tùy chọn nếu ở lâu dài; bắt buộc nhập nếu gửi ngắn ngày.</div>
                                     </div>
 
                                     <div class="col-md-6">
-                                        <label for="preferredBedSelect" class="form-label fw-semibold">
-                                            Chọn phòng / giường còn trống
+                                        <label for="roomPreferenceSelect" class="form-label fw-semibold">
+                                            Nhu cầu phòng dự kiến
                                         </label>
-                                        <select id="preferredBedSelect" name="preferredBedId" class="form-select">
-                                            <option value="">-- Để Quản lý sắp xếp phù hợp --</option>
-                                            <c:forEach var="b" items="${availableBeds}">
-                                                <option value="${b.id}" ${param.preferredBedId == b.id ? 'selected' : ''}>
-                                                    <c:out value="${b.label}" />
+                                        <select id="roomPreferenceSelect" name="roomPreference" class="form-select">
+                                            <option value="">-- Vui lòng chọn --</option>
+                                            <c:forEach var="opt" items="${roomPreferenceOptions}">
+                                                <option value="${opt.code}" ${param.roomPreference == opt.code ? 'selected' : ''}>
+                                                    <c:out value="${opt.label}" />
                                                 </option>
                                             </c:forEach>
                                         </select>
-                                        <div class="form-text">
-                                            <c:choose>
-                                                <c:when test="${empty availableBeds}">Hiện các giường đều đã có người ở; Quản lý sẽ sắp xếp khi có chỗ trống.</c:when>
-                                                <c:otherwise>Chọn phòng/giường đang trống nếu muốn đặt trước (Quản lý sẽ duyệt khi tiếp nhận).</c:otherwise>
-                                            </c:choose>
-                                        </div>
                                     </div>
 
                                     <div class="col-md-6">
-                                        <label for="medicalFileInput" class="form-label fw-semibold">
-                                            Upload hồ sơ bệnh án đính kèm (PDF, tối đa 10MB)
+                                        <label for="medicalFile" class="form-label fw-semibold">
+                                            Upload hồ sơ bệnh án đính kèm (File .docx)
                                         </label>
-                                        <input type="file" name="medicalFile" id="medicalFile"
+                                        <input type="file" name="medicalFile" id="medicalFile" class="form-control dscc-docx-autofill"
+                                               data-check-url="${pageContext.request.contextPath}/care/check-exam-file"
                                                accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document">
-                                        <div id="medicalFileError" class="invalid-feedback">
-                                            Chỉ chấp nhận file .pdf dung lượng nhỏ hơn 10MB.
+                                        <div id="medicalFileSuccess" class="form-text text-success d-none dscc-docx-ok">
+                                            <i class="bi bi-check-circle-fill me-1"></i>Đã đọc bệnh án (.docx) và tự động điền thông tin. Vui lòng kiểm tra lại trước khi gửi.
                                         </div>
-                                        <div class="form-text">Đính kèm kết quả khám/bệnh án cũ dạng PDF (&lt; 10MB) nếu có để Bác sĩ tham khảo.</div>
+                                        <div id="medicalFileError" class="invalid-feedback dscc-docx-error">
+                                            Chỉ chấp nhận file Word (.docx) đúng biểu mẫu, dung lượng nhỏ hơn 10MB.
+                                        </div>
                                     </div>
                                 </div>
                             </div>
@@ -288,34 +285,3 @@
 
 <script src="${pageContext.request.contextPath}/assets/js/dscc-date.js"></script>
 <jsp:include page="/views/common/footer.jsp" />
-<script>
-(function () {
-  var input = document.getElementById('medicalFile');
-  var err = document.getElementById('medicalFileError');
-  if (!input || !err) return;
-  var checking = false;
-  function fail(msg) {
-    err.textContent = msg; err.style.display = 'block'; err.style.color = '#dc3545';
-    input.value = '';
-  }
-  input.addEventListener('change', function () {
-    err.textContent = '';
-    if (!input.files.length) return;
-    var fd = new FormData();
-    fd.append('medicalFile', input.files[0]);
-    checking = true;
-    fetch('${pageContext.request.contextPath}/care/check-exam-file',
-          {method: 'POST', body: fd, credentials: 'same-origin'})
-      .then(function (r) {
-        if (!r.ok) throw new Error('http ' + r.status);
-        return r.json();
-      })
-      .then(function (j) { if (!j.ok) fail(j.message); })
-      .catch(function () { fail('Không kiểm tra được file lúc này, vui lòng thử lại.'); })
-      .finally(function () { checking = false; });
-  });
-  input.form.addEventListener('submit', function (e) {
-    if (checking) { e.preventDefault(); err.textContent = 'Đang kiểm tra file, vui lòng đợi...'; }
-  });
-})();
-</script>

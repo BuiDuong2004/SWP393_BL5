@@ -24,6 +24,30 @@
 .facility-modal-form .modal-body { overflow-y: auto; }
 .facility-modal-form .modal-footer { flex-shrink: 0; }
 .facility-workspace [hidden] { display: none !important; }
+.occupancy-grid { display: grid; grid-template-columns: 320px 1fr; gap: 1rem; }
+.occupancy-donut-wrap { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 1.25rem; }
+.occupancy-donut {
+    --occ: 0%;
+    --avail: 0%;
+    width: 170px; height: 170px; border-radius: 50%;
+    background: conic-gradient(var(--bm-primary) 0 var(--occ), #22c55e var(--occ) var(--avail), #e2e8f0 var(--avail) 100%);
+    display: grid; place-items: center; position: relative;
+}
+.occupancy-donut::before {
+    content: ""; width: 118px; height: 118px; border-radius: 50%; background: #fff; position: absolute;
+}
+.occupancy-donut-center { position: relative; text-align: center; z-index: 1; }
+.occupancy-legend { display: flex; flex-wrap: wrap; gap: .75rem 1.25rem; justify-content: center; font-size: .82rem; margin-top: 1rem; }
+.occupancy-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: .35rem; }
+.occupancy-bar-list { display: flex; flex-direction: column; gap: .85rem; }
+.occupancy-bar-row { display: flex; flex-direction: column; gap: .3rem; }
+.occupancy-progress { height: 10px; border-radius: 999px; background: #e9f1ec; overflow: hidden; }
+.occupancy-progress-fill { height: 100%; background: var(--bm-primary); border-radius: 999px; transition: width .3s ease; }
+.occupancy-progress-fill.full { background: #198754; }
+.occupancy-progress-fill.inactive { background: #cbd5e1; }
+@media (max-width: 991px) {
+    .occupancy-grid { grid-template-columns: 1fr; }
+}
 @media (max-width: 767px) {
     .facility-room-summary { grid-template-columns: repeat(2, 1fr); }
     .facility-room-summary > div { padding: .85rem; }

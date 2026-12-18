@@ -25,6 +25,13 @@
                                 <span>Quản lý tài khoản</span>
                             </a>
                         </li>
+                        <li>
+                            <a href="${pageContext.request.contextPath}/admin/facility"
+                               class="dscc-sidebar-link ${param.activeMenu == 'admin-facility' ? 'active' : ''}">
+                                <i class="bi bi-building-gear"></i>
+                                <span>Cấu hình phòng &amp; giường</span>
+                            </a>
+                        </li>
                     </ul>
                 </c:when>
 
@@ -44,13 +51,6 @@
                                class="dscc-sidebar-link ${param.activeMenu == 'manager-admission' ? 'active' : ''}">
                                 <i class="bi bi-person-plus-fill"></i>
                                 <span>Tiếp nhận bệnh nhân</span>
-                            </a>
-                        </li>
-                        <li>
-                            <a href="${pageContext.request.contextPath}/manager/patients"
-                               class="dscc-sidebar-link ${param.activeMenu == 'manager-patients' ? 'active' : ''}">
-                                <i class="bi bi-person-lines-fill"></i>
-                                <span>Hồ sơ bệnh nhân</span>
                             </a>
                         </li>
                         <li>
@@ -102,6 +102,13 @@
                                 <span>Yêu cầu gia đình</span>
                             </a>
                         </li>
+                        <li>
+                            <a href="${pageContext.request.contextPath}/manager/news"
+                               class="dscc-sidebar-link ${param.activeMenu == 'manager-news' ? 'active' : ''}">
+                                <i class="bi bi-newspaper"></i>
+                                <span>Quản lý Tin tức</span>
+                            </a>
+                        </li>
                     </ul>
                 </c:when>
 
@@ -151,6 +158,13 @@
                                 <span>Tư vấn gia đình</span>
                             </a>
                         </li>
+                        <li>
+                            <a href="${pageContext.request.contextPath}/staff/schedule"
+                               class="dscc-sidebar-link ${param.activeMenu == 'staff-schedule' ? 'active' : ''}">
+                                <i class="bi bi-calendar-week"></i>
+                                <span>Lịch trực &amp; Xin đổi ca</span>
+                            </a>
+                        </li>
                     </ul>
                 </c:when>
 
@@ -191,6 +205,27 @@
                                class="dscc-sidebar-link ${param.activeMenu == 'nurse-incidents' ? 'active' : ''}">
                                 <i class="bi bi-exclamation-octagon-fill"></i>
                                 <span>Báo cáo sự cố</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="${pageContext.request.contextPath}/staff/schedule"
+                               class="dscc-sidebar-link ${param.activeMenu == 'staff-schedule' ? 'active' : ''}">
+                                <i class="bi bi-calendar-week"></i>
+                                <span>Lịch trực &amp; Xin đổi ca</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="${pageContext.request.contextPath}/care/family-requests"
+                               class="dscc-sidebar-link ${param.activeMenu == 'care-family-requests' ? 'active' : ''}">
+                                <i class="bi bi-chat-left-heart-fill"></i>
+                                <span>Yêu cầu gia đình</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="${pageContext.request.contextPath}/staff/news"
+                               class="dscc-sidebar-link ${param.activeMenu == 'staff-news' ? 'active' : ''}">
+                                <i class="bi bi-pencil-square"></i>
+                                <span>Chia sẻ Tin tức</span>
                             </a>
                         </li>
                     </ul>
@@ -242,6 +277,27 @@
                                 <span>Báo cáo sự cố</span>
                             </a>
                         </li>
+                        <li>
+                            <a href="${pageContext.request.contextPath}/staff/schedule"
+                               class="dscc-sidebar-link ${param.activeMenu == 'staff-schedule' ? 'active' : ''}">
+                                <i class="bi bi-calendar-week"></i>
+                                <span>Lịch trực &amp; Xin đổi ca</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="${pageContext.request.contextPath}/care/family-requests"
+                               class="dscc-sidebar-link ${param.activeMenu == 'care-family-requests' ? 'active' : ''}">
+                                <i class="bi bi-chat-left-heart-fill"></i>
+                                <span>Yêu cầu gia đình</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="${pageContext.request.contextPath}/staff/news"
+                               class="dscc-sidebar-link ${param.activeMenu == 'staff-news' ? 'active' : ''}">
+                                <i class="bi bi-pencil-square"></i>
+                                <span>Chia sẻ Tin tức</span>
+                            </a>
+                        </li>
                     </ul>
                 </c:when>
 
@@ -267,7 +323,7 @@
                             <a href="${pageContext.request.contextPath}/care/care-request"
                                class="dscc-sidebar-link ${param.activeMenu == 'family-care-request' ? 'active' : ''}">
                                 <i class="bi bi-chat-square-heart-fill"></i>
-                                <span>Gửi Care Request</span>
+                                <span>Gửi yêu cầu hỗ trợ</span>
                             </a>
                         </li>
                         <li>

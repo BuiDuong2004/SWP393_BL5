@@ -1,25 +1,39 @@
 package controller.admin;
 
-import jakarta.servlet.ServletException;
+import common.AuthGuard;
 import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
+import java.util.Map;
 import model.User;
 
 @WebServlet(name = "HomeController", urlPatterns = {"/home"})
 public class HomeController extends HttpServlet {
+    private static final Map<String, String> WORKSPACES = Map.of(
+            "ADMIN", "/admin/users",
+            "MANAGER", "/manager/dashboard",
+            "DOCTOR", "/doctor/patients",
+            "NURSE", "/care/my-tasks",
+            "CAREGIVER", "/care/my-tasks",
+            "FAMILY", "/care/family-portal");
+
     @Override
-    protected void doGet(HttpServletRequest request, HttpServletResponse response)
-            throws ServletException, IOException {
-        HttpSession session = request.getSession(false);
-        User currentUser = session == null ? null : (User) session.getAttribute("currentUser");
-        if (currentUser == null) {
-            response.sendRedirect(response.encodeRedirectURL(request.getContextPath() + "/login"));
+    protected void doGet(HttpServletRequest request, HttpServletResponse response) throws IOException {
+        User user = AuthGuard.requireRole(request, response);
+        if (user != null) redirectToWorkspace(user, request, response);
+    }
+
+    static void redirectToWorkspace(User user, HttpServletRequest request, HttpServletResponse response)
+            throws IOException {
+        String role = user.getRoleName();
+        String destination = role == null ? null : WORKSPACES.get(role);
+        if (destination == null) {
+            request.getSession().removeAttribute("currentUser");
+            response.sendError(HttpServletResponse.SC_FORBIDDEN, "Tài khoản chưa có vai trò hợp lệ.");
             return;
         }
-        request.getRequestDispatcher("/views/common/home.jsp").forward(request, response);
+        response.sendRedirect(response.encodeRedirectURL(request.getContextPath() + destination));
     }
 }

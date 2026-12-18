@@ -27,7 +27,7 @@ public class LoginController extends HttpServlet {
         HttpSession session = request.getSession(false);
         User currentUser = session == null ? null : (User) session.getAttribute("currentUser");
         if (currentUser != null) {
-            redirectByRole(currentUser, request, response);
+            HomeController.redirectToWorkspace(currentUser, request, response);
             return;
         }
         if ("1".equals(request.getParameter("logout"))) {
@@ -50,10 +50,8 @@ public class LoginController extends HttpServlet {
             User loggedInUser = authService.login(email, pass);
             // Lưu vào Session
             HttpSession session = request.getSession();
-            request.changeSessionId();
             session.setAttribute("currentUser", loggedInUser);
-
-            redirectByRole(loggedInUser, request, response);
+            HomeController.redirectToWorkspace(loggedInUser, request, response);
         } catch (IllegalArgumentException e) {
             request.setAttribute("error", e.getMessage());
             request.getRequestDispatcher("/views/admin/login.jsp").forward(request, response);
@@ -64,10 +62,4 @@ public class LoginController extends HttpServlet {
         }
     }
 
-    private void redirectByRole(User user, HttpServletRequest request, HttpServletResponse response)
-            throws IOException {
-        String destination = "ADMIN".equalsIgnoreCase(user.getRoleName()) ? "/admin/users"
-                : "MANAGER".equalsIgnoreCase(user.getRoleName()) ? "/manager/facility" : "/home";
-        response.sendRedirect(response.encodeRedirectURL(request.getContextPath() + destination));
-    }
 }

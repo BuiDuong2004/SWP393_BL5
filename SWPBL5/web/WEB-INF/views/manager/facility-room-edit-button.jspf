@@ -1,4 +1,5 @@
 <%@ page pageEncoding="UTF-8" %>
+<%-- Nút Sửa phòng dùng chung (tại danh sách phòng & chi tiết phòng): truyền sẵn thông tin phòng qua data-* để facility.js đổ vào #roomModal --%>
 <button type="button" class="btn btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#roomModal"
         data-room-id="${room.id}" data-room-code="<c:out value='${room.roomCode}' />" data-room-name="<c:out value='${room.name}' />"
         data-room-type="${room.roomType}" data-floor-no="${room.floorNo}" data-capacity="${room.capacity}"

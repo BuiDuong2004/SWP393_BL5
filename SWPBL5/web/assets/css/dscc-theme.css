@@ -23,7 +23,7 @@
     --bs-body-bg: #F4F8F5;
     --bs-body-color: #1E293B;
     --bs-border-color: #DCE4EC;
-    --bs-font-sans-serif: 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    --bs-font-sans-serif: 'Be Vietnam Pro', 'Segoe UI', Arial, Tahoma, sans-serif;
 }
 
 * {
@@ -31,7 +31,7 @@
 }
 
 body {
-    font-family: 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    font-family: 'Be Vietnam Pro', 'Segoe UI', Arial, Tahoma, sans-serif;
     font-size: 14px;
     background-color: var(--bm-bg);
     color: var(--bm-text);
@@ -525,6 +525,14 @@ body.dscc-auth-body.dscc-login-body {
 .dscc-login-info-note i { color: var(--bm-teal); font-size: 1.15rem; }
 .dscc-login-info-decoration { display: none; }
 
+.admin-user-avatar {
+    width: 42px;
+    height: 42px;
+    object-fit: cover;
+    border: 2px solid #D9E6DD;
+    border-radius: 50%;
+}
+
 /* ==========================================================================
    Public home page
    ========================================================================== */
@@ -938,7 +946,7 @@ body.dscc-public-home {
 }
 
 .dscc-date-filter {
-    width: 162px;
+    width: 178px;
 }
 
 .dscc-req-card {

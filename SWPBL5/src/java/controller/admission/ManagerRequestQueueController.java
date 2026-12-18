@@ -44,7 +44,7 @@ public class ManagerRequestQueueController extends HttpServlet {
             request.setAttribute("inProgressCount", summary[1]);
             request.setAttribute("resolvedCount", summary[2]);
             request.setAttribute("doctors", service.getDoctorOptions());
-            request.setAttribute("clinicalStaff", service.getAllClinicalStaffOptions());
+            request.setAttribute("clinicalStaff", service.getCareStaffOptions());
         } catch (SQLException | ClassNotFoundException e) {
             getServletContext().log("Load manager request queue failed", e);
             request.setAttribute("error", "Không thể tải hàng đợi yêu cầu gia đình.");

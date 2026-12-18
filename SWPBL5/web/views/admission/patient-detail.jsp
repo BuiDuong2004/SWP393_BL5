@@ -70,7 +70,7 @@
                             <div class="row g-3">
                                 <div class="col-md-6">
                                     <label class="form-label small fw-semibold">Họ và tên *</label>
-                                    <input type="text" name="fullName" class="form-control" required value="<c:out value='${patient.fullName}' />">
+                                    <input type="text" name="fullName" class="form-control" required maxlength="100" value="<c:out value='${patient.fullName}' />">
                                 </div>
                                 <div class="col-md-3">
                                     <label for="patientProfileDobDisplay" class="form-label small fw-semibold">Ngày sinh *</label>
@@ -81,16 +81,16 @@
                                                data-hidden-id="patientProfileDob"
                                                data-picker-id="patientProfileDobPicker"
                                                data-error-id="patientProfileDobError"
-                                               data-min="1900-01-01" data-max="${todayDate}"
+                                               data-min="1900-01-01" data-max="${maxBirthDate}"
                                                data-min-msg="Ngày sinh không được dưới năm 1900 (từ 01/01/1900 trở đi)."
-                                               data-max-msg="Ngày sinh không được lớn hơn ngày hiện tại."
+                                               data-max-msg="Bệnh nhân phải từ 18 tuổi trở lên."
                                                data-required="true">
                                         <button type="button" class="btn btn-outline-secondary dscc-date-btn" tabindex="-1" title="Chọn từ lịch">
                                             <i class="bi bi-calendar3"></i>
                                         </button>
                                         <input type="date" id="patientProfileDobPicker" class="visually-hidden"
-                                               min="1900-01-01" max="${todayDate}" tabindex="-1" aria-hidden="true">
-                                        <div id="patientProfileDobError" class="invalid-feedback">Ngày sinh phải từ 01/01/1900 đến hôm nay.</div>
+                                               min="1900-01-01" max="${maxBirthDate}" tabindex="-1" aria-hidden="true">
+                                        <div id="patientProfileDobError" class="invalid-feedback">Ngày sinh phải từ 01/01/1900 (bệnh nhân từ 18 tuổi trở lên).</div>
                                     </div>
                                     <input type="hidden" id="patientProfileDob" name="dateOfBirth" value="${patient.dateOfBirth}">
                                 </div>
@@ -104,12 +104,12 @@
                                 </div>
 
                                 <div class="col-md-4">
-                                    <label class="form-label small fw-semibold">CCCD / CMND</label>
-                                    <input type="text" name="idCardNo" class="form-control" maxlength="12" inputmode="numeric" value="<c:out value='${patient.idCardNo}' />" placeholder="12 chữ số">
+                                    <label class="form-label small fw-semibold">CCCD (12 số) *</label>
+                                    <input type="text" name="idCardNo" class="form-control" required minlength="12" maxlength="12" pattern="\d{12}" inputmode="numeric" title="Số CCCD phải gồm đúng 12 chữ số" value="<c:out value='${patient.idCardNo}' />" placeholder="12 chữ số">
                                 </div>
                                 <div class="col-md-8">
-                                    <label class="form-label small fw-semibold">Địa chỉ</label>
-                                    <input type="text" name="address" class="form-control" maxlength="255" value="<c:out value='${patient.address}' />" placeholder="Địa chỉ thường trú / liên hệ">
+                                    <label class="form-label small fw-semibold">Địa chỉ *</label>
+                                    <input type="text" name="address" class="form-control" required maxlength="255" value="<c:out value='${patient.address}' />" placeholder="Địa chỉ thường trú / liên hệ">
                                 </div>
 
                                 <div class="col-md-4">
@@ -177,7 +177,10 @@
                                                         <span class="badge bg-success-subtle text-success ms-1">Liên hệ chính</span>
                                                     </c:if>
                                                 </div>
-                                                <div class="text-muted"><c:out value="${fl.relationship}" /> &bull; <c:out value="${fl.familyEmail}" /></div>
+                                                <div class="text-muted">
+                                                    <c:out value="${fl.relationship}" /> &bull; <c:out value="${fl.familyEmail}" />
+                                                    <c:if test="${not empty fl.familyPhone}"> &bull; <c:out value="${fl.familyPhone}" /></c:if>
+                                                </div>
                                                 <div class="text-muted">Thông báo:
                                                     <span class="badge bg-light text-dark">
                                                         <c:choose>
@@ -218,7 +221,7 @@
                             </div>
                             <div class="row g-2 mb-2">
                                 <div class="col-6">
-                                    <input type="text" name="relationship" class="form-control form-control-sm" placeholder="Quan hệ (VD: Con trai)" required>
+                                    <input type="text" name="relationship" class="form-control form-control-sm" maxlength="50" placeholder="Quan hệ (VD: Con trai)" required>
                                 </div>
                                 <div class="col-6">
                                     <select name="notifyLevel" class="form-select form-select-sm">

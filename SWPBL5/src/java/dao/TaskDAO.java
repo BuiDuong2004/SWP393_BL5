@@ -2,6 +2,9 @@ package dao;
 
 import common.DBContext;
 import java.sql.*;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -9,13 +12,25 @@ import java.util.Map;
 
 public class TaskDAO {
 
+    private static final DateTimeFormatter SQL_DATETIME_FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+    private static final ZoneId VN_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
+
+    private static void bindParams(PreparedStatement ps, Object... params) throws SQLException {
+        for (int i = 0; i < params.length; i++) {
+            Object p = params[i];
+            // Gửi DATETIME dạng chuỗi local để serverTimezone=UTC trên DBContext không dịch lệch -7 giờ.
+            if (p instanceof Timestamp) {
+                p = ((Timestamp) p).toLocalDateTime().format(SQL_DATETIME_FMT);
+            }
+            ps.setObject(i + 1, p);
+        }
+    }
+
     // ---- hàm dùng chung: chạy SELECT, trả về danh sách dòng (key = tên cột) ----
     private static List<Map<String, Object>> query(String sql, Object... params)
             throws SQLException, ClassNotFoundException {
         try (Connection c = DBContext.getConnection(); PreparedStatement ps = c.prepareStatement(sql)) {
-            for (int i = 0; i < params.length; i++) {
-                ps.setObject(i + 1, params[i]);
-            }
+            bindParams(ps, params);
             try (ResultSet rs = ps.executeQuery()) {
                 ResultSetMetaData md = rs.getMetaData();
                 List<Map<String, Object>> rows = new ArrayList<>();
@@ -23,8 +38,8 @@ public class TaskDAO {
                     Map<String, Object> row = new LinkedHashMap<>();
                     for (int i = 1; i <= md.getColumnCount(); i++) {
                         Object v = rs.getObject(i);
-                        if (v instanceof java.time.LocalDateTime) { // JSP cần java.sql.Timestamp để định dạng ngày
-                            v = Timestamp.valueOf((java.time.LocalDateTime) v);
+                        if (v instanceof LocalDateTime) { // JSP cần java.sql.Timestamp để định dạng ngày
+                            v = Timestamp.valueOf((LocalDateTime) v);
                         }
                         row.put(md.getColumnLabel(i).toLowerCase(), v);
                     }
@@ -37,9 +52,7 @@ public class TaskDAO {
 
     private static int update(String sql, Object... params) throws SQLException, ClassNotFoundException {
         try (Connection c = DBContext.getConnection(); PreparedStatement ps = c.prepareStatement(sql)) {
-            for (int i = 0; i < params.length; i++) {
-                ps.setObject(i + 1, params[i]);
-            }
+            bindParams(ps, params);
             return ps.executeUpdate();
         }
     }
@@ -76,7 +89,7 @@ public class TaskDAO {
         return update("UPDATE care_task SET status = ?, performed_by = ?, completed_at = ?, "
                         + "patient_condition = ?, result_note = ? "
                         + "WHERE id = ? AND assigned_staff_id = ? AND status IN ('PENDING','IN_PROGRESS')",
-                status, staffId, new Timestamp(System.currentTimeMillis()), condition, note, taskId, staffId);
+                status, staffId, LocalDateTime.now(VN_ZONE).format(SQL_DATETIME_FMT), condition, note, taskId, staffId);
     }
 
     // ---- C4 ----

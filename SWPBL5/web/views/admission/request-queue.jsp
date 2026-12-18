@@ -162,8 +162,8 @@
                                                 <c:if test="${req.hasAttachment}">
                                                     <div class="mt-1">
                                                         <a href="${pageContext.request.contextPath}/care/medical-file?requestId=${req.id}"
-                                                           target="_blank" class="btn btn-sm btn-outline-danger py-0 px-2">
-                                                            <i class="bi bi-file-earmark-pdf-fill me-1"></i>Bệnh án PDF
+                                                           class="btn btn-sm btn-outline-primary py-0 px-2">
+                                                            <i class="bi bi-file-earmark-word-fill me-1"></i>Bệnh án (.docx)
                                                         </a>
                                                     </div>
                                                 </c:if>
@@ -176,15 +176,24 @@
                                                     <div><i class="bi bi-person-badge text-teal me-1"></i>NV: <strong><c:out value="${req.assignedStaffName}" /></strong></div>
                                                 </c:if>
                                                 <c:if test="${not empty req.assessmentNote}">
-                                                    <div class="text-success mt-1"><i class="bi bi-clipboard-check me-1"></i>BS đã ghi đánh giá</div>
+                                                    <div class="text-success mt-1"><i class="bi bi-clipboard-check me-1"></i>BS đã tư vấn</div>
+                                                </c:if>
+                                                <c:if test="${not empty req.staffReplyNote}">
+                                                    <div class="text-teal mt-1"><i class="bi bi-check2-circle me-1"></i>NV đã phản hồi</div>
                                                 </c:if>
                                             </td>
                                             <td class="text-end text-nowrap">
-                                                <c:if test="${req.status != 'ACCEPTED' and req.status != 'REJECTED' and req.status != 'CLOSED'}">
-                                                    <button type="button" class="btn btn-sm btn-bm-teal"
-                                                            data-bs-toggle="modal" data-bs-target="#assignModal-${req.id}">
-                                                        <i class="bi bi-sliders2-vertical me-1"></i>Xử lý yêu cầu
-                                                    </button>
+                                                <c:if test="${req.status != 'ACCEPTED' and req.status != 'RESOLVED' and req.status != 'REJECTED' and req.status != 'CLOSED'}">
+                                                    <div class="d-inline-flex gap-1">
+                                                        <button type="button" class="btn btn-sm btn-bm-teal"
+                                                                data-bs-toggle="modal" data-bs-target="#assignModal-${req.id}">
+                                                            <i class="bi bi-sliders2-vertical me-1"></i>Xử lý yêu cầu
+                                                        </button>
+                                                        <button type="button" class="btn btn-sm btn-outline-danger"
+                                                                data-bs-toggle="modal" data-bs-target="#rejectModal-${req.id}">
+                                                            Từ chối
+                                                        </button>
+                                                    </div>
                                                 </c:if>
                                             </td>
                                         </tr>
@@ -200,57 +209,166 @@
                                                         </div>
                                                         <div class="modal-body">
                                                             <input type="hidden" name="requestId" value="${req.id}">
+                                                            <input type="hidden" name="nextStatus" value="AUTO">
                                                             <div class="mb-3 p-3 rounded bg-light small">
                                                                 <div class="fw-bold mb-1"><c:out value="${req.title}" /></div>
                                                                 <div><c:out value="${req.contentBody}" /></div>
                                                             </div>
+                                                            <c:if test="${not empty req.patientDoctorName or not empty req.patientNurseName or not empty req.patientCaregiverName}">
+                                                                <div class="alert alert-info small py-2 mb-3">
+                                                                    <i class="bi bi-person-check-fill me-1"></i>
+                                                                    <strong>Đang phụ trách bệnh nhân:</strong>
+                                                                    <c:if test="${not empty req.patientDoctorName}">
+                                                                        <c:out value="${req.patientDoctorName}" />
+                                                                    </c:if>
+                                                                    <c:if test="${not empty req.patientNurseName}">
+                                                                        <c:if test="${not empty req.patientDoctorName}"> &bull; </c:if>
+                                                                        <c:out value="${req.patientNurseName}" />
+                                                                    </c:if>
+                                                                    <c:if test="${not empty req.patientCaregiverName}">
+                                                                        <c:if test="${not empty req.patientDoctorName or not empty req.patientNurseName}"> &bull; </c:if>
+                                                                        <c:out value="${req.patientCaregiverName}" />
+                                                                    </c:if>
+                                                                </div>
+                                                            </c:if>
+
+                                                            <c:set var="hasAssignedDocOpt" value="false" />
+                                                            <c:if test="${req.patientDoctorId != null}">
+                                                                <c:forEach var="doc" items="${doctors}">
+                                                                    <c:if test="${req.patientDoctorId == doc.id}">
+                                                                        <c:set var="hasAssignedDocOpt" value="true" />
+                                                                    </c:if>
+                                                                </c:forEach>
+                                                            </c:if>
+                                                            <c:set var="hasAssignedStaffOpt" value="false" />
+                                                            <c:if test="${req.patientNurseId != null or req.patientCaregiverId != null}">
+                                                                <c:forEach var="st" items="${clinicalStaff}">
+                                                                    <c:if test="${st.id == req.patientNurseId or st.id == req.patientCaregiverId}">
+                                                                        <c:set var="hasAssignedStaffOpt" value="true" />
+                                                                    </c:if>
+                                                                </c:forEach>
+                                                            </c:if>
 
                                                             <div class="row g-3">
-                                                                <div class="col-12">
-                                                                    <label class="form-label fw-semibold small">Trạng thái mới</label>
-                                                                    <select name="nextStatus" class="form-select">
-                                                                        <option value="IN_PROGRESS" ${req.status == 'SUBMITTED' or req.status == 'RECEIVED' or req.status == 'IN_PROGRESS' ? 'selected' : ''}>Đang xử lý</option>
-                                                                        <option value="RESOLVED" ${req.status == 'RESOLVED' ? 'selected' : ''}>Đã phản hồi</option>
-                                                                    </select>
-                                                                </div>
                                                                 <div class="col-md-6">
-                                                                    <label class="form-label fw-semibold small">Chuyển Bác sĩ đánh giá / tư vấn</label>
+                                                                    <label class="form-label fw-semibold small">Chuyển Bác sĩ tư vấn</label>
                                                                     <select name="doctorId" class="form-select">
                                                                         <option value="">-- Không chỉ định --</option>
-                                                                        <c:forEach var="doc" items="${doctors}">
-                                                                            <option value="${doc.id}" ${req.doctorId == doc.id ? 'selected' : ''}>
-                                                                                <c:out value="${doc.label}" />
-                                                                            </option>
-                                                                        </c:forEach>
+                                                                        <c:choose>
+                                                                            <c:when test="${hasAssignedDocOpt}">
+                                                                                <optgroup label="Đang phụ trách bệnh nhân">
+                                                                                    <c:forEach var="doc" items="${doctors}">
+                                                                                        <c:if test="${req.patientDoctorId == doc.id}">
+                                                                                            <option value="${doc.id}" ${req.doctorId == doc.id ? 'selected' : ''}>
+                                                                                                <c:out value="${doc.label}" />
+                                                                                            </option>
+                                                                                        </c:if>
+                                                                                    </c:forEach>
+                                                                                </optgroup>
+                                                                                <optgroup label="Bác sĩ khác">
+                                                                                    <c:forEach var="doc" items="${doctors}">
+                                                                                        <c:if test="${req.patientDoctorId != doc.id}">
+                                                                                            <option value="${doc.id}" ${req.doctorId == doc.id ? 'selected' : ''}>
+                                                                                                <c:out value="${doc.label}" />
+                                                                                            </option>
+                                                                                        </c:if>
+                                                                                    </c:forEach>
+                                                                                </optgroup>
+                                                                            </c:when>
+                                                                            <c:otherwise>
+                                                                                <c:forEach var="doc" items="${doctors}">
+                                                                                    <option value="${doc.id}" ${req.doctorId == doc.id ? 'selected' : ''}>
+                                                                                        <c:out value="${doc.label}" />
+                                                                                    </option>
+                                                                                </c:forEach>
+                                                                            </c:otherwise>
+                                                                        </c:choose>
                                                                     </select>
                                                                 </div>
                                                                 <div class="col-md-6">
-                                                                    <label class="form-label fw-semibold small">Chuyển nhân viên thực hiện</label>
+                                                                    <label class="form-label fw-semibold small">Chuyển Y tá / Nhân viên chăm sóc</label>
                                                                     <select name="assignedStaffId" class="form-select">
                                                                         <option value="">-- Không chỉ định --</option>
-                                                                        <c:forEach var="st" items="${clinicalStaff}">
-                                                                            <option value="${st.id}" ${req.assignedStaffId == st.id ? 'selected' : ''}>
-                                                                                <c:out value="${st.label}" />
-                                                                            </option>
-                                                                        </c:forEach>
+                                                                        <c:choose>
+                                                                            <c:when test="${hasAssignedStaffOpt}">
+                                                                                <optgroup label="Đang phụ trách bệnh nhân">
+                                                                                    <c:forEach var="st" items="${clinicalStaff}">
+                                                                                        <c:if test="${st.id == req.patientNurseId or st.id == req.patientCaregiverId}">
+                                                                                            <option value="${st.id}" ${req.assignedStaffId == st.id ? 'selected' : ''}>
+                                                                                                <c:out value="${st.label}" />
+                                                                                            </option>
+                                                                                        </c:if>
+                                                                                    </c:forEach>
+                                                                                </optgroup>
+                                                                                <optgroup label="Nhân viên khác">
+                                                                                    <c:forEach var="st" items="${clinicalStaff}">
+                                                                                        <c:if test="${st.id != req.patientNurseId and st.id != req.patientCaregiverId}">
+                                                                                            <option value="${st.id}" ${req.assignedStaffId == st.id ? 'selected' : ''}>
+                                                                                                <c:out value="${st.label}" />
+                                                                                            </option>
+                                                                                        </c:if>
+                                                                                    </c:forEach>
+                                                                                </optgroup>
+                                                                            </c:when>
+                                                                            <c:otherwise>
+                                                                                <c:forEach var="st" items="${clinicalStaff}">
+                                                                                    <option value="${st.id}" ${req.assignedStaffId == st.id ? 'selected' : ''}>
+                                                                                        <c:out value="${st.label}" />
+                                                                                    </option>
+                                                                                </c:forEach>
+                                                                            </c:otherwise>
+                                                                        </c:choose>
                                                                     </select>
                                                                 </div>
                                                                 <div class="col-12">
-                                                                    <label class="form-label fw-semibold small">Phản hồi gửi Family (nếu có)</label>
+                                                                    <label class="form-label fw-semibold small">Phản hồi gửi gia đình (nếu có)</label>
                                                                     <textarea name="responseText" rows="3" class="form-control"
                                                                               placeholder="Nhập nội dung phản hồi tới gia đình..."><c:out value="${req.response}" /></textarea>
+                                                                    <div class="form-text">Chỉ dùng khi Quản lý trả lời trực tiếp; nếu giao Bác sĩ / Nhân viên, phản hồi sẽ gửi sau khi xử lý xong.</div>
                                                                 </div>
                                                             </div>
                                                         </div>
                                                         <div class="modal-footer justify-content-between">
-                                                            <button type="submit" name="action" value="reject" class="btn btn-outline-danger"
-                                                                    onclick="return confirm('Xác nhận từ chối yêu cầu này? Nhớ điền lý do vào ô Phản hồi.')">
+                                                            <button type="button" class="btn btn-outline-danger"
+                                                                    data-bs-dismiss="modal"
+                                                                    data-bs-toggle="modal" data-bs-target="#rejectModal-${req.id}">
                                                                 Từ chối
                                                             </button>
                                                             <div class="d-flex gap-2">
                                                                 <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Đóng</button>
-                                                                <button type="submit" name="action" value="assign" class="btn btn-bm-primary">Lưu điều phối</button>
+                                                                <button type="submit" name="action" value="assign" class="btn btn-bm-primary">Lưu xử lý</button>
                                                             </div>
+                                                        </div>
+                                                    </form>
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        <!-- Modal Từ chối yêu cầu -->
+                                        <div class="modal fade" id="rejectModal-${req.id}" tabindex="-1" aria-hidden="true">
+                                            <div class="modal-dialog">
+                                                <div class="modal-content">
+                                                    <form action="${pageContext.request.contextPath}/manager/care-requests" method="post">
+                                                        <input type="hidden" name="requestId" value="${req.id}">
+                                                        <input type="hidden" name="action" value="reject">
+                                                        <div class="modal-header">
+                                                            <h5 class="modal-title fw-bold text-danger">Từ chối yêu cầu</h5>
+                                                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+                                                        </div>
+                                                        <div class="modal-body">
+                                                            <div class="mb-3 p-3 rounded bg-light small">
+                                                                <div class="fw-bold mb-1"><c:out value="${req.title}" /></div>
+                                                                <div class="text-muted"><c:out value="${req.contentBody}" /></div>
+                                                            </div>
+                                                            <div>
+                                                                <label class="form-label small fw-semibold">Lý do từ chối gửi gia đình *</label>
+                                                                <textarea name="responseText" rows="3" class="form-control" required
+                                                                          placeholder="Nêu rõ lý do từ chối để gia đình nắm được..."></textarea>
+                                                            </div>
+                                                        </div>
+                                                        <div class="modal-footer">
+                                                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Đóng</button>
+                                                            <button type="submit" class="btn btn-danger">Xác nhận từ chối</button>
                                                         </div>
                                                     </form>
                                                 </div>

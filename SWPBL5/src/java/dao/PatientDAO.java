@@ -102,7 +102,7 @@ public class PatientDAO {
     }
 
     public boolean updateProfile(Patient p) throws SQLException, ClassNotFoundException {
-        String sql = "UPDATE patient SET full_name = ?, date_of_birth = ?, gender = ?, "
+        String updatePatientSql = "UPDATE patient SET full_name = ?, date_of_birth = ?, gender = ?, "
                 + "id_card_no = ?, address = ?, admission_status = ?, "
                 + "discharged_at = CASE WHEN ? IN ('DISCHARGED','DECEASED') AND discharged_at IS NULL THEN NOW() "
                 + "                     WHEN ? = 'ADMITTED' THEN NULL ELSE discharged_at END, "
@@ -110,31 +110,64 @@ public class PatientDAO {
                 + "mobility_level = ?, self_care_level = ?, diet_habits = ?, hobbies = ?, "
                 + "wandering_risk = ?, fall_risk = ? "
                 + "WHERE id = ?";
-        try (Connection conn = DBContext.getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setString(1, p.getFullName());
-            ps.setDate(2, p.getDateOfBirth());
-            ps.setString(3, p.getGender());
-            ps.setString(4, emptyToNull(p.getIdCardNo()));
-            ps.setString(5, emptyToNull(p.getAddress()));
-            ps.setString(6, p.getAdmissionStatus());
-            ps.setString(7, p.getAdmissionStatus());
-            ps.setString(8, p.getAdmissionStatus());
-            ps.setString(9, p.getCognitiveLevel());
-            if (p.getMmseScore() == null) {
-                ps.setNull(10, Types.INTEGER);
-            } else {
-                ps.setInt(10, p.getMmseScore());
+        String releaseBedSql = "UPDATE bed b "
+                + "JOIN patient_assignment pa ON pa.bed_id = b.id "
+                + "SET b.status = 'AVAILABLE' "
+                + "WHERE pa.patient_id = ? AND pa.assign_type = 'BED' AND pa.to_date IS NULL AND b.status = 'OCCUPIED'";
+        String closeAssignmentsSql = "UPDATE patient_assignment SET to_date = CURDATE() "
+                + "WHERE patient_id = ? AND to_date IS NULL";
+
+        try (Connection conn = DBContext.getConnection()) {
+            boolean oldAutoCommit = conn.getAutoCommit();
+            conn.setAutoCommit(false);
+            try {
+                boolean updated;
+                try (PreparedStatement ps = conn.prepareStatement(updatePatientSql)) {
+                    ps.setString(1, p.getFullName());
+                    ps.setDate(2, p.getDateOfBirth());
+                    ps.setString(3, p.getGender());
+                    ps.setString(4, emptyToNull(p.getIdCardNo()));
+                    ps.setString(5, emptyToNull(p.getAddress()));
+                    ps.setString(6, p.getAdmissionStatus());
+                    ps.setString(7, p.getAdmissionStatus());
+                    ps.setString(8, p.getAdmissionStatus());
+                    ps.setString(9, p.getCognitiveLevel());
+                    if (p.getMmseScore() == null) {
+                        ps.setNull(10, Types.INTEGER);
+                    } else {
+                        ps.setInt(10, p.getMmseScore());
+                    }
+                    ps.setString(11, emptyToNull(p.getMedicalHistory()));
+                    ps.setString(12, emptyToNull(p.getAllergies()));
+                    ps.setString(13, p.getMobilityLevel());
+                    ps.setString(14, p.getSelfCareLevel());
+                    ps.setString(15, emptyToNull(p.getDietHabits()));
+                    ps.setString(16, emptyToNull(p.getHobbies()));
+                    ps.setString(17, p.getWanderingRisk());
+                    ps.setString(18, p.getFallRisk());
+                    ps.setInt(19, p.getId());
+                    updated = ps.executeUpdate() > 0;
+                }
+
+                if (updated && ("DISCHARGED".equals(p.getAdmissionStatus()) || "DECEASED".equals(p.getAdmissionStatus()))) {
+                    try (PreparedStatement psBed = conn.prepareStatement(releaseBedSql)) {
+                        psBed.setInt(1, p.getId());
+                        psBed.executeUpdate();
+                    }
+                    try (PreparedStatement psAssign = conn.prepareStatement(closeAssignmentsSql)) {
+                        psAssign.setInt(1, p.getId());
+                        psAssign.executeUpdate();
+                    }
+                }
+
+                conn.commit();
+                return updated;
+            } catch (SQLException e) {
+                conn.rollback();
+                throw e;
+            } finally {
+                conn.setAutoCommit(oldAutoCommit);
             }
-            ps.setString(11, emptyToNull(p.getMedicalHistory()));
-            ps.setString(12, emptyToNull(p.getAllergies()));
-            ps.setString(13, p.getMobilityLevel());
-            ps.setString(14, p.getSelfCareLevel());
-            ps.setString(15, emptyToNull(p.getDietHabits()));
-            ps.setString(16, emptyToNull(p.getHobbies()));
-            ps.setString(17, p.getWanderingRisk());
-            ps.setString(18, p.getFallRisk());
-            ps.setInt(19, p.getId());
-            return ps.executeUpdate() > 0;
         }
     }
 

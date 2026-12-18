@@ -10,8 +10,6 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.sql.SQLException;
 import model.FamilyRequest;
 import model.User;
@@ -52,18 +50,24 @@ public class MedicalAttachmentController extends HttpServlet {
                 response.sendError(HttpServletResponse.SC_FORBIDDEN);
                 return;
             }
-            Path pdfPath = MedicalFileStorage.findDocx(requestId);
-            if (pdfPath == null) {
+            if (!MedicalFileStorage.hasDocx(requestId)) {
                 response.sendError(HttpServletResponse.SC_NOT_FOUND);
                 return;
             }
 
             String filename = MedicalFileStorage.getOriginalFilename(requestId);
+            if (!filename.toLowerCase(java.util.Locale.ROOT).endsWith(".docx")
+                    && !filename.toLowerCase(java.util.Locale.ROOT).endsWith(".pdf")) {
+                filename = filename + ".docx";
+            }
             String encoded = URLEncoder.encode(filename, StandardCharsets.UTF_8.name()).replace("+", "%20");
-            response.setContentType("application/pdf");
-            response.setHeader("Content-Disposition", "inline; filename*=UTF-8''" + encoded);
-            response.setContentLengthLong(Files.size(pdfPath));
-            Files.copy(pdfPath, response.getOutputStream());
+            boolean isPdf = filename.toLowerCase(java.util.Locale.ROOT).endsWith(".pdf");
+            response.setContentType(isPdf
+                    ? "application/pdf"
+                    : "application/vnd.openxmlformats-officedocument.wordprocessingml.document");
+            response.setHeader("Content-Disposition",
+                    (isPdf ? "inline" : "attachment") + "; filename*=UTF-8''" + encoded);
+            MedicalFileStorage.copyDocxTo(requestId, response.getOutputStream());
         } catch (SQLException | ClassNotFoundException e) {
             getServletContext().log("Serve medical PDF failed", e);
             response.sendError(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);

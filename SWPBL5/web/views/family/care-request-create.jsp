@@ -2,7 +2,7 @@
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
 
 <jsp:include page="/views/common/header.jsp">
-    <jsp:param name="pageTitle" value="Gửi Care Request" />
+    <jsp:param name="pageTitle" value="Gửi yêu cầu hỗ trợ" />
     <jsp:param name="bodyClass" value="family-portal" />
 </jsp:include>
 
@@ -18,7 +18,7 @@
                     <span class="dscc-hero-badge mb-2">
                         <i class="bi bi-chat-heart-fill"></i>Kết nối Gia đình &amp; Đội ngũ Chăm sóc
                     </span>
-                    <h4 class="fw-bold text-primary mb-2">GỬI CARE REQUEST</h4>
+                    <h4 class="fw-bold text-primary mb-2">GỬI YÊU CẦU HỖ TRỢ</h4>
                     <div class="dscc-hero-stats">
                         <div class="dscc-hero-stat">
                             <span class="dscc-hero-stat-icon"><i class="bi bi-heart-pulse"></i></span>
@@ -63,21 +63,26 @@
                                     <div class="col-md-6">
                                         <label for="requestTypeSelect" class="form-label fw-semibold">Loại hỗ trợ <span class="text-danger">*</span></label>
                                         <select id="requestTypeSelect" name="requestType" class="form-select" required>
-                                            <option value="CARE_REQUEST" ${defaultRequestType == 'CARE_REQUEST' ? 'selected' : ''}>Yêu cầu chăm sóc (Care Request)</option>
-                                            <option value="QUESTION" ${defaultRequestType == 'QUESTION' ? 'selected' : ''}>Câu hỏi / Tư vấn (Question)</option>
-                                            <option value="BEHAVIOR_CHANGE" ${defaultRequestType == 'BEHAVIOR_CHANGE' ? 'selected' : ''}>Báo thay đổi hành vi (Behavior Change)</option>
+                                            <option value="CARE_REQUEST" ${defaultRequestType == 'CARE_REQUEST' ? 'selected' : ''}>Yêu cầu chăm sóc</option>
+                                            <option value="QUESTION" ${defaultRequestType == 'QUESTION' ? 'selected' : ''}>Câu hỏi / Tư vấn</option>
+                                            <option value="BEHAVIOR_CHANGE" ${defaultRequestType == 'BEHAVIOR_CHANGE' ? 'selected' : ''}>Báo thay đổi hành vi</option>
                                         </select>
                                     </div>
                                     <div class="col-md-6">
-                                        <label for="linkedPatientSelect" class="form-label fw-semibold">Người thân đang ở viện</label>
-                                        <select id="linkedPatientSelect" name="patientId" class="form-select">
-                                            <option value="">-- Yêu cầu chung / Chưa gắn hồ sơ --</option>
+                                        <label for="linkedPatientSelect" class="form-label fw-semibold">
+                                            Người thân đang ở viện <span id="patientReqMark" class="text-danger">*</span>
+                                        </label>
+                                        <select id="linkedPatientSelect" name="patientId" class="form-select" required>
+                                            <option id="patientEmptyOption" value="">-- Chọn người thân --</option>
                                             <c:forEach var="lp" items="${linkedPatients}">
                                                 <option value="${lp.id}" ${param.patientId == lp.id ? 'selected' : ''}>
-                                                    <c:out value="${lp.patientCode}" /> - <c:out value="${lp.fullName}" /> (<c:out value="${lp.relationship}" />)
+                                                    <c:out value="${lp.fullName}" /> (<c:out value="${lp.relationship}" />)
                                                 </option>
                                             </c:forEach>
                                         </select>
+                                        <c:if test="${empty linkedPatients}">
+                                            <div class="form-text">Hiện chưa có người thân đang nội trú; bạn vẫn có thể chọn Câu hỏi / Tư vấn chung.</div>
+                                        </c:if>
                                     </div>
                                 </div>
                             </div>
@@ -103,7 +108,7 @@
 
                             <div class="d-flex justify-content-end pt-1">
                                 <button type="submit" class="btn btn-bm-primary px-4">
-                                    <i class="bi bi-send-check me-2"></i>Gửi Care Request
+                                    <i class="bi bi-send-check me-2"></i>Gửi yêu cầu hỗ trợ
                                 </button>
                             </div>
                         </form>
@@ -153,3 +158,22 @@
 </div>
 
 <jsp:include page="/views/common/footer.jsp" />
+<script>
+(function () {
+    var typeEl = document.getElementById('requestTypeSelect');
+    var patientEl = document.getElementById('linkedPatientSelect');
+    var markEl = document.getElementById('patientReqMark');
+    var emptyOpt = document.getElementById('patientEmptyOption');
+    if (!typeEl || !patientEl) return;
+    function syncPatientRule() {
+        var isQuestion = typeEl.value === 'QUESTION';
+        patientEl.required = !isQuestion;
+        if (markEl) markEl.classList.toggle('d-none', isQuestion);
+        if (emptyOpt) {
+            emptyOpt.textContent = isQuestion ? '-- Yêu cầu chung --' : '-- Chọn người thân --';
+        }
+    }
+    typeEl.addEventListener('change', syncPatientRule);
+    syncPatientRule();
+})();
+</script>
