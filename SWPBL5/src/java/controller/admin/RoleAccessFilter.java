@@ -26,6 +26,7 @@ public class RoleAccessFilter implements Filter {
     static {
         ACCESS.put("/admin/users", roles("ADMIN"));
         ACCESS.put("/admin/users/add", roles("ADMIN"));
+        ACCESS.put("/admin/facility", roles("ADMIN"));
         // Controller further restricts this route to Admin or the document's owner.
         ACCESS.put("/admin/user-document", roles("ADMIN", "MANAGER", "DOCTOR", "NURSE", "CAREGIVER", "FAMILY"));
         ACCESS.put("/manager/staff-document", roles("MANAGER"));
