@@ -11,14 +11,22 @@ import model.FamilyRequest;
 public class FamilyRequestDAO {
 
     private static final String BASE_SELECT =
-            "SELECT fr.*, fu.full_name AS family_name, fu.email AS family_email, fu.phone AS family_phone, "
+            "SELECT fr.*, br.bed_id AS reserved_bed_id, "
+            + "CONCAT(rr.room_code, ' - ', rr.name, ' / Giường ', rb.bed_number) AS reserved_bed_label, "
+            + "fu.full_name AS family_name, fu.email AS family_email, fu.phone AS family_phone, "
             + "p.patient_code, p.full_name AS linked_patient_name, "
             + "um.full_name AS manager_name, ud.full_name AS doctor_name, us.full_name AS assigned_staff_name, "
             + "(SELECT pa.staff_id FROM patient_assignment pa WHERE pa.patient_id = fr.patient_id AND pa.assign_type = 'DOCTOR' AND pa.to_date IS NULL ORDER BY pa.id DESC LIMIT 1) AS patient_doctor_id, "
             + "(SELECT u.full_name FROM patient_assignment pa JOIN staff s ON pa.staff_id = s.id JOIN users u ON s.user_id = u.user_id WHERE pa.patient_id = fr.patient_id AND pa.assign_type = 'DOCTOR' AND pa.to_date IS NULL ORDER BY pa.id DESC LIMIT 1) AS patient_doctor_name, "
             + "(SELECT pa.staff_id FROM patient_assignment pa WHERE pa.patient_id = fr.patient_id AND pa.assign_type = 'CAREGIVER' AND pa.to_date IS NULL ORDER BY pa.id DESC LIMIT 1) AS patient_caregiver_id, "
-            + "(SELECT u.full_name FROM patient_assignment pa JOIN staff s ON pa.staff_id = s.id JOIN users u ON s.user_id = u.user_id WHERE pa.patient_id = fr.patient_id AND pa.assign_type = 'CAREGIVER' AND pa.to_date IS NULL ORDER BY pa.id DESC LIMIT 1) AS patient_caregiver_name "
+            + "(SELECT u.full_name FROM patient_assignment pa JOIN staff s ON pa.staff_id = s.id JOIN users u ON s.user_id = u.user_id WHERE pa.patient_id = fr.patient_id AND pa.assign_type = 'CAREGIVER' AND pa.to_date IS NULL ORDER BY pa.id DESC LIMIT 1) AS patient_caregiver_name, "
+            + "(SELECT CONCAT(ar.room_code, ' - ', ar.name, ' / Giường ', ab.bed_number) "
+            + "FROM patient_assignment apa JOIN bed ab ON ab.id = apa.bed_id "
+            + "JOIN room ar ON ar.id = ab.room_id WHERE apa.patient_id = fr.patient_id "
+            + "AND apa.assign_type = 'BED' AND apa.to_date IS NULL ORDER BY apa.id DESC LIMIT 1) AS assigned_bed_label "
             + "FROM family_request fr "
+            + "LEFT JOIN bed_reservation br ON br.family_request_id = fr.id "
+            + "LEFT JOIN bed rb ON rb.id = br.bed_id LEFT JOIN room rr ON rr.id = rb.room_id "
             + "JOIN users fu ON fr.family_user_id = fu.user_id "
             + "LEFT JOIN patient p ON fr.patient_id = p.id "
             + "LEFT JOIN staff sm ON fr.received_by = sm.id LEFT JOIN users um ON sm.user_id = um.user_id "
@@ -26,12 +34,17 @@ public class FamilyRequestDAO {
             + "LEFT JOIN staff ss ON fr.assigned_staff_id = ss.id LEFT JOIN users us ON ss.user_id = us.user_id ";
 
     public int insert(FamilyRequest req) throws SQLException, ClassNotFoundException {
+        try (Connection conn = DBContext.getConnection()) {
+            return insert(conn, req);
+        }
+    }
+
+    public int insert(Connection conn, FamilyRequest req) throws SQLException {
         String sql = "INSERT INTO family_request "
                 + "(request_type, family_user_id, patient_id, patient_name, patient_dob, patient_gender, "
                 + "desired_admit_date, title, content, status) "
                 + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'SUBMITTED')";
-        try (Connection conn = DBContext.getConnection();
-                PreparedStatement ps = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
+        try (PreparedStatement ps = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
             ps.setString(1, req.getRequestType());
             ps.setInt(2, req.getFamilyUserId());
             setNullableInt(ps, 3, req.getPatientId());
@@ -198,7 +211,7 @@ public class FamilyRequestDAO {
                 + "response = COALESCE(NULLIF(?, ''), response), "
                 + "responded_at = CASE WHEN NULLIF(?, '') IS NOT NULL THEN NOW() ELSE responded_at END "
                 + "WHERE id = ?";
-        try (Connection conn = DBContext.getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
+        return statusUpdate(requestId, newStatus, sql, ps -> {
             setNullableInt(ps, 1, managerStaffId);
             setNullableInt(ps, 2, doctorStaffId);
             setNullableInt(ps, 3, assignedStaffId);
@@ -208,8 +221,7 @@ public class FamilyRequestDAO {
             ps.setString(6, resp);
             ps.setString(7, resp);
             ps.setInt(8, requestId);
-            return ps.executeUpdate() > 0;
-        }
+        });
     }
 
     public boolean saveDoctorAssessment(int requestId, Integer doctorStaffId, String assessmentNote,
@@ -222,7 +234,7 @@ public class FamilyRequestDAO {
                 + "responded_at = CASE WHEN NULLIF(?, '') IS NOT NULL THEN NOW() ELSE responded_at END, "
                 + "status = ? "
                 + "WHERE id = ?";
-        try (Connection conn = DBContext.getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
+        return statusUpdate(requestId, nextStatus, sql, ps -> {
             setNullableInt(ps, 1, doctorStaffId);
             ps.setString(2, assessmentNote);
             String resp = responseNote == null ? "" : responseNote.trim();
@@ -230,8 +242,7 @@ public class FamilyRequestDAO {
             ps.setString(4, resp);
             ps.setString(5, nextStatus);
             ps.setInt(6, requestId);
-            return ps.executeUpdate() > 0;
-        }
+        });
     }
 
     public boolean saveStaffReply(int requestId, Integer staffId, String staffNote,
@@ -243,7 +254,7 @@ public class FamilyRequestDAO {
                 + "responded_at = CASE WHEN NULLIF(?, '') IS NOT NULL THEN NOW() ELSE responded_at END, "
                 + "status = ? "
                 + "WHERE id = ?";
-        try (Connection conn = DBContext.getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
+        return statusUpdate(requestId, nextStatus, sql, ps -> {
             setNullableInt(ps, 1, staffId);
             ps.setString(2, staffNote);
             String resp = responseNote == null ? "" : responseNote.trim();
@@ -251,8 +262,7 @@ public class FamilyRequestDAO {
             ps.setString(4, resp);
             ps.setString(5, nextStatus);
             ps.setInt(6, requestId);
-            return ps.executeUpdate() > 0;
-        }
+        });
     }
 
     public boolean rejectRequest(int requestId, Integer managerStaffId, String capacityNote, String response)
@@ -264,21 +274,26 @@ public class FamilyRequestDAO {
                 + "responded_at = NOW(), "
                 + "status = 'REJECTED' "
                 + "WHERE id = ? AND status NOT IN ('ACCEPTED','RESOLVED','REJECTED','CLOSED')";
-        try (Connection conn = DBContext.getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
+        return terminalUpdate(requestId, sql, ps -> {
             setNullableInt(ps, 1, managerStaffId);
             ps.setString(2, capacityNote == null ? "" : capacityNote.trim());
             ps.setString(3, response);
             ps.setInt(4, requestId);
-            return ps.executeUpdate() > 0;
-        }
+        });
     }
 
     public boolean updateByFamily(FamilyRequest req) throws SQLException, ClassNotFoundException {
+        try (Connection conn = DBContext.getConnection()) {
+            return updateByFamily(conn, req);
+        }
+    }
+
+    public boolean updateByFamily(Connection conn, FamilyRequest req) throws SQLException {
         String sql = "UPDATE family_request SET "
                 + "request_type = ?, patient_id = ?, patient_name = ?, patient_dob = ?, "
                 + "patient_gender = ?, desired_admit_date = ?, title = ?, content = ? "
                 + "WHERE id = ? AND family_user_id = ? AND status = 'SUBMITTED'";
-        try (Connection conn = DBContext.getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setString(1, req.getRequestType());
             setNullableInt(ps, 2, req.getPatientId());
             setNullableString(ps, 3, req.getPatientName());
@@ -299,10 +314,42 @@ public class FamilyRequestDAO {
                 + "response = 'Gia đình đã hủy yêu cầu.', "
                 + "responded_at = NOW() "
                 + "WHERE id = ? AND family_user_id = ? AND status IN ('SUBMITTED','RECEIVED','ASSESSING','IN_PROGRESS')";
-        try (Connection conn = DBContext.getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
+        return terminalUpdate(requestId, sql, ps -> {
             ps.setInt(1, requestId);
             ps.setInt(2, familyUserId);
+        });
+    }
+
+    @FunctionalInterface
+    private interface StatementBinder {
+        void bind(PreparedStatement statement) throws SQLException;
+    }
+
+    private boolean statusUpdate(int requestId, String nextStatus, String sql, StatementBinder binder)
+            throws SQLException, ClassNotFoundException {
+        if ("RESOLVED".equals(nextStatus) || "REJECTED".equals(nextStatus) || "CLOSED".equals(nextStatus)) {
+            return terminalUpdate(requestId, sql, binder);
+        }
+        try (Connection conn = DBContext.getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
+            binder.bind(ps);
             return ps.executeUpdate() > 0;
+        }
+    }
+
+    private boolean terminalUpdate(int requestId, String sql, StatementBinder binder)
+            throws SQLException, ClassNotFoundException {
+        try (Connection conn = DBContext.getConnection()) {
+            conn.setAutoCommit(false);
+            try (PreparedStatement ps = conn.prepareStatement(sql)) {
+                binder.bind(ps);
+                boolean updated = ps.executeUpdate() > 0;
+                if (updated) BedReservationDAO.release(conn, requestId);
+                conn.commit();
+                return updated;
+            } catch (SQLException | RuntimeException ex) {
+                conn.rollback();
+                throw ex;
+            }
         }
     }
 
@@ -378,6 +425,9 @@ public class FamilyRequestDAO {
         fr.setPatientDoctorName(rs.getString("patient_doctor_name"));
         fr.setPatientCaregiverId(getNullableInt(rs, "patient_caregiver_id"));
         fr.setPatientCaregiverName(rs.getString("patient_caregiver_name"));
+        fr.setReservedBedId(getNullableInt(rs, "reserved_bed_id"));
+        fr.setReservedBedLabel(rs.getString("reserved_bed_label"));
+        fr.setAssignedBedLabel(rs.getString("assigned_bed_label"));
         boolean hasPdf = MedicalFileStorage.hasDocx(fr.getId());
         fr.setHasAttachment(hasPdf);
         if (hasPdf) {

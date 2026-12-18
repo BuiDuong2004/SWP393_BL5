@@ -194,7 +194,7 @@
                                                 </option>
                                             </c:forEach>
                                         </select>
-                                        <div class="form-text">Quản lý sẽ căn cứ vào nhu cầu này để tư vấn và phân phòng cụ thể.</div>
+                                        <div class="form-text">Hệ thống sẽ tự chọn và giữ ngay một giường trống đúng loại phòng khi bạn gửi đăng ký. Nếu không còn giường phù hợp, bạn có thể chọn loại phòng khác.</div>
                                     </div>
 
                                     <div class="col-md-6">

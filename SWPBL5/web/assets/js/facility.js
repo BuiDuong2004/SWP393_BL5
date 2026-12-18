@@ -1,12 +1,16 @@
+// Script xử lý tương tác client cho toàn bộ workspace Quản lý phòng & giường (/manager/facility)
 document.addEventListener('DOMContentLoaded', function () {
     const workspace = document.querySelector('.facility-workspace');
     if (!workspace) return;
 
+    // 1. Hàm tiện ích lấy phần tử form theo name và gán giá trị an toàn
     const field = (form, name) => form.elements.namedItem(name);
     const set = (form, name, value) => {
         const input = field(form, name);
         if (input && 'value' in input) input.value = value == null ? '' : value;
     };
+
+    // 2. Lọc danh sách giường trống theo phòng đang chọn (dùng dữ liệu server dựng sẵn trong #availableBedOptions)
     const bedOptions = Array.from(document.querySelector('#availableBedOptions')?.content.querySelectorAll('option') || []);
     function refreshBeds(roomSelect, selectedBed) {
         const select = document.getElementById(roomSelect.dataset.bedSelect);
@@ -22,6 +26,7 @@ document.addEventListener('DOMContentLoaded', function () {
         refreshBeds(select);
     });
 
+    // 3. Khóa chọn trạng thái nếu giường đang OCCUPIED và bật input ẩn #occupiedBedStatus để vẫn gửi đúng giá trị khi submit
     function updateBedStatus(form, status) {
         const occupied = status === 'OCCUPIED';
         document.getElementById('bedStatus').disabled = occupied;
@@ -31,15 +36,18 @@ document.addEventListener('DOMContentLoaded', function () {
             ? 'Giường đang có bệnh nhân. Chuyển hoặc giải phóng giường trước khi thay đổi trạng thái.'
             : 'Số giường mới không được vượt sức chứa phòng.';
     }
+
+    // Hiển thị thông tin bệnh nhân + giường hiện tại trong modal Chuyển giường / Giải phóng
     function assignmentContext(modal, label) {
         const context = modal.querySelector('[data-assignment-context]');
         if (context) context.textContent = label || '';
         set(modal.querySelector('form'), 'contextLabel', label);
     }
 
+    // 4. Đổ dữ liệu từ thuộc tính data-* của nút vừa bấm vào đúng modal khi chuẩn bị mở
     document.querySelectorAll('.facility-workspace .modal').forEach(modal => {
         modal.addEventListener('show.bs.modal', event => {
-            // Programmatically reopening a failed form preserves its restored inputs.
+            // Bỏ qua khi modal được mở lại bằng code sau lỗi POST để giữ nguyên dữ liệu người dùng vừa nhập.
             if (!event.relatedTarget) return;
             const data = event.relatedTarget.dataset;
             const form = modal.querySelector('form');
@@ -47,6 +55,7 @@ document.addEventListener('DOMContentLoaded', function () {
             const error = modal.querySelector('[data-modal-error]');
             if (error) error.hidden = true;
             if (modal.id === 'roomModal') {
+                // Modal Thêm / Sửa phòng: tự nâng min sức chứa và khóa đổi loại/trạng thái nếu phòng đang có giường hoặc bệnh nhân
                 document.getElementById('roomModalTitle').textContent = data.roomId ? 'Chỉnh sửa phòng' : 'Thêm phòng';
                 for (const [name, value] of Object.entries({id: data.roomId || 0, roomCode: data.roomCode,
                     name: data.roomName, roomType: data.roomType || 'PATIENT_ROOM', floorNo: data.floorNo,
@@ -60,24 +69,29 @@ document.addEventListener('DOMContentLoaded', function () {
                     ? 'Phòng đang có bệnh nhân nên phải giữ trạng thái hoạt động.'
                     : (bedCount > 0 ? 'Sức chứa không được nhỏ hơn ' + bedCount + ' giường hiện có.' : 'Chỉ phòng bệnh mới có thể thêm giường nội trú.');
             } else if (modal.id === 'bedModal') {
+                // Modal Thêm / Sửa giường
                 document.getElementById('bedModalTitle').textContent = data.bedId ? 'Chỉnh sửa giường' : 'Thêm giường';
                 set(form, 'id', data.bedId || 0);
                 set(form, 'bedNumber', data.bedNumber);
                 updateBedStatus(form, data.status || 'AVAILABLE');
             } else if (modal.id === 'assignModal') {
+                // Modal Bố trí bệnh nhân: chọn sẵn phòng & giường nếu bấm trực tiếp từ thẻ giường trống
                 set(form, 'assignRoomId', data.roomId || '');
                 refreshBeds(document.getElementById('assignRoom'), data.bedId);
             } else if (modal.id === 'transferModal' || modal.id === 'releaseModal') {
+                // Modal Chuyển giường / Giải phóng: gắn assignmentId và nhãn ngữ cảnh bệnh nhân - giường
                 set(form, 'assignmentId', data.assignmentId);
                 assignmentContext(modal, data.contextLabel);
                 if (modal.id === 'transferModal') refreshBeds(document.getElementById('transferRoom'));
             }
         });
+        // Tự động focus vào ô nhập đầu tiên khi modal hiển thị xong
         modal.addEventListener('shown.bs.modal', () => {
             modal.querySelector('input:not([type="hidden"]):not([disabled]), select:not([disabled]), textarea')?.focus();
         });
     });
 
+    // 5. Tìm kiếm theo mã/tên (không phân biệt dấu tiếng Việt) và lọc trạng thái phòng ngay trên trình duyệt
     const search = document.getElementById('roomSearch');
     const roomStatus = document.getElementById('roomStatusFilter');
     const normalize = text => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLocaleLowerCase('vi');
@@ -93,6 +107,7 @@ document.addEventListener('DOMContentLoaded', function () {
     search?.addEventListener('input', filterRooms);
     roomStatus?.addEventListener('change', filterRooms);
 
+    // 6. Nếu lần POST trước bị lỗi (PRG redirect về kèm data-reopen-modal), khôi phục dữ liệu từ #facilityFormState và mở lại đúng modal
     const reopen = document.getElementById(workspace.dataset.reopenModal);
     if (reopen && window.bootstrap) {
         const form = reopen.querySelector('form');
@@ -115,6 +130,7 @@ document.addEventListener('DOMContentLoaded', function () {
         bootstrap.Modal.getOrCreateInstance(reopen).show();
     }
 
+    // 7. Chống bấm gửi form nhiều lần liên tiếp (double-submit)
     document.querySelectorAll('.facility-modal-form').forEach(form => {
         form.addEventListener('submit', () => {
             const button = form.querySelector('[type="submit"]');

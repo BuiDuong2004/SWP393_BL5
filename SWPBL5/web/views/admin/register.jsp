@@ -28,53 +28,58 @@
                         </div>
                     </c:if>
 
-                    <form id="registerForm" action="${pageContext.request.contextPath}/register" method="post">
+                    <form id="registerForm" action="${pageContext.request.contextPath}/register" method="post" novalidate>
                         <div class="row g-3">
                             <div class="col-12">
                                 <label for="regFullName" class="form-label fw-medium">Họ và tên hiển thị <span class="text-danger">*</span></label>
                                 <div class="input-group">
                                     <span class="input-group-text bg-light"><i class="bi bi-person-vcard text-primary"></i></span>
-                                    <input type="text" id="regFullName" name="fullName" class="form-control"
+                                    <input type="text" id="regFullName" name="fullName" maxlength="100" class="form-control ${not empty fieldErrors.fullName ? 'is-invalid' : ''}"
                                            value="${fn:escapeXml(param.fullName)}"
                                            placeholder="Nhập họ và tên" autocomplete="name" required>
                                 </div>
+                                <div class="field-error text-danger small mt-1" id="regFullNameError"><c:out value="${fieldErrors.fullName}" /></div>
                             </div>
 
                             <div class="col-md-6">
                                 <label for="regEmail" class="form-label fw-medium">Email đăng nhập (Gmail) <span class="text-danger">*</span></label>
                                 <div class="input-group">
                                     <span class="input-group-text bg-light"><i class="bi bi-envelope text-primary"></i></span>
-                                    <input type="email" id="regEmail" name="email" class="form-control"
+                                    <input type="email" id="regEmail" name="email" maxlength="50" class="form-control ${not empty fieldErrors.email ? 'is-invalid' : ''}"
                                            value="${fn:escapeXml(param.email)}"
                                            placeholder="name@gmail.com" autocomplete="email" required>
                                 </div>
+                                <div class="field-error text-danger small mt-1" id="regEmailError"><c:out value="${fieldErrors.email}" /></div>
                                 <div class="form-text">Dùng email này để đăng nhập và nhận mã đặt lại mật khẩu.</div>
                             </div>
                             <div class="col-md-6">
                                 <label for="regPhone" class="form-label fw-medium">Số điện thoại</label>
                                 <div class="input-group">
                                     <span class="input-group-text bg-light"><i class="bi bi-telephone text-primary"></i></span>
-                                    <input type="text" id="regPhone" name="phone" class="form-control"
+                                    <input type="text" id="regPhone" name="phone" maxlength="20" class="form-control ${not empty fieldErrors.phone ? 'is-invalid' : ''}"
                                            value="${fn:escapeXml(param.phone)}"
                                            placeholder="09xx xxx xxx" autocomplete="tel">
                                 </div>
+                                <div class="field-error text-danger small mt-1" id="regPhoneError"><c:out value="${fieldErrors.phone}" /></div>
                             </div>
 
                             <div class="col-md-6">
                                 <label for="regPassword" class="form-label fw-medium">Mật khẩu <span class="text-danger">*</span></label>
                                 <div class="input-group">
                                     <span class="input-group-text bg-light"><i class="bi bi-lock text-primary"></i></span>
-                                    <input type="password" id="regPassword" name="password" class="form-control"
+                                    <input type="password" id="regPassword" name="password" class="form-control ${not empty fieldErrors.password ? 'is-invalid' : ''}"
                                            placeholder="Tối thiểu 8 ký tự" autocomplete="new-password" minlength="8" required>
                                 </div>
+                                <div class="field-error text-danger small mt-1" id="regPasswordError"><c:out value="${fieldErrors.password}" /></div>
                             </div>
                             <div class="col-md-6">
                                 <label for="regConfirmPassword" class="form-label fw-medium">Xác nhận mật khẩu <span class="text-danger">*</span></label>
                                 <div class="input-group">
                                     <span class="input-group-text bg-light"><i class="bi bi-shield-check text-primary"></i></span>
-                                    <input type="password" id="regConfirmPassword" name="confirmPassword" class="form-control"
+                                    <input type="password" id="regConfirmPassword" name="confirmPassword" class="form-control ${not empty fieldErrors.confirmPassword ? 'is-invalid' : ''}"
                                            placeholder="Nhập lại mật khẩu" autocomplete="new-password" required>
                                 </div>
+                                <div class="field-error text-danger small mt-1" id="regConfirmPasswordError"><c:out value="${fieldErrors.confirmPassword}" /></div>
                             </div>
 
                             <div class="col-12">
@@ -105,19 +110,6 @@
         </div>
     </div>
 </div>
-
-<script>
-    (function () {
-        const password = document.getElementById('regPassword');
-        const confirmation = document.getElementById('regConfirmPassword');
-        function validateConfirmation() {
-            confirmation.setCustomValidity(confirmation.value && confirmation.value !== password.value
-                    ? 'Mật khẩu xác nhận chưa khớp.' : '');
-        }
-        password.addEventListener('input', validateConfirmation);
-        confirmation.addEventListener('input', validateConfirmation);
-    })();
-</script>
 
 <%-- Nhúng Footer & Bootstrap JS Bundle chung --%>
 <jsp:include page="/views/common/footer.jsp" />

@@ -10,8 +10,6 @@ import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import model.User;
 import model.UserDocument;
 import service.AuthService;
@@ -36,17 +34,13 @@ public class AdminUserDocumentController extends HttpServlet {
                 response.sendError(HttpServletResponse.SC_FORBIDDEN);
                 return;
             }
-            Path file = UserDocumentStorage.resolve(document.getStorageKey());
-            if (file == null) { response.sendError(HttpServletResponse.SC_NOT_FOUND); return; }
-
             String filename = URLEncoder.encode(document.getOriginalFilename(), StandardCharsets.UTF_8.name()).replace("+", "%20");
             response.setContentType(document.getContentType());
             response.setHeader("X-Content-Type-Options", "nosniff");
             response.setHeader("Cache-Control", "private, no-store");
             response.setHeader("Content-Disposition", ("AVATAR".equals(document.getDocumentType()) ? "inline" : "attachment")
                     + "; filename*=UTF-8''" + filename);
-            response.setContentLengthLong(Files.size(file));
-            Files.copy(file, response.getOutputStream());
+            UserDocumentStorage.copyTo(document.getStorageKey(), response.getOutputStream());
         } catch (NumberFormatException ex) {
             response.sendError(HttpServletResponse.SC_BAD_REQUEST);
         } catch (Exception ex) {

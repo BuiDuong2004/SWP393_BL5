@@ -10,8 +10,6 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.sql.SQLException;
 import model.FamilyRequest;
 import model.User;
@@ -52,8 +50,7 @@ public class MedicalAttachmentController extends HttpServlet {
                 response.sendError(HttpServletResponse.SC_FORBIDDEN);
                 return;
             }
-            Path filePath = MedicalFileStorage.findDocx(requestId);
-            if (filePath == null) {
+            if (!MedicalFileStorage.hasDocx(requestId)) {
                 response.sendError(HttpServletResponse.SC_NOT_FOUND);
                 return;
             }
@@ -70,8 +67,7 @@ public class MedicalAttachmentController extends HttpServlet {
                     : "application/vnd.openxmlformats-officedocument.wordprocessingml.document");
             response.setHeader("Content-Disposition",
                     (isPdf ? "inline" : "attachment") + "; filename*=UTF-8''" + encoded);
-            response.setContentLengthLong(Files.size(filePath));
-            Files.copy(filePath, response.getOutputStream());
+            MedicalFileStorage.copyDocxTo(requestId, response.getOutputStream());
         } catch (SQLException | ClassNotFoundException e) {
             getServletContext().log("Serve medical PDF failed", e);
             response.sendError(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);

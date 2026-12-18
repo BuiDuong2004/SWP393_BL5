@@ -9,15 +9,35 @@ package dao;
  * @author ADMIN
  */
 import common.DBContext;
+import common.PasswordUtil;
 import java.sql.*;
 import java.util.ArrayList;
-import java.util.List;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import model.User;
 import model.UserDocument;
 
 public class UserDAO {
+
+    // Đăng nhập bằng email; username cũ được giữ lại trong DB để tương thích schema hiện tại.
+    public User checkLogin(String email, String password) throws SQLException, ClassNotFoundException {
+        String sql = "SELECT u.*, r.role_name FROM users u "
+                + "JOIN roles r ON u.role_id = r.role_id "
+                + "WHERE LOWER(u.email) = LOWER(?)";
+        try (Connection conn = DBContext.getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, email);
+            ResultSet rs = ps.executeQuery();
+            if (rs.next() && PasswordUtil.verify(password, rs.getString("password"))) {
+                User user = mapUser(rs);
+                if (PasswordUtil.needsUpgrade(rs.getString("password"))) {
+                    updatePasswordByUserId(user.getUserId(), PasswordUtil.hash(password));
+                }
+                return user;
+            }
+        }
+        return null;
+    }
 
     /** Creates an account and its uploaded file metadata in one database transaction. */
     public int createUserWithDocuments(User user, String status, List<UserDocument> documents)
@@ -139,19 +159,6 @@ public class UserDAO {
             ps.setString(1, email);
             try (ResultSet rs = ps.executeQuery()) {
                 return rs.next() ? mapUser(rs) : null;
-            }
-        }
-    }
-
-    public User findForAuthentication(String email) throws SQLException, ClassNotFoundException {
-        String sql = "SELECT u.*, r.role_name FROM users u JOIN roles r ON u.role_id = r.role_id WHERE LOWER(u.email) = LOWER(?)";
-        try (Connection conn = DBContext.getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setString(1, email);
-            try (ResultSet rs = ps.executeQuery()) {
-                if (!rs.next()) return null;
-                User user = mapUser(rs);
-                user.setPassword(rs.getString("password"));
-                return user;
             }
         }
     }

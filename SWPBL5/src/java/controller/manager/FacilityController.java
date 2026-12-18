@@ -12,6 +12,10 @@ import java.util.UUID;
 import model.User;
 import service.FacilityService;
 
+/**
+ * Controller xử lý toàn bộ luồng Quản lý phòng & giường cho vai trò MANAGER (/manager/facility).
+ * Áp dụng mô hình PRG (Post-Redirect-Get) để tránh gửi lại form khi tải lại trang.
+ */
 @WebServlet(name = "FacilityController", urlPatterns = {"/manager/facility"})
 public class FacilityController extends HttpServlet {
     private final FacilityService service = new FacilityService();
@@ -19,7 +23,10 @@ public class FacilityController extends HttpServlet {
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response) throws ServletException, IOException {
         request.setCharacterEncoding("UTF-8");
+        // 1. Kiểm tra đăng nhập, đúng vai trò MANAGER và trạng thái ACTIVE
         if (manager(request, response) == null) return;
+
+        // 2. Khởi tạo CSRF token theo session và lấy thông báo/dữ liệu form tạm (nếu vừa redirect từ POST) rồi xóa khỏi session
         HttpSession session = request.getSession();
         synchronized (session) {
             if (session.getAttribute("facilityToken") == null) session.setAttribute("facilityToken", UUID.randomUUID().toString());
@@ -29,6 +36,7 @@ public class FacilityController extends HttpServlet {
             session.removeAttribute(key);
         }
         try {
+            // 3. Đọc và kiểm tra tham số điều hướng màn hình (rooms: tổng quan, room: chi tiết phòng, history: lịch sử)
             int roomId = integer(request, "roomId", 0);
             String view = text(request, "view");
             if (view.isEmpty()) view = roomId > 0 ? "room" : "rooms";
@@ -40,12 +48,18 @@ public class FacilityController extends HttpServlet {
             String status = text(request, "bedStatus");
             String search = text(request, "patientSearch");
             if (search.length() > 100) throw new IllegalArgumentException("Tìm kiếm tối đa 100 ký tự.");
-            Map<String, Object> data = service.overview(roomId, status, search, page);
+
+            // 4. Gọi Service lấy dữ liệu thống kê (chỉ lấy phòng chăm sóc PATIENT_ROOM cho Manager)
+            Map<String, Object> data = service.overview(roomId, status, search, page, true);
             for (Map.Entry<String, Object> item : data.entrySet()) request.setAttribute(item.getKey(), item.getValue());
             for (Object row : (Iterable<?>) data.get("rooms")) {
                 Map<?, ?> room = (Map<?, ?>) row;
                 if (((Number) room.get("id")).intValue() == roomId) request.setAttribute("selectedRoom", room);
             }
+
+            // 5. Gắn trạng thái màn hình hiện tại để JSP chọn đúng view con (.jspf) theo quyền MANAGER
+            request.setAttribute("facilityMode", "MANAGER");
+            request.setAttribute("facilityBasePath", "/manager/facility");
             request.setAttribute("facilityView", view);
             request.setAttribute("selectedRoomId", roomId);
             request.setAttribute("selectedBedStatus", status);
@@ -53,21 +67,27 @@ public class FacilityController extends HttpServlet {
             request.setAttribute("historyPage", page);
             request.setAttribute("facilityLoaded", true);
         } catch (IllegalArgumentException ex) {
+            // Lỗi tham số đầu vào không hợp lệ -> trả HTTP 400
             response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
             request.setAttribute("facilityError", ex.getMessage());
         } catch (SQLException | ClassNotFoundException ex) {
+            // Lỗi truy cập cơ sở dữ liệu -> ghi log server và trả HTTP 503
             getServletContext().log("Cannot load room and bed overview", ex);
             response.setStatus(HttpServletResponse.SC_SERVICE_UNAVAILABLE);
             request.setAttribute("facilityError", "Không thể tải dữ liệu phòng và giường. Vui lòng thử lại.");
         }
+        // 6. Forward nội bộ sang trang JSP chính trong WEB-INF
         request.getRequestDispatcher("/WEB-INF/views/manager/facility.jsp").forward(request, response);
     }
 
     @Override
     protected void doPost(HttpServletRequest request, HttpServletResponse response) throws ServletException, IOException {
         request.setCharacterEncoding("UTF-8");
+        // 1. Kiểm tra quyền MANAGER đang hoạt động
         User user = manager(request, response);
         if (user == null) return;
+
+        // 2. Xác thực CSRF token nhằm chặn request giả mạo từ bên ngoài hoặc form hết hạn
         HttpSession session = request.getSession();
         String token = (String) session.getAttribute("facilityToken");
         if (token == null || !token.equals(request.getParameter("csrfToken"))) {
@@ -75,48 +95,46 @@ public class FacilityController extends HttpServlet {
             return;
         }
         try {
+            // 3. Phân luồng xử lý nghiệp vụ: Manager chỉ được bố trí, đổi phòng/giường và giải phóng (không sửa/thêm phòng giường)
             String action = text(request, "action");
+            if ("saveRoom".equals(action) || "saveBed".equals(action)) {
+                response.sendError(HttpServletResponse.SC_FORBIDDEN, "Chỉ Admin mới có quyền thêm hoặc chỉnh sửa phòng, giường.");
+                return;
+            }
             String success;
             switch (action) {
-                case "saveRoom":
-                    String floor = text(request, "floorNo");
-                    service.saveRoom(integer(request, "id", 0), text(request, "roomCode"), text(request, "name"),
-                            text(request, "roomType"), floor.isEmpty() ? null : parse(floor),
-                            integer(request, "capacity", 0), text(request, "status"));
-                    success = "Đã lưu thông tin phòng.";
-                    break;
-                case "saveBed":
-                    service.saveBed(integer(request, "id", 0), integer(request, "roomId", 0),
-                            text(request, "bedNumber"), text(request, "status"));
-                    success = "Đã lưu thông tin giường.";
-                    break;
-                case "assign":
+                case "assign": // Bố trí bệnh nhân nội trú vào giường trống
                     service.assign(integer(request, "patientId", 0), integer(request, "bedId", 0), user.getUserId(), text(request, "note"));
                     success = "Đã bố trí bệnh nhân vào giường.";
                     break;
-                case "transfer":
+                case "transfer": // Đổi phòng / giường cho bệnh nhân theo yêu cầu trong cùng transaction
                     service.transfer(integer(request, "assignmentId", 0), integer(request, "targetBedId", 0), user.getUserId(), text(request, "note"));
-                    success = "Đã chuyển giường và lưu lịch sử phân công.";
+                    success = "Đã đổi phòng / giường và lưu lịch sử phân công.";
                     break;
-                case "release":
+                case "release": // Giải phóng giường đang sử dụng và đóng phân công hiện tại
                     service.release(integer(request, "assignmentId", 0), user.getUserId());
                     success = "Đã giải phóng giường và lưu lịch sử phân công.";
                     break;
                 default:
                     throw new IllegalArgumentException("Thao tác không hợp lệ.");
             }
+            // Lưu thông báo thành công vào session để hiển thị sau khi redirect
             session.setAttribute("facilitySuccess", success);
         } catch (IllegalArgumentException ex) {
+            // Lỗi nghiệp vụ/validation: giữ lại lỗi và dữ liệu form để JS tự mở lại đúng modal
             session.setAttribute("facilityError", ex.getMessage());
             rememberForm(request, session);
         } catch (SQLException | ClassNotFoundException ex) {
+            // Lỗi DB: ghi log và giữ lại form để người dùng sửa/thử lại
             getServletContext().log("Room and bed operation failed", ex);
             session.setAttribute("facilityError", "Không thể lưu thay đổi. Vui lòng thử lại hoặc kiểm tra kết nối cơ sở dữ liệu.");
             rememberForm(request, session);
         }
+        // 4. Redirect về đúng màn hình trước đó (kết thúc chu trình PRG)
         response.sendRedirect(response.encodeRedirectURL(returnLocation(request)));
     }
 
+    /** Lưu tạm tên modal và các giá trị form vào session khi POST bị lỗi để khôi phục trên giao diện. */
     private static void rememberForm(HttpServletRequest request, HttpSession session) {
         String modal;
         switch (text(request, "action")) {
@@ -138,6 +156,7 @@ public class FacilityController extends HttpServlet {
         session.setAttribute("facilityModal", modal);
     }
 
+    /** Xác định URL quay về đúng màn hình người dùng đang thao tác (rooms, room, hoặc history). */
     private static String returnLocation(HttpServletRequest request) {
         String base = request.getContextPath() + "/manager/facility";
         String view = text(request, "returnView");
@@ -150,6 +169,7 @@ public class FacilityController extends HttpServlet {
         return base;
     }
 
+    /** Kiểm tra xác thực và phân quyền MANAGER đang ACTIVE; tắt cache trình duyệt cho trang quản trị. */
     private User manager(HttpServletRequest request, HttpServletResponse response) throws IOException {
         HttpSession session = request.getSession(false);
         User user = session == null ? null : (User) session.getAttribute("currentUser");
@@ -165,6 +185,7 @@ public class FacilityController extends HttpServlet {
         return user;
     }
 
+    // Các hàm tiện ích đọc và chuẩn hóa tham số từ request
     private static String text(HttpServletRequest r, String key) {
         String value = r.getParameter(key);
         return value == null ? "" : value.trim();

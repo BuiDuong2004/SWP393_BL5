@@ -47,6 +47,9 @@ public class FamilyRequest {
     private String roomPreference;
     private Integer preferredBedId;
     private String preferredBedLabel;
+    private Integer reservedBedId;
+    private String reservedBedLabel;
+    private String assignedBedLabel;
     private String idCardNo;
     private String address;
     private String contentBody;
@@ -257,6 +260,30 @@ public class FamilyRequest {
 
     public Integer getPreferredBedId() {
         return preferredBedId;
+    }
+
+    public Integer getReservedBedId() {
+        return reservedBedId;
+    }
+
+    public void setReservedBedId(Integer reservedBedId) {
+        this.reservedBedId = reservedBedId;
+    }
+
+    public String getReservedBedLabel() {
+        return reservedBedLabel;
+    }
+
+    public void setReservedBedLabel(String reservedBedLabel) {
+        this.reservedBedLabel = reservedBedLabel;
+    }
+
+    public String getAssignedBedLabel() {
+        return assignedBedLabel;
+    }
+
+    public void setAssignedBedLabel(String assignedBedLabel) {
+        this.assignedBedLabel = assignedBedLabel;
     }
 
     public String getPreferredBedLabel() {

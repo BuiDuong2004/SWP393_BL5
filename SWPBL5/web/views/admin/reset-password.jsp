@@ -37,7 +37,7 @@
                             <div class="input-group">
                                 <span class="input-group-text bg-light"><i class="bi bi-lock text-primary"></i></span>
                                 <input type="password" id="newPassword" name="password" class="form-control"
-                                       autocomplete="new-password" minlength="8" required>
+                                       autocomplete="new-password" required>
                             </div>
                         </div>
                         <div class="mb-4">

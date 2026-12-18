@@ -154,11 +154,13 @@ public class CapacityDAO {
         NotificationDAO notifDAO = new NotificationDAO();
 
         try (Connection conn = DBContext.getConnection()) {
+            conn.setTransactionIsolation(Connection.TRANSACTION_READ_COMMITTED);
             boolean oldAutoCommit = conn.getAutoCommit();
             conn.setAutoCommit(false);
             try {
                 // 1. Check request still open
-                String lockReqSql = "SELECT status, patient_id FROM family_request WHERE id = ? FOR UPDATE";
+                String lockReqSql = "SELECT status, request_type, patient_id, patient_name, patient_dob, "
+                        + "patient_gender, content, family_user_id FROM family_request WHERE id = ? FOR UPDATE";
                 try (PreparedStatement ps = conn.prepareStatement(lockReqSql)) {
                     ps.setInt(1, req.getId());
                     try (ResultSet rs = ps.executeQuery()) {
@@ -166,32 +168,67 @@ public class CapacityDAO {
                             throw new IllegalArgumentException("Không tìm thấy yêu cầu tiếp nhận.");
                         }
                         String curStatus = rs.getString("status");
-                        if ("ACCEPTED".equals(curStatus) || "REJECTED".equals(curStatus) || "CLOSED".equals(curStatus)) {
+                        if ("ACCEPTED".equals(curStatus) || "RESOLVED".equals(curStatus)
+                                || "REJECTED".equals(curStatus) || "CLOSED".equals(curStatus)) {
                             throw new IllegalStateException("Yêu cầu này đã được xử lý trước đó (" + curStatus + ").");
                         }
+                        if (!"ADMISSION".equals(rs.getString("request_type"))) {
+                            throw new IllegalArgumentException("Yêu cầu không phải đăng ký nhập viện.");
+                        }
+                        req.setPatientName(rs.getString("patient_name"));
+                        req.setPatientDob(rs.getDate("patient_dob"));
+                        req.setPatientGender(rs.getString("patient_gender"));
+                        req.setContent(rs.getString("content"));
+                        req.setFamilyUserId(rs.getInt("family_user_id"));
                     }
                 }
 
-                // 2. Check v_admission_capacity (free_beds AND free_caregiver_slots) + bed availability
+                Integer heldBedId = BedReservationDAO.findReservedBedId(conn, req.getId());
+                Integer effectiveBedId = heldBedId != null ? heldBedId : bedId;
+
+                // A held bed is already excluded from free_beds, but is usable by its own request.
+                BedReservationDAO.lockCaregiverCapacity(conn);
+                int otherHolds = BedReservationDAO.activeHoldCount(conn);
                 String capSql = "SELECT free_beds, free_caregiver_slots, can_admit_more FROM v_admission_capacity";
                 try (PreparedStatement ps = conn.prepareStatement(capSql); ResultSet rs = ps.executeQuery()) {
-                    if (!rs.next() || rs.getInt("can_admit_more") <= 0) {
+                    if (!rs.next() || rs.getInt("free_caregiver_slots") <= 0
+                            || (heldBedId == null && rs.getInt("free_caregiver_slots") <= otherHolds)
+                            || (heldBedId == null && rs.getInt("can_admit_more") <= 0)) {
                         int fb = rs.getRow() > 0 ? rs.getInt("free_beds") : 0;
                         int fs = rs.getRow() > 0 ? rs.getInt("free_caregiver_slots") : 0;
                         throw new IllegalStateException("Sức chứa thực tế không đủ để tiếp nhận thêm bệnh nhân "
                                 + "(Giường trống: " + fb + ", Slot Caregiver trống: " + fs + ").");
                     }
                 }
-                if (bedId == null) {
-                    throw new IllegalArgumentException("Vui lòng chọn giường trống (bed AVAILABLE) để bố trí khi tiếp nhận.");
+                if (effectiveBedId == null) {
+                    effectiveBedId = BedReservationDAO.chooseAvailableBed(conn, req);
                 }
-                String bedSql = "SELECT status FROM bed WHERE id = ? FOR UPDATE";
+                if (effectiveBedId == null) {
+                    throw new IllegalStateException("Không còn giường trống phù hợp để tiếp nhận.");
+                }
+                String bedSql = "SELECT b.status, b.bed_number, r.room_code, r.name AS room_name, "
+                        + "r.status AS room_status, r.room_type FROM bed b "
+                        + "JOIN room r ON r.id = b.room_id WHERE b.id = ? FOR UPDATE";
+                String bedLabel;
                 try (PreparedStatement ps = conn.prepareStatement(bedSql)) {
-                    ps.setInt(1, bedId);
+                    ps.setInt(1, effectiveBedId);
                     try (ResultSet rs = ps.executeQuery()) {
-                        if (!rs.next() || !"AVAILABLE".equals(rs.getString("status"))) {
-                            throw new IllegalStateException("Giường đã chọn không còn trống. Vui lòng chọn giường khác.");
+                        if (!rs.next() || !"ACTIVE".equals(rs.getString("room_status"))
+                                || !"PATIENT_ROOM".equals(rs.getString("room_type"))
+                                || !(heldBedId != null
+                                        ? "OCCUPIED".equals(rs.getString("status"))
+                                        : "AVAILABLE".equals(rs.getString("status")))) {
+                            throw new IllegalStateException("Giường giữ chỗ không còn hợp lệ. Vui lòng kiểm tra lại.");
                         }
+                        bedLabel = rs.getString("room_code") + " - " + rs.getString("room_name")
+                                + " / Giường " + rs.getString("bed_number");
+                    }
+                }
+                try (PreparedStatement ps = conn.prepareStatement(
+                        "SELECT id FROM patient_assignment WHERE bed_id = ? AND assign_type = 'BED' AND to_date IS NULL")) {
+                    ps.setInt(1, effectiveBedId);
+                    try (ResultSet rs = ps.executeQuery()) {
+                        if (rs.next()) throw new IllegalStateException("Giường đã có bệnh nhân.");
                     }
                 }
 
@@ -241,12 +278,13 @@ public class CapacityDAO {
                 }
 
                 // 5. Assign BED if selected
-                if (bedId != null) {
-                    insertAssignment(conn, newPatientId, "BED", bedId, null, managerStaffId, "Phân giường khi tiếp nhận");
+                if (effectiveBedId != null) {
+                    insertAssignment(conn, newPatientId, "BED", effectiveBedId, null, managerStaffId, "Phân giường khi tiếp nhận");
                     try (PreparedStatement ps = conn.prepareStatement("UPDATE bed SET status = 'OCCUPIED' WHERE id = ?")) {
-                        ps.setInt(1, bedId);
+                        ps.setInt(1, effectiveBedId);
                         ps.executeUpdate();
                     }
+                    if (heldBedId != null) BedReservationDAO.complete(conn, req.getId());
                 }
 
                 // 6. Assign DOCTOR & CAREGIVER if selected
@@ -296,7 +334,8 @@ public class CapacityDAO {
                 // 8. Notify Family
                 notifDAO.createNotification(conn, req.getFamilyUserId(), "REQUEST_UPDATE",
                         "Yêu cầu tiếp nhận đã được chấp nhận (" + patientCode + ")",
-                        "Hồ sơ bệnh nhân " + req.getPatientName() + " đã được tạo với mã " + patientCode + ". " + responseMessage,
+                        "Hồ sơ bệnh nhân " + req.getPatientName() + " đã được tạo với mã " + patientCode
+                        + " tại " + bedLabel + ". " + responseMessage,
                         "family_request", req.getId());
 
                 conn.commit();
