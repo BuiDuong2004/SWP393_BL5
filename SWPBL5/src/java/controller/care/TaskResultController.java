@@ -11,6 +11,10 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.util.Map;
 import model.User;
+import common.Filters;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
 
 @WebServlet("/care/task-result")
 public class TaskResultController extends HttpServlet {
@@ -22,12 +26,22 @@ public class TaskResultController extends HttpServlet {
         if (user == null) {
             return;
         }
+        String q = request.getParameter("q");
+        LocalDate from = Filters.date(request.getParameter("from"));
+        LocalDate to = Filters.date(request.getParameter("to"));
         try {
             Integer staffId = StaffDAO.staffIdOfUser(user.getUserId());
             if (staffId == null) {
                 request.setAttribute("error", "Tài khoản của bạn chưa có hồ sơ nhân viên.");
             } else {
-                request.setAttribute("tasks", TaskDAO.openTasksOf(staffId));
+                List<Map<String, Object>> tasks = new ArrayList<>();
+                for (Map<String, Object> t : TaskDAO.openTasksOf(staffId)) {
+                    if (Filters.matches(q, t.get("patient_name"), t.get("patient_code"), t.get("title"))
+                            && Filters.inRange(t.get("scheduled_at"), from, to)) {
+                        tasks.add(t);
+                    }
+                }
+                request.setAttribute("tasks", tasks);
                 String id = request.getParameter("taskId");
                 if (id != null && !id.isEmpty()) {
                     Map<String, Object> task = TaskDAO.findTask(Integer.parseInt(id));
