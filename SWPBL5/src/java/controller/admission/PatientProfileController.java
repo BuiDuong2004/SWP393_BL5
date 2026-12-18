@@ -43,7 +43,9 @@ public class PatientProfileController extends HttpServlet {
                     return;
                 }
                 request.setAttribute("patient", patient);
-                request.setAttribute("todayDate", LocalDate.now().toString());
+                LocalDate now = LocalDate.now();
+                request.setAttribute("todayDate", now.toString());
+                request.setAttribute("maxBirthDate", now.minusYears(18).toString());
                 request.setAttribute("familyLinks", service.getPatientFamilies(patientId));
                 request.setAttribute("familyUsers", service.getActiveFamilyUsers());
                 request.getRequestDispatcher("/views/admission/patient-detail.jsp").forward(request, response);

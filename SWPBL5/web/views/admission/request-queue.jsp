@@ -320,6 +320,7 @@
                                                                     <label class="form-label fw-semibold small">Phản hồi gửi gia đình (nếu có)</label>
                                                                     <textarea name="responseText" rows="3" class="form-control"
                                                                               placeholder="Nhập nội dung phản hồi tới gia đình..."><c:out value="${req.response}" /></textarea>
+                                                                    <div class="form-text">Chỉ dùng khi Quản lý trả lời trực tiếp; nếu giao Bác sĩ / Nhân viên, phản hồi sẽ gửi sau khi xử lý xong.</div>
                                                                 </div>
                                                             </div>
                                                         </div>

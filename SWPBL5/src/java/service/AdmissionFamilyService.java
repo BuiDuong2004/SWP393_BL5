@@ -81,7 +81,7 @@ public class AdmissionFamilyService {
 
             throw new IllegalArgumentException("Loại yêu cầu không hợp lệ.");
         }
-        String cleanTitle = requireText(title, "Vui lòng nhập tiêu đề yêu cầu.");
+        String cleanTitle = requireTextWithMax(title, "Vui lòng nhập tiêu đề yêu cầu.", 200, "Tiêu đề yêu cầu tối đa 200 ký tự.");
         String cleanContent = requireText(content, "Vui lòng nhập nội dung chi tiết.");
 
         FamilyRequest req = new FamilyRequest();
@@ -92,7 +92,7 @@ public class AdmissionFamilyService {
 
         Map<String, String> exam = null; // dữ liệu Mẫu 03 đọc từ file Word
         if ("ADMISSION".equals(requestType)) {
-            req.setPatientName(requireText(patientName, "Vui lòng nhập họ tên người cần tiếp nhận."));
+            req.setPatientName(requireTextWithMax(patientName, "Vui lòng nhập họ tên người cần tiếp nhận.", 100, "Họ tên bệnh nhân tối đa 100 ký tự."));
             req.setPatientDob(parseBirthDate(patientDobStr, "Vui lòng chọn ngày sinh hợp lệ (năm 4 chữ số, không vượt quá hôm nay)."));
             if (!VALID_GENDERS.contains(patientGender)) {
                 throw new IllegalArgumentException("Vui lòng chọn giới tính hợp lệ.");
@@ -137,7 +137,7 @@ public class AdmissionFamilyService {
         if ("ADMISSION".equals(existing.getRequestType())) {
             effectiveType = "ADMISSION";
         }
-        String cleanTitle = requireText(title, "Vui lòng nhập tiêu đề yêu cầu.");
+        String cleanTitle = requireTextWithMax(title, "Vui lòng nhập tiêu đề yêu cầu.", 200, "Tiêu đề yêu cầu tối đa 200 ký tự.");
         String cleanContent = requireText(content, "Vui lòng nhập nội dung chi tiết.");
 
         FamilyRequest updated = new FamilyRequest();
@@ -149,7 +149,7 @@ public class AdmissionFamilyService {
 
         Map<String, String> exam = null; // dữ liệu Mẫu 03 đọc từ file Word (null nếu không chọn file mới)
         if ("ADMISSION".equals(effectiveType)) {
-            updated.setPatientName(requireText(patientName, "Vui lòng nhập họ tên người cần tiếp nhận."));
+            updated.setPatientName(requireTextWithMax(patientName, "Vui lòng nhập họ tên người cần tiếp nhận.", 100, "Họ tên bệnh nhân tối đa 100 ký tự."));
             updated.setPatientDob(parseBirthDate(patientDobStr, "Vui lòng chọn ngày sinh hợp lệ (từ 01/01/1900 đến hôm nay)."));
             if (!VALID_GENDERS.contains(patientGender)) {
                 throw new IllegalArgumentException("Vui lòng chọn giới tính hợp lệ.");
@@ -257,6 +257,14 @@ public class AdmissionFamilyService {
                         existing.getTitle(), "family_request", requestId);
             }
         }
+        if (existing.getAssignedStaffId() != null) {
+            Integer staffUserId = capacityDAO.findUserIdByStaffId(existing.getAssignedStaffId());
+            if (staffUserId != null) {
+                notificationDAO.createNotification(staffUserId, "REQUEST_UPDATE",
+                        "Gia đình đã hủy yêu cầu #" + requestId,
+                        existing.getTitle(), "family_request", requestId);
+            }
+        }
     }
 
     public FamilyRequest getRequestById(int id) throws SQLException, ClassNotFoundException {
@@ -344,9 +352,10 @@ public class AdmissionFamilyService {
             throw new IllegalArgumentException("Không thể chọn cùng một nhân sự cho cả hai vai trò.");
         }
 
+        String persistedResponse = "RESOLVED".equals(nextStatus) ? resp : "";
         Integer managerStaffId = capacityDAO.findStaffIdByUserId(managerUserId);
         requestDAO.receiveAndAssign(requestId, managerStaffId, doctorStaffId, assignedStaffId,
-                nextStatus, capacityNote, responseText);
+                nextStatus, capacityNote, persistedResponse);
 
         if (doctorStaffId != null && !doctorStaffId.equals(existing.getDoctorId())) {
             Integer docUserId = capacityDAO.findUserIdByStaffId(doctorStaffId);
@@ -364,10 +373,10 @@ public class AdmissionFamilyService {
                         existing.getTitle(), "family_request", requestId);
             }
         }
-        if (!resp.isEmpty() || "RECEIVED".equals(nextStatus) || "RESOLVED".equals(nextStatus) || "CLOSED".equals(nextStatus)) {
+        if ("RESOLVED".equals(nextStatus) || "CLOSED".equals(nextStatus)) {
             notificationDAO.createNotification(existing.getFamilyUserId(), "REQUEST_UPDATE",
                     "Cập nhật yêu cầu: " + existing.getTitle(),
-                    resp.isEmpty() ? ("Trạng thái mới: " + nextStatus) : resp,
+                    persistedResponse.isEmpty() ? ("Trạng thái mới: " + nextStatus) : persistedResponse,
                     "family_request", requestId);
         }
     }
@@ -388,14 +397,15 @@ public class AdmissionFamilyService {
         return requestDAO.findCareConsultationsForDoctor(doctorStaffId, typeFilter, statusFilter);
     }
 
-    public void saveDoctorAssessment(int requestId, int doctorUserId,
-            String cognitiveLevel, String mmseScoreStr, String mobilityLevel,
-            String selfCareLevel, String wanderingRisk, String fallRisk,
-            String admissionAdvice, String assessmentNote, String responseNote, String nextStatus)
+    public void saveDoctorAssessment(int requestId, int doctorUserId, String assessmentNote)
             throws SQLException, ClassNotFoundException {
         FamilyRequest existing = requestDAO.findById(requestId);
-        if (existing == null) {
-            throw new IllegalArgumentException("Không tìm thấy yêu cầu #" + requestId);
+        if (existing == null || "ADMISSION".equals(existing.getRequestType())) {
+            throw new IllegalArgumentException("Không tìm thấy yêu cầu tư vấn #" + requestId);
+        }
+        Integer doctorStaffId = capacityDAO.findStaffIdByUserId(doctorUserId);
+        if (doctorStaffId == null || !doctorStaffId.equals(existing.getDoctorId())) {
+            throw new IllegalStateException("Yêu cầu này không được phân công cho bạn.");
         }
         if ("ACCEPTED".equals(existing.getStatus())
                 || "RESOLVED".equals(existing.getStatus())
@@ -403,77 +413,43 @@ public class AdmissionFamilyService {
                 || "CLOSED".equals(existing.getStatus())) {
             throw new IllegalStateException("Yêu cầu đã hoàn tất hoặc đóng, không thể chỉnh sửa đánh giá.");
         }
-        if (!"ADMISSION".equals(existing.getRequestType()) && existing.getAssessedAt() != null) {
+        if (existing.getAssessedAt() != null) {
             throw new IllegalStateException("Bác sĩ đã gửi tư vấn cho yêu cầu này rồi.");
         }
-        String cleanNote = requireText(assessmentNote, "Vui lòng nhập nội dung kết quả khám / đánh giá chuyên môn.");
-        String targetStatus = nextStatus;
-        String storedAssessmentNote = cleanNote;
-        String effectiveResponse = responseNote;
+        String cleanNote = requireText(assessmentNote, "Vui lòng nhập nội dung tư vấn chuyên môn.");
 
-        if ("ADMISSION".equals(existing.getRequestType())) {
-            targetStatus = "ASSESSING";
-            String cog = VALID_COGNITIVE.contains(cognitiveLevel) ? cognitiveLevel : "MODERATE";
-            Integer mmse = parseOptionalMmse(mmseScoreStr);
-            String mob = VALID_MOBILITY.contains(mobilityLevel) ? mobilityLevel : "ASSISTED";
-            String sc = VALID_SELF_CARE.contains(selfCareLevel) ? selfCareLevel : "PARTIAL";
-            String wr = VALID_RISK.contains(wanderingRisk) ? wanderingRisk : "MEDIUM";
-            String fr = VALID_RISK.contains(fallRisk) ? fallRisk : "MEDIUM";
-            String advice = ("OUTPATIENT".equals(admissionAdvice)) ? "OUTPATIENT" : "INPATIENT";
-            String mmseLabel = mmse == null ? "Chưa đo" : (mmse + "/30");
-            storedAssessmentNote = "Đánh giá lâm sàng: Nhận thức=" + cog
-                    + " | MMSE=" + mmseLabel
-                    + " | Đi lại=" + mob
-                    + " | Tự chăm sóc=" + sc
-                    + " | Đi lạc=" + wr
-                    + " | Té ngã=" + fr
-                    + " | Đề xuất=" + advice
-                    + "\n" + cleanNote;
-        } else if (existing.getAssignedStaffId() != null) {
-            String staffNote = existing.getStaffReplyNote();
-            if (staffNote == null) {
-                targetStatus = "IN_PROGRESS";
-                effectiveResponse = null;
-            } else {
-                targetStatus = "RESOLVED";
-                if (effectiveResponse == null || effectiveResponse.trim().isEmpty()) {
-                    effectiveResponse = combineCareReplies(cleanNote, staffNote);
-                }
-            }
-        } else {
-            targetStatus = "RESOLVED";
-            if (effectiveResponse == null || effectiveResponse.trim().isEmpty()) {
-                effectiveResponse = cleanNote;
-            }
-        }
+        boolean waitingForStaff = existing.getAssignedStaffId() != null && existing.getStaffReplyNote() == null;
+        String targetStatus = waitingForStaff ? "IN_PROGRESS" : "RESOLVED";
+        String effectiveResponse = waitingForStaff
+                ? null
+                : (existing.getAssignedStaffId() != null
+                        ? combineCareReplies(cleanNote, existing.getStaffReplyNote())
+                        : cleanNote);
 
-        Integer doctorStaffId = capacityDAO.findStaffIdByUserId(doctorUserId);
-        requestDAO.saveDoctorAssessment(requestId, doctorStaffId, storedAssessmentNote, effectiveResponse, targetStatus);
+        requestDAO.saveDoctorAssessment(requestId, doctorStaffId, cleanNote, effectiveResponse, targetStatus);
 
         if (existing.getReceivedBy() != null) {
             Integer mgrUserId = capacityDAO.findUserIdByStaffId(existing.getReceivedBy());
             if (mgrUserId != null) {
-                String notifTitle;
-                if ("ADMISSION".equals(existing.getRequestType())) {
-                    notifTitle = "Bác sĩ đã gửi hồ sơ kết quả khám (#" + requestId + ")";
-                } else if ("IN_PROGRESS".equals(targetStatus)) {
-                    notifTitle = "Bác sĩ đã tư vấn (#" + requestId + "), chờ nhân viên hoàn tất";
-                } else {
-                    notifTitle = "Bác sĩ đã phản hồi tư vấn (#" + requestId + ")";
-                }
+                String notifTitle = waitingForStaff
+                        ? ("Bác sĩ đã tư vấn (#" + requestId + "), chờ nhân viên hoàn tất")
+                        : ("Bác sĩ đã phản hồi tư vấn (#" + requestId + ")");
                 notificationDAO.createNotification(mgrUserId, "REQUEST_UPDATE",
                         notifTitle, cleanNote, "family_request", requestId);
             }
         }
-        if ("ADMISSION".equals(existing.getRequestType())) {
-            notificationDAO.createNotification(existing.getFamilyUserId(), "REQUEST_UPDATE",
-                    "Đã có hồ sơ kết quả khám từ Bác sĩ: " + existing.getTitle(),
-                    cleanNote, "family_request", requestId);
-        } else if ("RESOLVED".equals(targetStatus)) {
-            String msg = (effectiveResponse != null && !effectiveResponse.trim().isEmpty()) ? effectiveResponse.trim() : cleanNote;
+        if (waitingForStaff && existing.getAssignedStaffId() != null) {
+            Integer staffUserId = capacityDAO.findUserIdByStaffId(existing.getAssignedStaffId());
+            if (staffUserId != null) {
+                notificationDAO.createNotification(staffUserId, "REQUEST_UPDATE",
+                        "Bác sĩ đã tư vấn (#" + requestId + "), chờ nhân viên hoàn tất",
+                        cleanNote, "family_request", requestId);
+            }
+        }
+        if (!waitingForStaff && effectiveResponse != null) {
             notificationDAO.createNotification(existing.getFamilyUserId(), "REQUEST_UPDATE",
                     "Bác sĩ phản hồi yêu cầu: " + existing.getTitle(),
-                    msg, "family_request", requestId);
+                    effectiveResponse, "family_request", requestId);
         }
     }
 
@@ -505,8 +481,8 @@ public class AdmissionFamilyService {
         if (existing.getStaffReplyNote() != null) {
             throw new IllegalStateException("Bạn đã gửi phản hồi cho yêu cầu này rồi.");
         }
-        String cleanNote = requireText(staffNote, "Vui lòng nhập nội dung phản hồi hoặc kết quả thực hiện.");
-        String storedStaffNote = cleanNote.length() > 250 ? (cleanNote.substring(0, 247) + "...") : cleanNote;
+        String cleanNote = requireTextWithMax(staffNote, "Vui lòng nhập nội dung phản hồi hoặc kết quả thực hiện.",
+                250, "Nội dung phản hồi tối đa 250 ký tự.");
 
         boolean waitingForDoctor = existing.getDoctorId() != null && existing.getAssessedAt() == null;
         String targetStatus = waitingForDoctor ? "IN_PROGRESS" : "RESOLVED";
@@ -516,7 +492,7 @@ public class AdmissionFamilyService {
                         ? combineCareReplies(existing.getClinicalNoteBody(), cleanNote)
                         : cleanNote);
 
-        requestDAO.saveStaffReply(requestId, staffId, storedStaffNote, finalResponse, targetStatus);
+        requestDAO.saveStaffReply(requestId, staffId, cleanNote, finalResponse, targetStatus);
 
         if (existing.getReceivedBy() != null) {
             Integer mgrUserId = capacityDAO.findUserIdByStaffId(existing.getReceivedBy());
@@ -552,23 +528,6 @@ public class AdmissionFamilyService {
         return !doc.isEmpty() ? doc : staff;
     }
 
-    public void completeOutpatientConsultation(int requestId, int managerUserId, String responseMessage)
-            throws SQLException, ClassNotFoundException {
-        FamilyRequest req = requestDAO.findById(requestId);
-        if (req == null || !"ADMISSION".equals(req.getRequestType())) {
-            throw new IllegalArgumentException("Hồ sơ khám không tồn tại.");
-        }
-        String cleanResp = requireText(responseMessage, "Vui lòng nhập nội dung tư vấn gửi gia đình.");
-        Integer managerStaffId = capacityDAO.findStaffIdByUserId(managerUserId);
-        boolean ok = requestDAO.completeOutpatientConsultation(requestId, managerStaffId, cleanResp);
-        if (!ok) {
-            throw new IllegalStateException("Không thể chốt tư vấn ở trạng thái hiện tại.");
-        }
-        notificationDAO.createNotification(req.getFamilyUserId(), "REQUEST_UPDATE",
-                "Hoàn tất tư vấn (Không nhập nội trú): " + req.getTitle(),
-                cleanResp, "family_request", requestId);
-    }
-
     public int approveAdmission(int requestId, int managerUserId,
             String cognitiveLevel, String mmseScoreStr, String mobilityLevel, String selfCareLevel,
             String wanderingRisk, String fallRisk, String relationship,
@@ -587,6 +546,10 @@ public class AdmissionFamilyService {
         String effectiveFr = VALID_RISK.contains(fallRisk) ? fallRisk : req.getFallRisk();
 
         String cleanResp = requireText(responseMessage, "Vui lòng nhập thông báo xác nhận gửi gia đình.");
+        String cleanRel = (relationship == null || relationship.trim().isEmpty()) ? "Người thân" : relationship.trim();
+        if (cleanRel.length() > 50) {
+            throw new IllegalArgumentException("Mối quan hệ tối đa 50 ký tự.");
+        }
         Integer managerStaffId = capacityDAO.findStaffIdByUserId(managerUserId);
 
         Integer effectiveDoctor = doctorStaffId != null ? doctorStaffId : req.getDoctorId();
@@ -594,7 +557,7 @@ public class AdmissionFamilyService {
 
         return capacityDAO.acceptAdmissionTransactional(
                 req, managerStaffId, effectiveCog, effectiveMmse, effectiveMob, effectiveSc, effectiveWr, effectiveFr,
-                relationship, bedId, effectiveDoctor, effectiveCaregiver, capacityNote, cleanResp
+                cleanRel, bedId, effectiveDoctor, effectiveCaregiver, capacityNote, cleanResp
         );
     }
 
@@ -632,21 +595,11 @@ public class AdmissionFamilyService {
         if (p == null) {
             throw new IllegalArgumentException("Không tìm thấy hồ sơ bệnh nhân.");
         }
-        p.setFullName(requireText(fullName, "Họ tên bệnh nhân không được để trống."));
-        p.setDateOfBirth(parseBirthDate(dobStr, "Ngày sinh không hợp lệ (năm từ 1900 đến hôm nay)."));
+        p.setFullName(requireTextWithMax(fullName, "Họ tên bệnh nhân không được để trống.", 100, "Họ tên bệnh nhân tối đa 100 ký tự."));
+        p.setDateOfBirth(parseBirthDate(dobStr, "Ngày sinh không hợp lệ (từ 01/01/1900, bệnh nhân từ 18 tuổi trở lên)."));
         p.setGender(VALID_GENDERS.contains(gender) ? gender : "O");
-
-        String cleanIdCard = idCardNo == null ? null : idCardNo.trim();
-        if (cleanIdCard != null && !cleanIdCard.isEmpty() && !cleanIdCard.matches("^\\d{9,12}$")) {
-            throw new IllegalArgumentException("Số CCCD/CMND phải gồm từ 9 đến 12 chữ số.");
-        }
-        p.setIdCardNo((cleanIdCard == null || cleanIdCard.isEmpty()) ? null : cleanIdCard);
-
-        String cleanAddress = address == null ? null : address.trim();
-        if (cleanAddress != null && cleanAddress.length() > 255) {
-            throw new IllegalArgumentException("Địa chỉ không được vượt quá 255 ký tự.");
-        }
-        p.setAddress((cleanAddress == null || cleanAddress.isEmpty()) ? null : cleanAddress);
+        p.setIdCardNo(validateIdCard(idCardNo));
+        p.setAddress(validateAddress(address));
         p.setAdmissionStatus(VALID_ADMISSION_STATUS.contains(admissionStatus) ? admissionStatus : p.getAdmissionStatus());
 
         patientDAO.updateProfile(p);
@@ -666,7 +619,7 @@ public class AdmissionFamilyService {
         if (p == null) {
             throw new IllegalArgumentException("Không tìm thấy bệnh nhân.");
         }
-        String rel = requireText(relationship, "Vui lòng nhập mối quan hệ (VD: Con trai, Vợ/Chồng...).");
+        String rel = requireTextWithMax(relationship, "Vui lòng nhập mối quan hệ (VD: Con trai, Vợ/Chồng...).", 50, "Mối quan hệ tối đa 50 ký tự.");
         String nl = VALID_NOTIFY_LEVEL.contains(notifyLevel) ? notifyLevel : "ALL";
         patientDAO.linkFamily(patientId, familyUserId, rel, isPrimary, nl);
         notificationDAO.createNotification(familyUserId, "FAMILY_UPDATE",
@@ -777,22 +730,19 @@ public class AdmissionFamilyService {
         throw new IllegalArgumentException("Bạn không có quyền chọn hồ sơ bệnh nhân này.");
     }
 
-    private boolean familyOwnsPatient(int familyUserId, int patientId)
-            throws SQLException, ClassNotFoundException {
-        List<Patient> owned = patientDAO.findByFamilyUserId(familyUserId);
-        for (Patient p : owned) {
-            if (p.getId() == patientId) {
-                return true;
-            }
-        }
-        return false;
-    }
-
     private static String requireText(String val, String message) {
         if (val == null || val.trim().isEmpty()) {
             throw new IllegalArgumentException(message);
         }
         return val.trim();
+    }
+
+    private static String requireTextWithMax(String val, String emptyMsg, int maxLen, String maxMsg) {
+        String clean = requireText(val, emptyMsg);
+        if (clean.length() > maxLen) {
+            throw new IllegalArgumentException(maxMsg);
+        }
+        return clean;
     }
 
     private static Date parseBirthDate(String val, String message) {
@@ -812,8 +762,8 @@ public class AdmissionFamilyService {
         if (local.isBefore(LocalDate.of(1900, 1, 1))) {
             throw new IllegalArgumentException("Ngày sinh không được nhỏ hơn năm 1900 (từ 01/01/1900 trở đi).");
         }
-        if (local.isAfter(LocalDate.now())) {
-            throw new IllegalArgumentException("Ngày sinh không được lớn hơn ngày hiện tại.");
+        if (local.isAfter(LocalDate.now().minusYears(18))) {
+            throw new IllegalArgumentException("Ngày sinh không hợp lệ: bệnh nhân phải từ 18 tuổi trở lên.");
         }
         return Date.valueOf(local);
     }
@@ -839,28 +789,6 @@ public class AdmissionFamilyService {
             throw new IllegalArgumentException(message);
         }
         return Date.valueOf(local);
-    }
-
-    private static Date parseRequiredDate(String val, String message) {
-        if (val == null || val.trim().isEmpty()) {
-            throw new IllegalArgumentException(message);
-        }
-        try {
-            return Date.valueOf(val.trim());
-        } catch (IllegalArgumentException e) {
-            throw new IllegalArgumentException(message);
-        }
-    }
-
-    private static Date parseOptionalDate(String val) {
-        if (val == null || val.trim().isEmpty()) {
-            return null;
-        }
-        try {
-            return Date.valueOf(val.trim());
-        } catch (IllegalArgumentException e) {
-            throw new IllegalArgumentException("Định dạng ngày không hợp lệ.");
-        }
     }
 
     private static Integer parseOptionalMmse(String val) {

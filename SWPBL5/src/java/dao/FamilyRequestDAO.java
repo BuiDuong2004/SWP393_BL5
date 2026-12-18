@@ -306,22 +306,6 @@ public class FamilyRequestDAO {
         }
     }
 
-    public boolean completeOutpatientConsultation(int requestId, Integer managerStaffId, String responseMessage)
-            throws SQLException, ClassNotFoundException {
-        String sql = "UPDATE family_request SET "
-                + "received_by = COALESCE(?, received_by), "
-                + "response = ?, "
-                + "responded_at = NOW(), "
-                + "status = 'RESOLVED' "
-                + "WHERE id = ? AND request_type = 'ADMISSION' AND status NOT IN ('ACCEPTED','REJECTED','CLOSED')";
-        try (Connection conn = DBContext.getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
-            setNullableInt(ps, 1, managerStaffId);
-            ps.setString(2, responseMessage);
-            ps.setInt(3, requestId);
-            return ps.executeUpdate() > 0;
-        }
-    }
-
     private void appendTypeStatusFilters(StringBuilder sql, List<Object> params,
             String typeFilter, String statusFilter) {
         if (typeFilter != null && !typeFilter.trim().isEmpty()) {

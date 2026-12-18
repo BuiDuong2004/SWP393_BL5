@@ -176,7 +176,9 @@ public class FamilyRequestController extends HttpServlet {
     }
 
     private void prepareAdmissionForm(HttpServletRequest request) {
-        request.setAttribute("todayDate", LocalDate.now().toString());
+        LocalDate now = LocalDate.now();
+        request.setAttribute("todayDate", now.toString());
+        request.setAttribute("maxBirthDate", now.minusYears(18).toString());
         request.setAttribute("roomPreferenceOptions", service.getRoomPreferenceOptions());
     }
 
@@ -201,7 +203,9 @@ public class FamilyRequestController extends HttpServlet {
         request.setAttribute("filterStatus", statusFilter);
         request.setAttribute("fromDate", fromDate != null ? fromDate.trim() : "");
         request.setAttribute("toDate", toDate != null ? toDate.trim() : "");
-        request.setAttribute("todayDate", LocalDate.now().toString());
+        LocalDate now = LocalDate.now();
+        request.setAttribute("todayDate", now.toString());
+        request.setAttribute("maxBirthDate", now.minusYears(18).toString());
         try {
             request.setAttribute("myRequests", service.getFamilyRequests(familyUserId, typeFilter, statusFilter, fromDate, toDate));
             request.setAttribute("linkedPatients", service.getActiveLinkedPatientsForFamily(familyUserId));

@@ -148,30 +148,26 @@
                                                 </jsp:include>
                                                 <div class="small text-muted mt-1"><fmt:formatDate value="${req.createdAt}" pattern="dd/MM/yyyy HH:mm" /></div>
                                             </td>
-                                            <td>
+                                            <td class="text-nowrap">
                                                 <div class="fw-bold text-primary"><c:out value="${req.patientName}" /></div>
-                                                <div class="small">Sinh: <fmt:formatDate value="${req.patientDob}" pattern="dd/MM/yyyy" /> | Giới tính: <c:out value="${req.patientGender}" /></div>
-                                                <c:if test="${not empty req.idCardNo or not empty req.address}">
-                                                    <div class="small text-muted">
-                                                        <c:if test="${not empty req.idCardNo}">CCCD: <c:out value="${req.idCardNo}" /></c:if>
-                                                        <c:if test="${not empty req.idCardNo and not empty req.address}"> | </c:if>
-                                                        <c:if test="${not empty req.address}">Đ/c: <c:out value="${req.address}" /></c:if>
-                                                    </div>
-                                                </c:if>
-                                                <c:if test="${req.desiredAdmitDate != null}">
-                                                    <div class="small text-muted">Dự kiến vào: <fmt:formatDate value="${req.desiredAdmitDate}" pattern="dd/MM/yyyy" /></div>
-                                                </c:if>
                                                 <div class="small text-muted">
-                                                    Lưu trú: <strong>${req.stayType == 'SHORT_TERM' ? 'Ngắn ngày' : 'Ở lâu dài'}</strong>
-                                                    <c:if test="${req.expectedDepartureDate != null}">
-                                                        | Ngày đi: <strong><fmt:formatDate value="${req.expectedDepartureDate}" pattern="dd/MM/yyyy" /></strong>
-                                                    </c:if>
+                                                    Sinh: <fmt:formatDate value="${req.patientDob}" pattern="dd/MM/yyyy" />
                                                 </div>
-                                                <c:if test="${not empty req.roomPreference}">
-                                                    <div class="small text-primary">
-                                                        <i class="bi bi-door-open me-1"></i>Nhu cầu: <strong><c:out value="${req.roomPreference}" /></strong>
-                                                    </div>
+                                                <div class="small text-muted">
+                                                    Giới tính:
+                                                    <c:choose>
+                                                        <c:when test="${req.patientGender == 'M'}">Nam</c:when>
+                                                        <c:when test="${req.patientGender == 'F'}">Nữ</c:when>
+                                                        <c:otherwise>Khác</c:otherwise>
+                                                    </c:choose>
+                                                </div>
+                                                <c:if test="${not empty req.familyPhone}">
+                                                    <div class="small text-muted">SĐT người nhà: <strong class="text-dark"><c:out value="${req.familyPhone}" /></strong></div>
                                                 </c:if>
+                                            </td>
+                                            <td>
+                                                <div class="fw-semibold text-dark"><c:out value="${req.title}" /></div>
+                                                <div class="small text-muted"><c:out value="${req.contentBody}" /></div>
                                                 <c:if test="${req.hasAttachment}">
                                                     <div class="mt-1">
                                                         <a href="${pageContext.request.contextPath}/care/medical-file?requestId=${req.id}"
@@ -180,10 +176,6 @@
                                                         </a>
                                                     </div>
                                                 </c:if>
-                                            </td>
-                                            <td>
-                                                <div class="fw-semibold text-dark"><c:out value="${req.title}" /></div>
-                                                <div class="small text-muted"><c:out value="${req.contentBody}" /></div>
                                                 <c:if test="${not empty req.assessmentNote}">
                                                     <div class="border-top pt-1 mt-1 small">
                                                         <span class="fw-semibold text-success">BS <c:out value="${req.doctorName}" />:</span>
@@ -270,6 +262,29 @@
 
                                                             <input type="hidden" name="capacityNote"
                                                                    value="Giường trống: ${capacity != null ? capacity.freeBeds : 0}, Suất chăm sóc còn: ${capacity != null ? capacity.freeCaregiverSlots : 0}">
+                                                            <div class="border rounded p-2 mb-3 bg-light small">
+                                                                <div class="row g-1">
+                                                                    <div class="col-sm-6"><span class="text-muted">Người gửi:</span> <strong><c:out value="${req.familyName}" /></strong></div>
+                                                                    <c:if test="${not empty req.familyPhone}">
+                                                                        <div class="col-sm-6"><span class="text-muted">SĐT người nhà:</span> <strong><c:out value="${req.familyPhone}" /></strong></div>
+                                                                    </c:if>
+                                                                    <c:if test="${not empty req.idCardNo}">
+                                                                        <div class="col-sm-6"><span class="text-muted">CCCD:</span> <strong><c:out value="${req.idCardNo}" /></strong></div>
+                                                                    </c:if>
+                                                                    <c:if test="${req.desiredAdmitDate != null}">
+                                                                        <div class="col-sm-6"><span class="text-muted">Dự kiến vào:</span> <strong><fmt:formatDate value="${req.desiredAdmitDate}" pattern="dd/MM/yyyy" /></strong></div>
+                                                                    </c:if>
+                                                                    <div class="col-sm-6">
+                                                                        <span class="text-muted">Lưu trú:</span> <strong>${req.stayType == 'SHORT_TERM' ? 'Ngắn ngày' : 'Ở lâu dài'}</strong>
+                                                                        <c:if test="${req.expectedDepartureDate != null}">
+                                                                            (Đi: <fmt:formatDate value="${req.expectedDepartureDate}" pattern="dd/MM/yyyy" />)
+                                                                        </c:if>
+                                                                    </div>
+                                                                    <c:if test="${not empty req.address}">
+                                                                        <div class="col-12"><span class="text-muted">Địa chỉ:</span> <c:out value="${req.address}" /></div>
+                                                                    </c:if>
+                                                                </div>
+                                                            </div>
                                                             <c:if test="${not empty req.roomPreference}">
                                                                 <div class="alert alert-info small mb-3 py-2">
                                                                     <i class="bi bi-door-open me-1"></i>
@@ -327,7 +342,7 @@
                                                                 </div>
                                                                 <div class="col-md-6">
                                                                     <label class="form-label small fw-semibold">Quan hệ với Family *</label>
-                                                                    <input type="text" name="relationship" class="form-control" value="Người thân" required>
+                                                                    <input type="text" name="relationship" class="form-control" maxlength="50" value="Người thân" required>
                                                                 </div>
                                                                 <div class="col-md-6">
                                                                     <label class="form-label small fw-semibold">Bác sĩ phụ trách</label>
