@@ -52,6 +52,7 @@ Hệ thống chỉ có một tài khoản `ADMIN`. Không thể cấp vai trò A
 - **Tiếp nhận bệnh nhân (`BP02`):** Family gửi hồ sơ/yêu cầu tiếp nhận tại `/care/admission-request`; Doctor xem hàng đợi và ghi đánh giá tại `/doctor/care-requests`; Manager theo dõi sức chứa, bố trí nhân sự/giường và chấp nhận hoặc từ chối tại `/manager/admission`. Hồ sơ bệnh nhân được xem tại `/manager/patients`.
 - **Cổng gia đình (`BP10`):** Family theo dõi yêu cầu của mình tại `/care/care-requests`, gửi Care Request tại `/care/care-request`, và theo dõi thông tin người thân tại `/care/family-portal`. File y tế được phục vụ qua `/care/medical-file` với kiểm tra quyền sở hữu hồ sơ của Family.
 - **Hồ sơ sức khỏe (`BP03`):** Doctor xem hồ sơ khám và biểu mẫu đánh giá tại `/doctor/patient-health`; tải file chuyên môn qua `/doctor/patient-health/file`.
+- **Kế hoạch chăm sóc (`BP04`):** Doctor xem phòng có bệnh nhân đang được mình phân công, chọn bệnh nhân nội trú trong phòng và lưu kế hoạch dạng mô tả tại `/doctor/care-plans`. Mỗi kế hoạch gắn với bác sĩ, bệnh nhân và thời điểm tạo; quyền phụ trách được xác thực lại ở server khi ghi.
 - **Phòng, giường và sức chứa (`BP09`):** Manager quản lý phòng/giường, bố trí, chuyển hoặc giải phóng giường, tra cứu lịch sử phân công và lịch sử phòng tại `/manager/facility`. Quy tắc dữ liệu và cách sử dụng được mô tả trong [ROOM_BED_MANAGEMENT.md](SWPBL5/ROOM_BED_MANAGEMENT.md).
 - Các route nghiệp vụ này kiểm tra session và role ở server; controller nghiệp vụ tiếp tục tự kiểm tra role trước khi đọc hoặc thay đổi dữ liệu.
 
@@ -64,7 +65,7 @@ Hệ thống chỉ có một tài khoản `ADMIN`. Không thể cấp vai trò A
 | Khách | `/register`, `/staff-application` | Tự đăng ký tài khoản Family; hoặc gửi hồ sơ ứng tuyển Doctor/Nurse/Caregiver với ảnh và chứng chỉ để Admin xét duyệt. |
 | Mọi role đã đăng nhập | `/profile` | Sửa họ tên/số điện thoại, cập nhật ảnh đại diện; mở popup đổi mật khẩu; nhân viên chuyên môn xem ảnh/chứng chỉ đã nộp. |
 | Admin | `/admin/users`, `/admin/users/add` | Xem tài khoản theo trang, tìm/lọc trong trang hiện tại, duyệt/khóa và đổi role; tạo tài khoản nhân sự kèm giấy tờ. Mật khẩu ngẫu nhiên hiện một lần trong popup. |
-| Manager | `/manager/dashboard` | Xem tổng số tài khoản, tài khoản đang hoạt động/chờ duyệt/bị khóa, cơ cấu từng role và tỷ lệ sử dụng giường/phòng bệnh. |
+| Manager | `/manager/dashboard` | Xem tài khoản, sức chứa phòng/giường, hồ sơ nhân viên kèm ảnh đại diện và bằng cấp/chứng chỉ; lọc báo cáo theo tháng về nhiệm vụ chăm sóc, kết quả, tải công việc và ghi nhận sức khỏe; xem xu hướng sáu tháng. Thuốc chưa có bảng dữ liệu trong schema hiện tại. |
 | Y tá, điều dưỡng | `/staff/news` | Tạo bài chia sẻ, xem mọi trạng thái, đọc lý do từ chối và sửa/gửi lại bài bị từ chối. Có lối tắt **Đăng tin** trên header. |
 | Manager | `/manager/news` | Xem tất cả bài, tìm kiếm, lọc theo trạng thái, phân trang; duyệt để xuất bản hoặc từ chối kèm lý do. |
 | Family | `/care/family-portal` | Theo dõi thông tin và hoạt động của người thân. |
@@ -75,6 +76,7 @@ Hệ thống chỉ có một tài khoản `ADMIN`. Không thể cấp vai trò A
 | Doctor | `/doctor/care-requests` | Đánh giá chuyên môn hồ sơ tiếp nhận/yêu cầu và gửi tư vấn. |
 | Manager | `/manager/admission`, `/manager/patients` | Xem sức chứa, đánh giá Doctor, duyệt/từ chối tiếp nhận, gán giường/nhân sự và xem hồ sơ bệnh nhân. |
 | Doctor | `/doctor/patients`, `/doctor/patient-health`, `/doctor/patient-health/file` | Chọn hồ sơ tiếp nhận được giao, xem dữ liệu sức khỏe đã trích từ DOCX và tải lại tệp gốc. |
+| Doctor | `/doctor/care-plans` | Xem phòng/bệnh nhân được phân công phụ trách, xem lịch sử và tạo kế hoạch chăm sóc bằng mô tả. |
 | Manager | `/manager/facility` | Quản lý phòng/giường, lọc/tìm kiếm, bố trí bệnh nhân, chuyển hoặc giải phóng giường và xem lịch sử. Chi tiết ở [ROOM_BED_MANAGEMENT.md](SWPBL5/ROOM_BED_MANAGEMENT.md). |
 
 Các URL trên được đối chiếu với `@WebServlet` trong mã nguồn. `RoleAccessFilter` còn liệt kê một số URL dành cho module tương lai; route chỉ có trong filter nhưng chưa có Servlet/JSP tương ứng chưa được tính là màn hình đã triển khai.
@@ -114,17 +116,18 @@ flowchart LR
 |---|---|---|
 | Thêm bảng `user_documents` | Chạy một lần `SWPBL5/sql/20261214_user_documents.sql` trên database `dementia_care`. | Lưu metadata avatar/chứng chỉ: `user_id`, loại tài liệu, khóa lưu file, tên gốc, MIME, kích thước, thời điểm tạo. Có foreign key tới `users(user_id)` và xóa metadata theo tài khoản. |
 | Mật khẩu | Không thêm cột hay đổi kiểu cột. | Hash PBKDF2 nằm trong `users.password` hiện có; username nội bộ nhận email theo schema hiện tại. Không có cột theo dõi đổi mật khẩu lần đầu. |
-| Ảnh/chứng chỉ thật | Không lưu blob trong MySQL. | File nằm ngoài webroot tại `DSCC_UPLOAD_DIR` hoặc `dscc-private-uploads`; `storage_key` trong bảng trỏ tới file. Route tải kiểm tra Admin hoặc chủ sở hữu. |
-| Admission, Family, hồ sơ sức khỏe, Room/Bed | Không có migration mới kèm các module này trong nhánh. | Code dùng schema `dementia_care` hiện có như `family_request`, `patient`, `patient_family`, `health_exam_form`, `room`, `bed`, `patient_assignment`, `staff`, `notification` và view `v_admission_capacity`. Biểu mẫu khám được bóc tách vào `health_exam_form`; file DOCX nằm trong kho tệp riêng. Module Room/Bed không đổi cấu trúc DB. |
-| Dashboard Manager | Không thay đổi schema. | Thống kê được tổng hợp trực tiếp từ `users`, `roles`, `room`, `bed` và phân công giường đang mở trong `patient_assignment`. Tỷ lệ sử dụng giường lấy giường khả dụng/đang dùng tại phòng bệnh `ACTIVE`; tỷ lệ phòng kín là phòng bệnh có giường mà mọi giường khả dụng đều đang được dùng. |
-| Tin tức | Chạy một lần `SWPBL5/sql/20261215_news_posts.sql` trên `dementia_care`. | Tạo `news_posts` để lưu bài, trạng thái duyệt, người duyệt, ghi chú và khóa ảnh. File ảnh được lưu ở `DSCC_UPLOAD_DIR/news` hoặc `~/dscc-private-uploads/news`, không lưu blob trong MySQL; endpoint chỉ công khai ảnh khi bài đã xuất bản. |
+| Ảnh đại diện, hồ sơ/chứng chỉ, ảnh Tin tức và hồ sơ bệnh án | Không lưu nội dung file trong MySQL. | File nằm trong thư mục riêng được Google Drive for desktop đồng bộ; DB chỉ lưu khóa/metadata hoặc mã hồ sơ dùng để suy ra khóa. Backend kiểm tra quyền rồi mới trả file. |
+| Admission, Family, hồ sơ sức khỏe, Room/Bed | Không có migration mới kèm các module này trong nhánh. | Code dùng schema `dementia_care` hiện có như `family_request`, `patient`, `patient_family`, `health_exam_form`, `room`, `bed`, `patient_assignment`, `staff`, `notification` và view `v_admission_capacity`. Biểu mẫu khám được bóc tách vào `health_exam_form`; file DOCX nằm trong thư mục Google Drive đang đồng bộ. Module Room/Bed không đổi cấu trúc DB. |
+| Dashboard Manager | Không thay đổi schema. | Thống kê tài khoản và sức chứa từ `users`, `roles`, `room`, `bed`, `patient_assignment`; báo cáo tháng về nhiệm vụ chăm sóc, tải công việc và ghi nhận sức khỏe từ `care_task`/`health_record`, kèm xu hướng sáu tháng. Schema hiện tại không có bảng thuốc/y lệnh thuốc nên báo cáo nêu rõ mục này chưa có dữ liệu. |
+| Tin tức | Chạy một lần `SWPBL5/sql/20261215_news_posts.sql` trên `dementia_care`. | `news_posts` lưu bài, trạng thái duyệt, người duyệt, ghi chú và khóa ảnh. Ảnh nằm trong thư mục Google Drive đang đồng bộ; endpoint chỉ trả ảnh khi bài được xuất bản hoặc người xem có quyền xem bản nháp. |
+| Kế hoạch chăm sóc | Chạy một lần `SWPBL5/sql/20261218_care_plans.sql` trên `dementia_care`. | `care_plan` lưu `patient_id`, `doctor_staff_id`, mô tả và thời điểm tạo. Doctor chỉ xem/tạo kế hoạch với bệnh nhân có phân công `DOCTOR` còn hiệu lực. |
 
 Repository hiện không chứa bản dump/schema khởi tạo đầy đủ cho toàn bộ database. Vì vậy, migration `user_documents` chỉ bổ sung bảng này; không thay thế schema nghiệp vụ đã có trong MySQL.
 
 ## 3. Luồng nghiệp vụ chính
 
 1. **Tiếp nhận (`BP02`, `BP09`):** Family gửi hồ sơ → Manager kiểm tra sức chứa → Doctor đánh giá → Manager duyệt, xếp phòng/giường và liên kết tài khoản Family.
-2. **Lập kế hoạch (`BP04`):** Doctor lập kế hoạch theo hồ sơ và nguy cơ → Manager giao việc cho Nurse và Caregiver → nhân sự cập nhật kết quả → Doctor đánh giá, điều chỉnh.
+2. **Lập kế hoạch (`BP04`):** Doctor mở danh sách phòng có bệnh nhân đang được phân công → xem hồ sơ và nguy cơ của bệnh nhân → lưu kế hoạch chăm sóc dạng mô tả → kế hoạch được lưu kèm Doctor và bệnh nhân để tra cứu lại.
 3. **Chăm sóc và hoạt động (`BP05`, `BP06`):** Caregiver hỗ trợ theo lịch → ghi nhận sinh hoạt, tương tác và biểu hiện bất thường.
 4. **Chăm sóc y tế (`BP03`):** Doctor cập nhật chẩn đoán, thuốc và y lệnh → Nurse thực hiện → ghi nhận chỉ số sức khỏe để theo dõi.
 5. **Xử lý sự cố (`BP07`):** Caregiver/Nurse báo cáo → Manager điều phối và Doctor/Nurse can thiệp → thông báo Family → đóng sự cố.
@@ -146,10 +149,9 @@ Repository hiện không chứa bản dump/schema khởi tạo đầy đủ cho 
 - Ứng viên `DOCTOR`, `NURSE` hoặc `CAREGIVER` dùng đường dẫn riêng `/staff-application`. Form hiện trong popup riêng, yêu cầu thông tin cơ bản, mật khẩu, ảnh đại diện và ít nhất một chứng chỉ/bằng cấp. Hồ sơ tạo tài khoản `PENDING` để Admin xét duyệt. Không có đăng ký công khai cho `MANAGER` hoặc `ADMIN`.
 - Admin dùng **Thêm nhân sự** trong `/admin/users/add` để tạo tài khoản `MANAGER`, `DOCTOR`, `NURSE` hoặc `CAREGIVER`, kèm ảnh và chứng chỉ. Mật khẩu không nhập trên form: hệ thống sinh ngẫu nhiên và chỉ hiện một lần cùng email trong popup. Nhân viên có thể dùng ngay hoặc tự đổi trong trang hồ sơ.
 - Mọi role có thể cập nhật ảnh đại diện tại `/profile`; Doctor, Nurse và Caregiver cũng xem được chứng chỉ của chính mình. Admin xem hồ sơ trong dashboard. Trang hồ sơ cho phép mọi role tự mở popup để đổi mật khẩu khi muốn.
-- Trước khi chạy các form hồ sơ, chạy migration `sql/20261214_user_documents.sql` trong database `dementia_care`. Migration tạo bảng metadata `user_documents`; file thật không lưu trong MySQL.
-- Mặc định tệp nằm ngoài webroot tại thư mục `dscc-private-uploads` trong thư mục home của tài khoản chạy Tomcat. Có thể đặt `DSCC_UPLOAD_DIR` để chọn ổ/thư mục riêng; không đặt trong `web/`, `build/`, thư mục Git hoặc thư mục đồng bộ công khai. Ảnh giới hạn 3 MB; mỗi chứng chỉ PDF/JPG/PNG giới hạn 10 MB, tối đa 3 chứng chỉ; tên lưu được sinh ngẫu nhiên và chỉ Admin hoặc chính chủ tài khoản được tải hồ sơ.
-- Ảnh minh họa công khai dùng chung của trang web đặt trong `web/assets/img/`; hướng dẫn đặt tên và tham chiếu nằm tại `web/assets/img/README.md`. Không lưu ảnh đại diện/chứng chỉ hồ sơ trong thư mục công khai này.
-- Khi triển khai production hoặc nhiều máy Tomcat, chuyển file sang private object storage (bucket riêng, không public); giữ trong database khóa đối tượng, rồi tải qua backend có kiểm tra quyền hoặc URL ký hạn ngắn. Google Drive cá nhân hợp cho chia sẻ thủ công, không phải kho tài liệu nghiệp vụ của ứng dụng.
+- Trước khi chạy các form hồ sơ, chạy migration `sql/20261214_user_documents.sql` trong database `dementia_care`. Bảng này chỉ lưu metadata và `storage_key`, không lưu nội dung ảnh/chứng chỉ.
+- File tải lên được lưu trong thư mục Google Drive for desktop đang đồng bộ, không nằm trong DB hoặc webroot. Chỉ chia sẻ thư mục với tài khoản cần thiết; backend vẫn kiểm tra quyền trước khi trả hồ sơ. Ảnh giới hạn 3 MB; mỗi chứng chỉ PDF/JPG/PNG giới hạn 10 MB, tối đa 3 chứng chỉ.
+- Ảnh minh họa cố định của giao diện vẫn được đóng gói tại `web/assets/img/`; file do người dùng tải lên được lưu trong thư mục Google Drive riêng.
 
 ## 4. Cấu trúc dự án
 
@@ -229,10 +231,22 @@ Dùng font **Be Vietnam Pro**. Màn hình nhân viên mặc định 14px; Family
 ## 6. Chạy dự án
 
 1. Cài JDK 11, Apache Tomcat 10 và MySQL.
-2. Tạo/import database `dementia_care`, sau đó chạy schema và dữ liệu seed tương ứng; chạy `SWPBL5/sql/20261214_user_documents.sql` và `SWPBL5/sql/20261215_news_posts.sql` để bật lưu hồ sơ người dùng và Tin tức.
+2. Tạo/import database `dementia_care`, sau đó chạy schema và dữ liệu seed tương ứng; chạy các migration `SWPBL5/sql/20261214_user_documents.sql`, `SWPBL5/sql/20261215_news_posts.sql` và `SWPBL5/sql/20261218_care_plans.sql`.
 3. Kiểm tra thông tin kết nối trong `src/java/common/DBContext.java`. Cấu hình hiện tại là MySQL `localhost:3306`, database `dementia_care`, user `root`; đổi URL, tài khoản và mật khẩu cho khớp máy cá nhân/schema đã tạo.
-4. Trong NetBeans, mở thư mục `SWPBL5`, chọn Tomcat 10 làm server và chạy project.
-5. Mở đường dẫn gốc ứng dụng do Tomcat hiển thị để vào trang chủ; chọn **Đăng nhập** hoặc **Đăng ký tài khoản** từ đó.
+4. Cài Google Drive for desktop, đăng nhập đúng tài khoản Google cần dùng và bật đồng bộ một thư mục riêng, ví dụ `My Drive/DSCC Uploads`.
+5. Khai báo biến môi trường Windows `DSCC_GOOGLE_DRIVE_DIR` trỏ tới đường dẫn thư mục đó trên máy, ví dụ `G:\My Drive\DSCC Uploads`. Tomcat và Drive for desktop cần chạy cùng tài khoản Windows.
+6. Đóng rồi mở lại NetBeans để IDE nhận biến môi trường, sau đó chạy **Clean and Build** và chạy project trên Tomcat.
+7. Mở đường dẫn gốc ứng dụng do Tomcat hiển thị để vào trang chủ; chọn **Đăng nhập** hoặc **Đăng ký tài khoản** từ đó.
+
+#### Cấu hình Google Drive for desktop
+
+1. Cài Google Drive for desktop, đăng nhập tài khoản Google miễn phí của bạn, rồi đợi ứng dụng đồng bộ xong.
+2. Trong My Drive, tạo thư mục riêng `DSCC Uploads`. Không chia sẻ thư mục công khai; dữ liệu demo vẫn được backend phân quyền khi xem trên web.
+3. Tìm đường dẫn thư mục trên Windows, thường là `G:\My Drive\DSCC Uploads` hoặc thư mục bạn chọn trong Drive for desktop. Chọn chế độ **Mirror files** nếu muốn đường dẫn có sẵn trên máy khi Tomcat cần đọc file.
+4. Trong Windows **Environment Variables**, tạo User variable `DSCC_GOOGLE_DRIVE_DIR` với giá trị là đường dẫn thư mục đồng bộ, không đặt dấu ngoặc kép quanh giá trị. Thoát hoàn toàn NetBeans rồi mở lại.
+5. Chạy **Clean and Build**, chạy Tomcat, rồi thử tải một ảnh đại diện. File sẽ xuất hiện trong thư mục sync và Drive for desktop sẽ tải nó lên Google Drive.
+
+Các tệp nằm trong các thư mục con `avatar/`, `certificate/`, `news/`, `medical-records/`, `activity-media/` và `activity-invoices/`. Tài khoản Google cá nhân có tối đa 15 GB dùng chung với Gmail và Google Photos. File local cũ hoặc BLOB Flow 5 được chuyển dần qua thư mục Drive khi có lượt đọc hợp lệ; BLOB Flow 5 được xóa khỏi DB sau khi bản sao đã ghi thành công. Luồng ảnh và hóa đơn Flow 5 cần chạy migration PostgreSQL `SWPBL5/sql/20261215_flow5_cloud_storage_postgresql.sql` trước khi dùng. Ảnh giới thiệu cố định trong `web/assets/img/` vẫn đóng gói cùng ứng dụng.
 
 Tài khoản seed trong schema:
 

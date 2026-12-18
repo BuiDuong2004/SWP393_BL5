@@ -3,11 +3,11 @@ package common;
 import jakarta.servlet.http.Part;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
-import java.nio.file.StandardCopyOption;
 import java.util.Locale;
 import java.util.Map;
 
@@ -54,22 +54,39 @@ public final class MedicalFileStorage {
         if (part == null || part.getSize() <= 0) {
             return;
         }
-        Files.createDirectories(UPLOAD_DIR);
-        Path docPath = UPLOAD_DIR.resolve("req_" + requestId + ".docx");
-        Path metaPath = UPLOAD_DIR.resolve("req_" + requestId + ".meta");
-        try (InputStream in = part.getInputStream()) {
-            Files.copy(in, docPath, StandardCopyOption.REPLACE_EXISTING);
-        }
-        Files.writeString(metaPath, extractSafeFilename(part.getSubmittedFileName()), StandardCharsets.UTF_8);
+        byte[] data;
+        try (InputStream in = part.getInputStream()) { data = in.readNBytes((int) MAX_PDF_BYTES + 1); }
+        if (data.length < 1 || data.length > MAX_PDF_BYTES) throw new IllegalArgumentException("File bệnh án không được vượt quá 10MB.");
+        GoogleDriveSyncStorage.put(objectKey(requestId), data,
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                extractSafeFilename(part.getSubmittedFileName()));
     }
 
     public static boolean hasDocx(int requestId) {
-        return Files.isRegularFile(UPLOAD_DIR.resolve("req_" + requestId + ".docx"));
+        try {
+            if (GoogleDriveSyncStorage.exists(objectKey(requestId))) return true;
+            Path legacy = legacyPath(requestId);
+            if (!Files.isRegularFile(legacy)) return false;
+            GoogleDriveSyncStorage.put(objectKey(requestId), Files.readAllBytes(legacy),
+                    "application/vnd.openxmlformats-officedocument.wordprocessingml.document", getLegacyFilename(requestId));
+            Files.deleteIfExists(legacy);
+            Files.deleteIfExists(UPLOAD_DIR.resolve("req_" + requestId + ".meta"));
+            return true;
+        } catch (IOException ex) { return false; }
     }
 
-    public static Path findDocx(int requestId) {
-        Path p = UPLOAD_DIR.resolve("req_" + requestId + ".docx");
-        return Files.isRegularFile(p) ? p : null;
+    public static void copyDocxTo(int requestId, OutputStream output) throws IOException {
+        byte[] data = GoogleDriveSyncStorage.get(objectKey(requestId));
+        if (data == null) {
+            Path legacy = legacyPath(requestId);
+            if (!Files.isRegularFile(legacy)) throw new IOException("Không tìm thấy hồ sơ trên cloud.");
+            data = Files.readAllBytes(legacy);
+            GoogleDriveSyncStorage.put(objectKey(requestId), data,
+                    "application/vnd.openxmlformats-officedocument.wordprocessingml.document", getLegacyFilename(requestId));
+            Files.deleteIfExists(legacy);
+            Files.deleteIfExists(UPLOAD_DIR.resolve("req_" + requestId + ".meta"));
+        }
+        output.write(data);
     }
 
 
@@ -78,6 +95,14 @@ public final class MedicalFileStorage {
 
 
     public static String getOriginalFilename(int requestId) {
+        try {
+            String remote = GoogleDriveSyncStorage.originalFilename(objectKey(requestId));
+            if (remote != null && !remote.isEmpty()) return remote;
+        } catch (IOException ignored) { }
+        return getLegacyFilename(requestId);
+    }
+
+    private static String getLegacyFilename(int requestId) {
         Path metaPath = UPLOAD_DIR.resolve("req_" + requestId + ".meta");
         if (Files.isRegularFile(metaPath)) {
             try {
@@ -91,6 +116,9 @@ public final class MedicalFileStorage {
         }
         return "ho-so-benh-an-" + requestId + ".docx";
     }
+
+    private static Path legacyPath(int requestId) { return UPLOAD_DIR.resolve("req_" + requestId + ".docx"); }
+    private static String objectKey(int requestId) { return "medical-records/req_" + requestId + ".docx"; }
 
     private static String extractSafeFilename(String raw) {
         if (raw == null || raw.trim().isEmpty()) {

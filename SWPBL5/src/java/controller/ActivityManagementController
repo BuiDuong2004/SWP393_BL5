@@ -2,6 +2,7 @@ package controller.activity;
 
 import service.ActivityManagementService;
 import common.ActivityAttachmentUtil;
+import common.GoogleDriveSyncStorage;
 
 import common.DBContext;
 import jakarta.servlet.ServletException;
@@ -42,7 +43,10 @@ public final class ActivityManagementController extends HttpServlet {
         try(Connection c=DBContext.getConnection()){
             ActivityManagementService s=new ActivityManagementService(c,u);String path=req.getServletPath();if(!routeAllowed(path,s)){resp.sendError(403);return;}
             if(path.equals("/flow5/file")){
-                int id=n(req,"id");boolean invoice="invoice".equals(str(req,"kind"));Map<String,Object> f=invoice?s.invoiceFile(id):s.getPhoto(id);byte[] data=(byte[])f.get(invoice?"file_data":"image_data");String ct=invoice?ActivityManagementService.s(f,"content_type"):"image/jpeg";
+                int id=n(req,"id");boolean invoice="invoice".equals(str(req,"kind"));Map<String,Object> f=invoice?s.invoiceFile(id):s.getPhoto(id);String key=ActivityManagementService.s(f,"storage_key");byte[] data;
+                if(!key.isEmpty()) data=GoogleDriveSyncStorage.get(key);
+                else { data=(byte[])f.get(invoice?"file_data":"image_data"); if(data!=null){key=(invoice?"activity-invoices/":"activity-media/")+UUID.randomUUID().toString()+(invoice?".pdf":".jpg");String legacyType=invoice?ActivityManagementService.s(f,"content_type"):"image/jpeg";GoogleDriveSyncStorage.put(key,data,legacyType,"legacy-"+id);if(invoice)s.migrateLegacyInvoice(id,key);else s.migrateLegacyPhoto(id,key);} }
+                if(data==null){resp.sendError(404);return;}String ct=invoice?ActivityManagementService.s(f,"content_type"):"image/jpeg";
                 resp.setContentType(ct);resp.setHeader("X-Content-Type-Options","nosniff");resp.setHeader("Content-Disposition",invoice?"attachment; filename=invoice-"+id+(ct.equals("application/pdf")?".pdf":".jpg"):"inline; filename=photo-"+id+".jpg");resp.setContentLength(data.length);resp.getOutputStream().write(data);return;
             }
             LocalDate m=month(req);common(req,s,m);
@@ -88,7 +92,7 @@ public final class ActivityManagementController extends HttpServlet {
     @Override protected void doPost(HttpServletRequest req,HttpServletResponse resp)throws IOException,ServletException{
         req.setCharacterEncoding("UTF-8");User u=sessionUser(req,resp);if(u==null)return;
         Object csrf=req.getSession().getAttribute("flow5Csrf");try{if(csrf==null||!csrf.equals(req.getParameter("csrf"))){resp.sendError(403,"Biểu mẫu hết hạn.");return;}}catch(IllegalStateException e){resp.sendError(413,"Tệp hoặc biểu mẫu quá lớn.");return;}
-        String path=req.getServletPath();String redirect=req.getContextPath()+path;int pid=0,aid=0;
+        String path=req.getServletPath();String redirect=req.getContextPath()+path;int pid=0,aid=0;String pendingCloudObject=null;
         try(Connection c=DBContext.getConnection()){
             ActivityManagementService s=new ActivityManagementService(c,u);if(!routeAllowed(path,s)||path.equals("/flow5/file")){resp.sendError(403);return;}
             String action=str(req,"action");pid=n(req,"plan");aid=n(req,"activity");String m=monthText(month(req));redirect+="?month="+m+(pid>0?"&plan="+pid:"")+(aid>0?"&activity="+aid:"");
@@ -110,18 +114,18 @@ public final class ActivityManagementController extends HttpServlet {
                     case "record":s.record(n(req,"participation"),str(req,"attendance"),str(req,"level"),str(req,"reaction"),str(req,"note"),str(req,"memory"));break;
                     case "doctorGuidance":s.doctorGuidance(n(req,"participation"),str(req,"note"));break;
                     case "doctorReview":s.doctorReview(n(req,"participation"),str(req,"note"));break;
-                    case "uploadPhoto":s.uploadPhoto(aid,n(req,"participation"),str(req,"caption"),ActivityAttachmentUtil.jpeg(ActivityAttachmentUtil.bytes(req.getPart("file"))),"yes".equals(str(req,"consent")));break;
+                    case "uploadPhoto":{byte[] image=ActivityAttachmentUtil.jpeg(ActivityAttachmentUtil.bytes(req.getPart("file")));pendingCloudObject="activity-media/"+UUID.randomUUID().toString()+".jpg";GoogleDriveSyncStorage.put(pendingCloudObject,image,"image/jpeg","activity-photo.jpg");s.uploadPhoto(aid,n(req,"participation"),str(req,"caption"),pendingCloudObject,"yes".equals(str(req,"consent")));break;}
                     case "removeIllustration":s.removeIllustration(n(req,"media"));break;
                     case "reviewPhoto":s.reviewPhoto(n(req,"media"),str(req,"decision"),str(req,"note"));break;
-                    case "addInvoice":byte[] file=ActivityAttachmentUtil.bytes(req.getPart("file"));boolean pdf=ActivityAttachmentUtil.pdf(file);s.addInvoice(pid,n(req,"line"),str(req,"vendor"),str(req,"invoiceNo"),LocalDate.parse(str(req,"invoiceDate")),money(str(req,"amount")),pdf?"application/pdf":"image/jpeg",pdf?file:ActivityAttachmentUtil.jpeg(file));break;
+                    case "addInvoice":{byte[] file=ActivityAttachmentUtil.bytes(req.getPart("file"));boolean pdf=ActivityAttachmentUtil.pdf(file);if(!pdf)file=ActivityAttachmentUtil.jpeg(file);String type=pdf?"application/pdf":"image/jpeg";pendingCloudObject="activity-invoices/"+UUID.randomUUID().toString()+(pdf?".pdf":".jpg");GoogleDriveSyncStorage.put(pendingCloudObject,file,type,"invoice"+(pdf?".pdf":".jpg"));s.addInvoice(pid,n(req,"line"),str(req,"vendor"),str(req,"invoiceNo"),LocalDate.parse(str(req,"invoiceDate")),money(str(req,"amount")),type,pendingCloudObject);break;}
                     case "reviewInvoice":s.reviewInvoice(n(req,"invoice"),str(req,"decision"),str(req,"note"));break;
                     case "reportIncident":s.reportIncident(n(req,"patient"),str(req,"type"),str(req,"severity"),LocalDateTime.parse(str(req,"occurred")),str(req,"location"),str(req,"description"));break;
                     case "handleIncident":s.handleIncident(n(req,"incident"),str(req,"decision"),n(req,"doctor"),str(req,"note"));break;
                     case "readNotification":s.readNotification(n(req,"notification"));break;
                     default:throw new IllegalArgumentException("Thao tác không hợp lệ.");
                 }
-                c.commit();flash(req,"Đã lưu thành công.");
-            }catch(Exception e){c.rollback();if(e instanceof SecurityException){resp.sendError(403,"Không có quyền thực hiện thao tác.");return;}if(e instanceof IllegalArgumentException||e instanceof java.time.DateTimeException)flash(req,"Không lưu: "+e.getMessage());else if(e instanceof SQLException&&"23505".equals(((SQLException)e).getSQLState()))flash(req,"Không lưu: dữ liệu trùng (tháng, hóa đơn hoặc đăng ký).");else{getServletContext().log("Flow5 mutation failed",e);flash(req,"Không lưu được. Kiểm tra dữ liệu, tệp và migration.");}}
+                c.commit();pendingCloudObject=null;flash(req,"Đã lưu thành công.");
+            }catch(Exception e){c.rollback();if(pendingCloudObject!=null)try{GoogleDriveSyncStorage.delete(pendingCloudObject);}catch(IOException ignored){}if(e instanceof SecurityException){resp.sendError(403,"Không có quyền thực hiện thao tác.");return;}if(e instanceof IllegalArgumentException||e instanceof java.time.DateTimeException)flash(req,"Không lưu: "+e.getMessage());else if(e instanceof SQLException&&"23505".equals(((SQLException)e).getSQLState()))flash(req,"Không lưu: dữ liệu trùng (tháng, hóa đơn hoặc đăng ký).");else{getServletContext().log("Flow5 mutation failed",e);flash(req,"Không lưu được. Kiểm tra dữ liệu, tệp và migration.");}}
         }catch(SecurityException e){resp.sendError(403,"Không có quyền truy cập.");return;}catch(IllegalArgumentException|java.time.DateTimeException e){flash(req,"Không lưu: "+e.getMessage());}catch(SQLException|ClassNotFoundException e){getServletContext().log("Flow5 POST failed",e);resp.sendError(500,"Không kết nối được database.");return;}
         resp.sendRedirect(resp.encodeRedirectURL(redirect));
     }
