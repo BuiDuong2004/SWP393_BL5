@@ -46,11 +46,58 @@ public class StaffScheduleIntegrationTest {
                 expectInvalid(() -> service.requestSwap(2, doctorShift, nurseShift, "Different roles"));
                 verifySwap(2, 3);
                 verifySwap(4, 5);
-                System.out.println("PASS: doctor and nurse schedules, same-role swaps and approval rules");
+                for (String table : List.of("bed", "patient_assignment")) {
+                    sql.execute("CREATE TABLE " + table + " LIKE `" + admin.getCatalog() + "`." + table);
+                }
+                verifyOfficeHours(sql);
+                System.out.println("PASS: same-role swaps, weekday office hours and post-night rest");
             } finally {
                 source.execute("DROP DATABASE " + SCHEMA);
             }
         }
+    }
+
+    private static void verifyOfficeHours(Statement sql) throws Exception {
+        sql.execute("INSERT INTO room(id,room_code,name,room_type) VALUES "
+                + "(1,'P101','Room 1','PATIENT_ROOM'),(2,'P102','Room 2','PATIENT_ROOM')");
+        sql.execute("INSERT INTO room_staff(room_id,staff_id,staff_role,from_date) VALUES "
+                + "(1,12,'DOCTOR','" + WEEK + "'),(2,12,'DOCTOR','" + WEEK + "')");
+        service.addShift(12, WEEK.minusDays(1), "NIGHT", 1, "");
+        service.addShift(14, WEEK.plusDays(2), "NIGHT", 1, "");
+        sql.execute("UPDATE work_shift SET status='DONE' WHERE staff_id=12 AND shift_type='NIGHT'");
+        sql.execute("INSERT INTO shift_leave_preference(staff_id,leave_date,shift_type,reason,status) "
+                + "VALUES (13,'" + WEEK + "','MORNING','Test','APPROVED')");
+
+        List<Map<String, Object>> doctor = rows(2, "officeDays");
+        check(doctor.size() == 5, "One office entry per weekday, even with multiple rooms");
+        check("REST".equals(doctor.get(0).get("officeStatus")), "Sunday night grants Monday rest");
+        check("ON_DUTY".equals(doctor.get(1).get("officeStatus")), "Rest lasted more than one morning");
+        check("P101, P102".equals(doctor.get(1).get("roomCodes")), "Missing assigned rooms");
+        check("LEAVE".equals(rows(3, "officeDays").get(0).get("officeStatus")), "Approved leave ignored");
+        check("REST".equals(rows(4, "officeDays").get(3).get("officeStatus")), "Wednesday night grants Thursday rest");
+        check("ON_DUTY".equals(rows(4, "officeDays").get(2).get("officeStatus")), "Afternoon mistaken for night");
+
+        List<?> grid = (List<?>) service.managerDashboard(WEEK).get("weekGrid");
+        check(morningStaff(grid, 0).equals(List.of(14, 15)), "Rest or leave shown on Monday");
+        check(morningStaff(grid, 1).equals(List.of(12, 13, 14, 15)), "Incorrect Tuesday roster");
+        check(morningStaff(grid, 3).equals(List.of(12, 13, 15)), "Resting nurse shown on Thursday");
+        check(morningStaff(grid, 5).isEmpty() && morningStaff(grid, 6).isEmpty(), "Office roster on weekend");
+
+        Map<String, Object> night = rows(4, "myShifts").stream()
+                .filter(s -> "NIGHT".equals(s.get("shiftType"))).findFirst().orElseThrow();
+        service.directSwap(((Number) night.get("id")).intValue(), onlyId(5, "myShifts"), 1);
+        check("ON_DUTY".equals(rows(4, "officeDays").get(3).get("officeStatus")), "Previous owner still resting");
+        check("REST".equals(rows(5, "officeDays").get(3).get("officeStatus")), "Rest did not transfer with night shift");
+    }
+
+    private static List<Integer> morningStaff(List<?> grid, int day) {
+        Map<?, ?> shifts = (Map<?, ?>) ((Map<?, ?>) grid.get(day)).get("shifts");
+        Map<?, ?> morning = (Map<?, ?>) shifts.get("MORNING");
+        List<Integer> staff = new java.util.ArrayList<>();
+        for (Object item : (List<?>) morning.get("items")) {
+            staff.add(((Number) ((Map<?, ?>) item).get("staffId")).intValue());
+        }
+        return staff;
     }
 
     private static void verifySwap(int requester, int peer) throws Exception {

@@ -202,7 +202,7 @@
                 <c:when test="${activeTab == 'schedule'}">
                     <c:if test="${not empty restMornings}">
                         <div class="alert alert-info small">
-                            Ca Đêm tạo nghỉ bù sáng hôm sau, kể cả với nhân viên đang phụ trách phòng giờ hành chính.
+                            Người trực đêm 22:00–06:00 được nghỉ bù và không có tên trong danh sách giờ hành chính hôm sau.
                             <a href="${staffBase}?tab=rooms&amp;week=${weekStart}" class="alert-link">Xem nhân viên và phòng bị ảnh hưởng</a>.
                         </div>
                     </c:if>
@@ -279,7 +279,7 @@
                             <table class="table table-bordered align-top mb-0">
                                 <thead class="table-light">
                                     <tr>
-                                        <th style="width:165px;">Ca trực (8 tiếng)</th>
+                                        <th style="width:165px;">Khung giờ</th>
                                         <c:forEach var="d" items="${weekGrid}">
                                             <th class="text-center ${d.isWeekend ? 'table-warning' : ''}" style="min-width:145px;">
                                                 <div>${d.dayLabel}</div>
@@ -292,13 +292,25 @@
                                     <c:forEach var="type" items="${['MORNING','AFTERNOON','NIGHT']}">
                                         <tr>
                                             <td class="bg-light fw-semibold">
-                                                <div><c:out value="${shiftLabels[type]}" /></div>
-                                                <div class="small fw-normal text-muted">Yêu cầu: ${weekConfig.min_doctor} BS · ${weekConfig.min_nurse} YT · ${weekConfig.min_caregiver} CS</div>
+                                                <c:choose>
+                                                    <c:when test="${type == 'MORNING'}">
+                                                        <div>Giờ hành chính</div>
+                                                        <div class="small fw-normal text-muted mb-2">Thứ 2 – Thứ 6</div>
+                                                        <div>Ca sáng cuối tuần</div>
+                                                        <div class="small fw-normal text-muted">06:00–14:00</div>
+                                                    </c:when>
+                                                    <c:otherwise><div><c:out value="${shiftLabels[type]}" /></div></c:otherwise>
+                                                </c:choose>
+                                                <div class="small fw-normal text-muted">${type == 'MORNING' ? 'Định mức cuối tuần' : 'Định mức'}: ${weekConfig.min_doctor} BS · ${weekConfig.min_nurse} YT · ${weekConfig.min_caregiver} CS</div>
                                             </td>
                                             <c:forEach var="d" items="${weekGrid}">
                                                 <c:set var="cell" value="${d.shifts[type]}" />
                                                 <td class="${cell.quotaMet ? '' : 'bg-danger-subtle'}">
                                                     <div class="d-flex flex-column gap-1">
+                                                        <c:if test="${cell.isOfficeHours}">
+                                                            <div class="small fw-semibold text-primary">Giờ hành chính · ${cell.doctorCount + cell.nurseCount + cell.caregiverCount} người</div>
+                                                            <c:if test="${empty cell.items}"><span class="small text-muted">Không có nhân viên làm việc</span></c:if>
+                                                        </c:if>
                                                         <c:forEach var="sh" items="${cell.items}">
                                                             <div class="d-flex justify-content-between align-items-center bg-white border rounded px-2 py-1 small">
                                                                 <div>
@@ -308,8 +320,9 @@
                                                                     <span class="ms-1"><c:out value="${sh.staffName}" /></span>
                                                                     <c:if test="${sh.status == 'LEAVE'}"><span class="badge bg-warning text-dark">Nghỉ</span></c:if>
                                                                     <c:if test="${not empty sh.roomCodes}"><div class="text-muted ms-1">Phòng phụ trách: <c:out value="${sh.roomCodes}" /></div></c:if>
+                                                                    <c:if test="${cell.isOfficeHours and empty sh.roomCodes}"><div class="text-muted ms-1">Chưa phân phòng</div></c:if>
                                                                 </div>
-                                                                <c:if test="${not isLocked}">
+                                                                <c:if test="${not cell.isOfficeHours and not isLocked}">
                                                                     <form action="${staffBase}" method="post" class="m-0 ms-1">
                                                                         <input type="hidden" name="csrfToken" value="${sessionScope.staffToken}">
                                                                         <input type="hidden" name="action" value="removeShift">
@@ -321,13 +334,12 @@
                                                                 </c:if>
                                                             </div>
                                                         </c:forEach>
-                                                        <div class="mt-1">
+                                                        <c:if test="${not cell.isOfficeHours}">
                                                             <c:choose>
-                                                                <c:when test="${cell.isOfficeHours}"><span class="badge bg-light text-muted border">Giờ hành chính (theo phòng)</span></c:when>
                                                                 <c:when test="${cell.quotaMet}"><span class="badge bg-success-subtle text-success">Đủ định mức</span></c:when>
                                                                 <c:otherwise><span class="badge bg-danger text-white"><c:out value="${cell.missingText}" /></span></c:otherwise>
                                                             </c:choose>
-                                                        </div>
+                                                        </c:if>
                                                     </div>
                                                 </td>
                                             </c:forEach>

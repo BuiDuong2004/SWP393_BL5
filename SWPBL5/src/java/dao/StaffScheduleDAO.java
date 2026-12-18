@@ -117,6 +117,26 @@ public class StaffScheduleDAO {
                 fromDate, toDate);
     }
 
+    /** Phân phòng và nghỉ phép theo từng ngày hành chính, không tạo ca trực trong work_shift. */
+    public List<Map<String, Object>> officeDays(Connection c, java.sql.Date monday, Integer staffId) throws SQLException {
+        return query(c, "SELECT d.workDate, s.id AS staffId, u.full_name AS staffName, r.role_name AS roleName, "
+                + "EXISTS (SELECT 1 FROM shift_leave_preference lv WHERE lv.staff_id = s.id "
+                + " AND lv.leave_date = d.workDate AND lv.status = 'APPROVED' "
+                + " AND lv.shift_type IN ('ALL_DAY','MORNING')) AS onLeave, "
+                + "(SELECT GROUP_CONCAT(DISTINCT rm.room_code ORDER BY rm.room_code SEPARATOR ', ') "
+                + " FROM room_staff rs JOIN room rm ON rm.id = rs.room_id "
+                + " WHERE rs.staff_id = s.id AND rs.from_date <= d.workDate "
+                + " AND (rs.to_date IS NULL OR rs.to_date > d.workDate)) AS roomCodes "
+                + "FROM (SELECT DATE_ADD(CAST(? AS DATE), INTERVAL offsets.n DAY) AS workDate "
+                + " FROM (SELECT 0 AS n UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4) offsets) d "
+                + "CROSS JOIN staff s JOIN users u ON u.user_id = s.user_id JOIN roles r ON r.role_id = u.role_id "
+                + "WHERE u.status = 'ACTIVE' AND s.employment_status = 'WORKING' "
+                + "AND (s.hire_date IS NULL OR s.hire_date <= d.workDate) "
+                + "AND r.role_name IN ('DOCTOR','NURSE','CAREGIVER') AND (? IS NULL OR s.id = ?) "
+                + "ORDER BY d.workDate, FIELD(r.role_name,'DOCTOR','NURSE','CAREGIVER'), u.full_name, s.id",
+                monday, staffId, staffId);
+    }
+
     /** Night duty grants the following morning off, including weekday room duty. */
     public List<Map<String, Object>> nightRestMornings(Connection c, java.sql.Date fromDate,
             java.sql.Date toDate, Integer staffId) throws SQLException {

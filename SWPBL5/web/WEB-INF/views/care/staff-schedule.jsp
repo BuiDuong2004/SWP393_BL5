@@ -13,7 +13,7 @@
         <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
             <div>
                 <h4 class="fw-bold text-primary mb-1">Lịch trực &amp; Xin đổi ca</h4>
-                <p class="text-muted mb-0">Thứ hai đến thứ sáu trực chiều và đêm. Cuối tuần có thêm ca sáng.</p>
+                <p class="text-muted mb-0">Từ thứ Hai đến thứ Sáu, bạn được nghỉ giờ hành chính nếu đã trực đêm hôm trước.</p>
             </div>
             <c:if test="${scheduleLoaded}">
                 <div class="d-flex flex-wrap gap-2">
@@ -67,7 +67,7 @@
             <section class="card-medical mb-4">
                 <div class="p-3 border-bottom d-flex flex-wrap justify-content-between align-items-center gap-2">
                     <div>
-                        <h5 class="fs-6 fw-bold mb-0">Ca trực của tôi (${weekStart} → ${weekEnd})</h5>
+                        <h5 class="fs-6 fw-bold mb-0">Lịch làm việc của tôi (${weekStart} → ${weekEnd})</h5>
                         <span class="badge ${weekConfig.status == 'LOCKED' ? 'bg-success' : 'bg-warning-subtle text-warning-emphasis'} mt-1">
                             ${weekConfig.status == 'LOCKED' ? 'Lịch tuần đã chốt' : 'Lịch tuần đang bản nháp'}
                         </span>
@@ -78,6 +78,33 @@
                         <a class="btn btn-sm btn-outline-secondary" href="${schedBase}?week=${nextWeek}">Tuần sau &gt;</a>
                     </div>
                 </div>
+                <div class="p-3 border-bottom">
+                    <h6 class="fw-bold mb-3">Giờ hành chính</h6>
+                    <div class="row row-cols-1 row-cols-sm-2 row-cols-xl-5 g-2">
+                        <c:forEach var="day" items="${officeDays}">
+                            <div class="col">
+                                <div class="border rounded p-2 h-100 ${day.officeStatus == 'ON_DUTY' ? '' : 'bg-light'}">
+                                    <div class="fw-semibold">${day.dayLabel} <span class="small fw-normal text-muted">${day.workDate}</span></div>
+                                    <c:choose>
+                                        <c:when test="${day.officeStatus == 'REST'}">
+                                            <span class="badge bg-info-subtle text-info-emphasis mt-2">Nghỉ bù</span>
+                                            <div class="small text-muted mt-1">Sau ca đêm hôm trước</div>
+                                        </c:when>
+                                        <c:when test="${day.officeStatus == 'LEAVE'}">
+                                            <span class="badge bg-warning-subtle text-warning-emphasis mt-2">Nghỉ phép</span>
+                                        </c:when>
+                                        <c:otherwise>
+                                            <span class="badge bg-success-subtle text-success mt-2">Làm việc</span>
+                                            <div class="small mt-1"><c:if test="${not empty day.roomCodes}">Phòng </c:if><c:out value="${day.roomCodes}" default="Chưa phân phòng" /></div>
+                                        </c:otherwise>
+                                    </c:choose>
+                                </div>
+                            </div>
+                        </c:forEach>
+                    </div>
+                    <c:if test="${empty officeDays}"><p class="small text-muted mb-0">Bạn chưa có lịch hành chính trong tuần này.</p></c:if>
+                </div>
+                <h6 class="fw-bold p-3 mb-0">Ca trực ngoài giờ</h6>
                 <div class="table-responsive">
                     <table class="table table-hover align-middle mb-0">
                         <thead><tr><th>Ngày trực</th><th>Ca trực (8 tiếng)</th><th>Khung giờ</th><th>Phòng phụ trách</th><th>Trạng thái</th><th>Ghi chú</th></tr></thead>
@@ -95,7 +122,7 @@
                                     <td><c:out value="${sh.note}" default="—" /></td>
                                 </tr>
                             </c:forEach>
-                            <c:if test="${empty myShifts}"><tr><td colspan="6" class="text-center text-muted py-4">Bạn chưa có ca trực nào trong tuần này.</td></tr></c:if>
+                            <c:if test="${empty myShifts}"><tr><td colspan="6" class="text-center text-muted py-4">Bạn chưa có ca trực ngoài giờ trong tuần này.</td></tr></c:if>
                         </tbody>
                     </table>
                 </div>
