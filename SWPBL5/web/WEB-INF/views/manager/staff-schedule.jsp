@@ -398,7 +398,11 @@
                         <div class="col-lg-6">
                             <section class="card-medical p-3 h-100">
                                 <h6 class="fw-bold text-primary mb-3"><i class="bi bi-arrow-left-right me-2"></i>Hoán đổi nhanh 2 ca trực cùng vai trò</h6>
-                                <form action="${staffBase}" method="post" class="row g-2">
+                                <p class="small text-muted">Chỉ đổi hai ca đêm với nhau hoặc hai ca cùng vào cuối tuần (thứ Bảy, Chủ nhật). Vẫn áp dụng quy định nghỉ bù sau ca đêm.</p>
+                                <c:if test="${empty swappableShifts}">
+                                    <p class="alert alert-light border mb-0">Chưa có cặp ca phù hợp trong tuần đã chọn.</p>
+                                </c:if>
+                                <form action="${staffBase}" method="post" class="row g-2 ${empty swappableShifts ? 'd-none' : ''}" data-swap-pair>
                                     <input type="hidden" name="csrfToken" value="${sessionScope.staffToken}">
                                     <input type="hidden" name="action" value="directSwap">
                                     <input type="hidden" name="tab" value="schedule">
@@ -408,7 +412,7 @@
                                         <select id="swapS1" name="shift1Id" class="form-select form-select-sm" required>
                                             <option value="">-- Chọn ca 1 --</option>
                                             <c:forEach var="sh" items="${swappableShifts}">
-                                                <option value="${sh.id}">${sh.shiftDate} · ${sh.shiftType} · [${sh.roleName}] <c:out value="${sh.staffName}" /><c:if test="${not empty sh.roomCodes}"> · Phòng <c:out value="${sh.roomCodes}" /></c:if></option>
+                                                <option value="${sh.id}" data-targets="${sh.swapTargetIds}">${sh.shiftDate} · ${shiftLabels[sh.shiftType]} · [${roleLabels[sh.roleName]}] <c:out value="${sh.staffName}" /><c:if test="${not empty sh.roomCodes}"> · Phòng <c:out value="${sh.roomCodes}" /></c:if></option>
                                             </c:forEach>
                                         </select>
                                     </div>
@@ -417,13 +421,12 @@
                                         <select id="swapS2" name="shift2Id" class="form-select form-select-sm" required>
                                             <option value="">-- Chọn ca 2 --</option>
                                             <c:forEach var="sh" items="${swappableShifts}">
-                                                <option value="${sh.id}">${sh.shiftDate} · ${sh.shiftType} · [${sh.roleName}] <c:out value="${sh.staffName}" /><c:if test="${not empty sh.roomCodes}"> · Phòng <c:out value="${sh.roomCodes}" /></c:if></option>
+                                                <option value="${sh.id}">${sh.shiftDate} · ${shiftLabels[sh.shiftType]} · [${roleLabels[sh.roleName]}] <c:out value="${sh.staffName}" /><c:if test="${not empty sh.roomCodes}"> · Phòng <c:out value="${sh.roomCodes}" /></c:if></option>
                                             </c:forEach>
                                         </select>
                                     </div>
                                     <div class="col-12 mt-2">
                                         <button type="submit" class="btn btn-sm btn-outline-primary">Hoán đổi 2 ca</button>
-                                        <span class="small text-muted ms-2">Chỉ hoán đổi được khi cùng vai trò và đảm bảo nghỉ bù sau ca đêm.</span>
                                     </div>
                                 </form>
                             </section>
@@ -480,7 +483,7 @@
                                                                     <input type="hidden" name="week" value="${weekStart}">
                                                                     <input type="hidden" name="swapId" value="${sw.id}">
                                                                     <input type="hidden" name="decision" value="approve">
-                                                                    <button type="submit" class="btn btn-sm btn-bm-primary" ${sw.status == 'PENDING_PEER' ? 'disabled' : ''}>Duyệt đổi ca</button>
+                                                                    <button type="submit" class="btn btn-sm btn-bm-primary" ${sw.status == 'PENDING_PEER' or not sw.allowedPair ? 'disabled' : ''}>Duyệt đổi ca</button>
                                                                 </form>
                                                                 <form action="${staffBase}" method="post" class="m-0">
                                                                     <input type="hidden" name="csrfToken" value="${sessionScope.staffToken}">
@@ -595,6 +598,7 @@
     </main>
 </div>
 
+<script src="${pageContext.request.contextPath}/assets/js/shift-swap.js"></script>
 <script>
 document.addEventListener('DOMContentLoaded', function () {
     const cbs = () => Array.from(document.querySelectorAll('.care-room-cb'));

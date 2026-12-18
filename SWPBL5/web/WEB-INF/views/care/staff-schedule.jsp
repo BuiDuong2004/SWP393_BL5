@@ -133,16 +133,13 @@
                 <div class="col-lg-6">
                     <section id="xin-doi-ca" class="card-medical p-3 h-100" style="scroll-margin-top:calc(var(--bm-topbar-height) + 1rem)">
                         <h6 class="fw-bold text-primary mb-2"><i class="bi bi-arrow-left-right me-2"></i>Xin đổi ca</h6>
-                        <p class="small text-muted">Chọn hai ca sắp tới trong cùng tuần. Lịch chỉ thay đổi sau khi đồng nghiệp cùng vai trò đồng ý và quản lý duyệt.</p>
+                        <p class="small text-muted">Chỉ đổi hai ca đêm với nhau hoặc hai ca cùng vào cuối tuần (thứ Bảy, Chủ nhật). Lịch thay đổi sau khi đồng nghiệp cùng vai trò đồng ý và quản lý duyệt.</p>
                         <c:choose>
                             <c:when test="${empty mySwappableShifts}">
-                                <p class="alert alert-light border mb-0">Bạn chưa có ca nào có thể đổi trong tuần đã chọn. Ca đã bắt đầu hoặc đang chờ đổi sẽ không hiện ở đây.</p>
-                            </c:when>
-                            <c:when test="${empty peerShifts}">
-                                <p class="alert alert-light border mb-0">Chưa có đồng nghiệp cùng vai trò có ca để đổi trong tuần đã chọn.</p>
+                                <p class="alert alert-light border mb-0">Chưa có cặp ca phù hợp trong tuần đã chọn. Cả hai ca phải chưa bắt đầu và không có yêu cầu đổi đang chờ xử lý.</p>
                             </c:when>
                             <c:otherwise>
-                                <form action="${schedBase}" method="post" class="row g-2">
+                                <form action="${schedBase}" method="post" class="row g-2" data-swap-pair>
                                     <input type="hidden" name="csrfToken" value="${sessionScope.scheduleToken}">
                                     <input type="hidden" name="action" value="requestSwap">
                                     <input type="hidden" name="week" value="${weekStart}">
@@ -151,7 +148,7 @@
                                         <select id="myShiftId" name="myShiftId" class="form-select form-select-sm" required>
                                             <option value="">-- Chọn ca của tôi --</option>
                                             <c:forEach var="sh" items="${mySwappableShifts}">
-                                                <option value="${sh.id}">${sh.shiftDate} · ${shiftLabels[sh.shiftType]}</option>
+                                                <option value="${sh.id}" data-targets="${sh.swapTargetIds}">${sh.shiftDate} · ${shiftLabels[sh.shiftType]}</option>
                                             </c:forEach>
                                         </select>
                                     </div>
@@ -232,7 +229,7 @@
                                                     <input type="hidden" name="week" value="${weekStart}">
                                                     <input type="hidden" name="swapId" value="${sw.id}">
                                                     <input type="hidden" name="decision" value="accept">
-                                                    <button type="submit" class="btn btn-sm btn-bm-primary">Đồng ý đổi</button>
+                                                    <button type="submit" class="btn btn-sm btn-bm-primary" ${sw.allowedPair ? '' : 'disabled'}>Đồng ý đổi</button>
                                                 </form>
                                                 <form action="${schedBase}" method="post" class="m-0">
                                                     <input type="hidden" name="csrfToken" value="${sessionScope.scheduleToken}">
@@ -277,4 +274,5 @@
         </c:if>
     </main>
 </div>
+<script src="${pageContext.request.contextPath}/assets/js/shift-swap.js"></script>
 <jsp:include page="/views/common/footer.jsp" />

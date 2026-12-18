@@ -1,5 +1,8 @@
 <%@ page pageEncoding="UTF-8" %>
 <c:choose>
+    <c:when test="${not sw.allowedPair and (sw.status == 'PENDING_PEER' or sw.status == 'PENDING_MANAGER')}">
+        <span class="small text-danger">Cặp ca không còn hợp lệ. Chỉ có thể từ chối.</span>
+    </c:when>
     <c:when test="${sw.status == 'PENDING_PEER'}"><span class="badge bg-warning-subtle text-warning-emphasis">Chờ đồng nghiệp phản hồi</span></c:when>
     <c:when test="${sw.status == 'PENDING_MANAGER'}"><span class="badge bg-info-subtle text-info-emphasis">Chờ quản lý duyệt</span></c:when>
     <c:when test="${sw.status == 'APPROVED'}"><span class="badge bg-success">Đã đổi ca</span></c:when>

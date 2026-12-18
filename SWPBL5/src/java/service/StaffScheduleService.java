@@ -40,9 +40,17 @@ public class StaffScheduleService {
 
     /** Trực ca chỉ áp dụng ngoài giờ hành chính: T2-T6 trực Chiều/Đêm; T7-CN trực cả 3 ca. */
     public static boolean isDutySlot(LocalDate date, String shiftType) {
-        DayOfWeek dow = date.getDayOfWeek();
-        boolean isWeekend = dow == DayOfWeek.SATURDAY || dow == DayOfWeek.SUNDAY;
-        return isWeekend || !"MORNING".equals(shiftType);
+        return isWeekend(date) || !"MORNING".equals(shiftType);
+    }
+
+    private static boolean isWeekend(LocalDate date) {
+        return date.getDayOfWeek() == DayOfWeek.SATURDAY || date.getDayOfWeek() == DayOfWeek.SUNDAY;
+    }
+
+    private static boolean allowedSwapPair(LocalDate firstDate, String firstType, LocalDate secondDate, String secondType) {
+        if (firstDate.equals(secondDate) && firstType.equals(secondType)) return false;
+        return ("NIGHT".equals(firstType) && "NIGHT".equals(secondType))
+                || (isWeekend(firstDate) && isWeekend(secondDate));
     }
 
     /** Tải toàn bộ dữ liệu trang Nhân sự, Phân công phòng & Lịch trực cho Manager. */
@@ -63,13 +71,14 @@ public class StaffScheduleService {
             List<Map<String, Object>> shifts = dao.shiftsBetween(c, java.sql.Date.valueOf(weekStart), java.sql.Date.valueOf(weekEnd));
             List<Map<String, Object>> swappableShifts = new ArrayList<>();
             for (Map<String, Object> shift : shifts) {
-                if (isDutySlot(shift) && isSwappableShift(shift)) swappableShifts.add(shift);
+                if (isSwappableShift(shift)) swappableShifts.add(shift);
             }
+            filterSwapOptions(swappableShifts, swappableShifts);
             List<Map<String, Object>> restMornings = dao.nightRestMornings(c,
                     java.sql.Date.valueOf(weekStart.minusDays(1)),
                     java.sql.Date.valueOf(weekEnd.minusDays(1)), null);
             List<Map<String, Object>> leaves = dao.leavePreferences(c, null);
-            List<Map<String, Object>> swaps = dao.swapRequests(c, null);
+            List<Map<String, Object>> swaps = swapRequests(c, null);
 
             data.put("weekStart", weekStart.toString());
             data.put("weekEnd", weekEnd.toString());
@@ -121,6 +130,7 @@ public class StaffScheduleService {
                     if (isSwappableShift(s)) mySwappableShifts.add(s);
                 } else if (myRole.equals(s.get("roleName")) && isSwappableShift(s)) peerShifts.add(s);
             }
+            filterSwapOptions(mySwappableShifts, peerShifts);
             // Hiển thị các phòng đang được phân công phụ trách cho nhân viên này
             List<Map<String, Object>> myRooms = dao.query(c,
                     "SELECT r.room_code AS roomCode, r.name, rs.staff_role AS staffRole, rs.from_date AS fromDate "
@@ -141,7 +151,7 @@ public class StaffScheduleService {
             data.put("peerShifts", peerShifts);
             data.put("restMornings", groupRestMornings(restMornings));
             data.put("leaves", dao.leavePreferences(c, myStaffId));
-            data.put("swaps", dao.swapRequests(c, myStaffId));
+            data.put("swaps", swapRequests(c, myStaffId));
             c.commit();
             return data;
         }
@@ -658,8 +668,8 @@ public class StaffScheduleService {
         if (!isUpcomingShift(s1, "shift_date", "start_time") || !isUpcomingShift(s2, "shift_date", "start_time")) {
             throw new IllegalArgumentException("Chỉ được đổi ca đã xếp lịch và chưa đến giờ bắt đầu.");
         }
-        if (d1.equals(d2) && t1.equals(t2)) {
-            throw new IllegalArgumentException("Hai ca có cùng ngày và cùng khung giờ.");
+        if (!allowedSwapPair(d1, t1, d2, t2)) {
+            throw new IllegalArgumentException("Chỉ được đổi hai ca đêm hoặc hai ca cuối tuần có thời gian khác nhau.");
         }
         int id1 = number(s1, "id");
         int id2 = number(s2, "id");
@@ -989,8 +999,43 @@ public class StaffScheduleService {
         return isDutySlot(((java.sql.Date) shift.get("shiftDate")).toLocalDate(), String.valueOf(shift.get("shiftType")));
     }
     private static boolean isSwappableShift(Map<String, Object> shift) {
-        return "ACTIVE".equals(shift.get("userStatus")) && "WORKING".equals(shift.get("employmentStatus"))
+        LocalDate date = ((java.sql.Date) shift.get("shiftDate")).toLocalDate();
+        return ("NIGHT".equals(shift.get("shiftType")) || isWeekend(date))
+                && "ACTIVE".equals(shift.get("userStatus")) && "WORKING".equals(shift.get("employmentStatus"))
                 && number(shift, "swapPending") == 0 && isUpcomingShift(shift, "shiftDate", "startTime");
+    }
+
+    /** Mỗi ca chỉ hiển thị các lựa chọn phù hợp. Quản lý dùng chung một danh sách cho cả hai ô. */
+    private static void filterSwapOptions(List<Map<String, Object>> sources, List<Map<String, Object>> targets) {
+        Set<Integer> matchedTargets = new HashSet<>();
+        for (Map<String, Object> source : sources) {
+            StringJoiner ids = new StringJoiner(",");
+            LocalDate date = ((java.sql.Date) source.get("shiftDate")).toLocalDate();
+            String type = String.valueOf(source.get("shiftType"));
+            for (Map<String, Object> target : targets) {
+                if (number(source, "staffId") == number(target, "staffId")
+                        || !Objects.equals(source.get("roleName"), target.get("roleName"))) continue;
+                if (allowedSwapPair(date, type, ((java.sql.Date) target.get("shiftDate")).toLocalDate(),
+                        String.valueOf(target.get("shiftType")))) {
+                    int id = number(target, "id");
+                    ids.add(Integer.toString(id));
+                    matchedTargets.add(id);
+                }
+            }
+            source.put("swapTargetIds", ids.toString());
+        }
+        sources.removeIf(source -> "".equals(source.get("swapTargetIds")));
+        if (sources != targets) targets.removeIf(target -> !matchedTargets.contains(number(target, "id")));
+    }
+
+    private List<Map<String, Object>> swapRequests(Connection c, Integer staffId) throws SQLException {
+        List<Map<String, Object>> swaps = dao.swapRequests(c, staffId);
+        for (Map<String, Object> swap : swaps) {
+            swap.put("allowedPair", allowedSwapPair(
+                    ((java.sql.Date) swap.get("reqDate")).toLocalDate(), String.valueOf(swap.get("reqShiftType")),
+                    ((java.sql.Date) swap.get("tgtDate")).toLocalDate(), String.valueOf(swap.get("tgtShiftType"))));
+        }
+        return swaps;
     }
     private static boolean isUpcomingShift(Map<String, Object> shift, String dateKey, String timeKey) {
         return "SCHEDULED".equals(shift.get("status"))

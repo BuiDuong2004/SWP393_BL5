@@ -39,8 +39,11 @@ public class StaffScheduleIntegrationTest {
                     sql.execute("INSERT INTO users(user_id,username,password,full_name,email,role_id,status) VALUES ("
                             + id + ",'test" + id + "','unused','Test " + id + "','test" + id + "@example.test'," + role + ",'ACTIVE')");
                     sql.execute("INSERT INTO staff(id,user_id,staff_code) VALUES (" + (id + 10) + "," + id + ",'TEST-" + id + "')");
-                    if (id != 1) service.addShift(id + 10, WEEK.plusDays(id % 2), "AFTERNOON", 1, "");
                 }
+                service.addShift(12, WEEK.plusDays(5), "AFTERNOON", 1, "");
+                service.addShift(13, WEEK.plusDays(6), "NIGHT", 1, "");
+                service.addShift(14, WEEK.plusDays(5), "NIGHT", 1, "");
+                service.addShift(15, WEEK.plusDays(4), "NIGHT", 1, "");
                 int doctorShift = onlyId(2, "myShifts");
                 int nurseShift = onlyId(4, "myShifts");
                 expectInvalid(() -> service.requestSwap(2, doctorShift, nurseShift, "Different roles"));
@@ -50,7 +53,8 @@ public class StaffScheduleIntegrationTest {
                     sql.execute("CREATE TABLE " + table + " LIKE `" + admin.getCatalog() + "`." + table);
                 }
                 verifyOfficeHours(sql);
-                System.out.println("PASS: same-role swaps, weekday office hours and post-night rest");
+                verifyRestrictedSwaps(sql);
+                System.out.println("PASS: night and weekend swaps, blocked combinations, office hours and post-night rest");
             } finally {
                 source.execute("DROP DATABASE " + SCHEMA);
             }
@@ -64,7 +68,8 @@ public class StaffScheduleIntegrationTest {
                 + "(1,12,'DOCTOR','" + WEEK + "'),(2,12,'DOCTOR','" + WEEK + "')");
         service.addShift(12, WEEK.minusDays(1), "NIGHT", 1, "");
         service.addShift(14, WEEK.plusDays(2), "NIGHT", 1, "");
-        sql.execute("UPDATE work_shift SET status='DONE' WHERE staff_id=12 AND shift_type='NIGHT'");
+        service.addShift(14, WEEK.plusDays(1), "AFTERNOON", 1, "");
+        sql.execute("UPDATE work_shift SET status='DONE' WHERE staff_id=12 AND shift_date='" + WEEK.minusDays(1) + "'");
         sql.execute("INSERT INTO shift_leave_preference(staff_id,leave_date,shift_type,reason,status) "
                 + "VALUES (13,'" + WEEK + "','MORNING','Test','APPROVED')");
 
@@ -88,6 +93,40 @@ public class StaffScheduleIntegrationTest {
         service.directSwap(((Number) night.get("id")).intValue(), onlyId(5, "myShifts"), 1);
         check("ON_DUTY".equals(rows(4, "officeDays").get(3).get("officeStatus")), "Previous owner still resting");
         check("REST".equals(rows(5, "officeDays").get(3).get("officeStatus")), "Rest did not transfer with night shift");
+    }
+
+    private static void verifyRestrictedSwaps(Statement sql) throws Exception {
+        service.addShift(12, WEEK, "AFTERNOON", 1, "");
+        service.addShift(13, WEEK.plusDays(1), "AFTERNOON", 1, "");
+        service.addShift(12, WEEK.plusDays(2), "NIGHT", 1, "");
+        int monday = shiftId(2, 0);
+        int tuesday = shiftId(3, 1);
+        int wednesdayNight = shiftId(2, 2);
+        int saturday = shiftId(3, 5);
+        expectInvalid(() -> service.requestSwap(2, monday, tuesday, "Weekday afternoons"));
+        expectInvalid(() -> service.requestSwap(2, wednesdayNight, saturday, "Night and weekend daytime"));
+        expectInvalid(() -> service.directSwap(saturday, wednesdayNight, 1));
+        expectInvalid(() -> service.directSwap(monday, saturday, 1));
+        check(onlyId(2, "mySwappableShifts") == shiftId(2, 6), "Incompatible first shift offered");
+        check(onlyId(2, "peerShifts") == saturday, "Weekday afternoon offered as target");
+
+        service.addShift(13, WEEK.plusDays(3), "NIGHT", 1, "");
+        int thursdayNight = shiftId(3, 3);
+        Map<String, Object> night = rows(2, "mySwappableShifts").stream()
+                .filter(s -> s.get("id").equals(wednesdayNight)).findFirst().orElseThrow();
+        check(String.valueOf(thursdayNight).equals(night.get("swapTargetIds")), "Mixed weekday night and weekend day");
+        sql.execute("INSERT INTO shift_swap_request(id, requester_shift_id, target_shift_id, requester_staff_id, "
+                + "target_staff_id, reason, status) VALUES (101," + monday + "," + tuesday + ",12,13,'Old request','PENDING_PEER')");
+        expectInvalid(() -> service.respondPeerSwap(3, 101, true));
+        sql.execute("UPDATE shift_swap_request SET status='PENDING_MANAGER' WHERE id=101");
+        expectInvalid(() -> service.reviewSwap(101, true, 1));
+        service.reviewSwap(101, false, 1);
+    }
+
+    private static int shiftId(int user, int day) throws Exception {
+        return rows(user, "myShifts").stream()
+                .filter(s -> WEEK.plusDays(day).toString().equals(s.get("shiftDate").toString()))
+                .mapToInt(s -> ((Number) s.get("id")).intValue()).findFirst().orElseThrow();
     }
 
     private static List<Integer> morningStaff(List<?> grid, int day) {
