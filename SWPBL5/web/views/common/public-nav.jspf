@@ -1,4 +1,4 @@
-<nav class="public-site-nav" aria-label="Điều hướng chính">
+<!--<nav class="public-site-nav" aria-label="Điều hướng chính">
     <div class="container public-site-nav-inner">
         <a class="public-nav-link ${requestScope.publicPageTitle == 'Trang chủ' ? 'active' : ''}" href="${pageContext.request.contextPath}/">Trang chủ</a>
         <a class="public-nav-link ${requestScope.publicPageTitle == 'Giới thiệu' ? 'active' : ''}" href="${pageContext.request.contextPath}/about">Giới thiệu</a>
@@ -10,4 +10,4 @@
             <a class="public-nav-workspace" href="${pageContext.request.contextPath}/staff/news"><i class="bi bi-pencil-square me-1"></i>Đăng tin</a>
         </c:if>
     </div>
-</nav>
+</nav>-->

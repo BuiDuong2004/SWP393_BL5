@@ -14,8 +14,6 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.sql.SQLException;
 import model.FamilyRequest;
 import model.User;
@@ -59,8 +57,7 @@ public class PatientHealthRecordController extends HttpServlet {
     }
 
     private void sendFile(Integer id, HttpServletResponse response) throws IOException {
-        Path p = id == null ? null : MedicalFileStorage.findDocx(id);
-        if (p == null) {
+        if (id == null || !MedicalFileStorage.hasDocx(id)) {
             response.sendError(HttpServletResponse.SC_NOT_FOUND);
             return;
         }
@@ -68,7 +65,7 @@ public class PatientHealthRecordController extends HttpServlet {
                 .replace("+", "%20");
         response.setContentType("application/vnd.openxmlformats-officedocument.wordprocessingml.document");
         response.setHeader("Content-Disposition", "attachment; filename*=UTF-8''" + name);
-        Files.copy(p, response.getOutputStream());
+        MedicalFileStorage.copyDocxTo(id, response.getOutputStream());
     }
 
     private static Integer parseId(String raw) {

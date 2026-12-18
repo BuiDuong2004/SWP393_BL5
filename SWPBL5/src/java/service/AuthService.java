@@ -8,7 +8,6 @@ package service;
  *
  * @author ADMIN
  */
-
 import dao.UserDAO;
 import common.PasswordUtil;
 import java.sql.SQLException;
@@ -17,6 +16,7 @@ import model.User;
 import model.UserDocument;
 
 public class AuthService {
+
     private final UserDAO userDAO = new UserDAO();
 
     // Nghiệp vụ Login: Kiểm tra tài khoản + Kiểm tra trạng thái đã được duyệt chưa
@@ -47,7 +47,9 @@ public class AuthService {
 
     // Nghiệp vụ Register: Kiểm tra trùng lặp trước khi lưu
     public void register(User user) throws Exception {
-        if (user.getRoleId() != 6) throw new IllegalArgumentException("Form đăng ký công khai chỉ dành cho người nhà bệnh nhân.");
+        if (user.getRoleId() != 6) {
+            throw new IllegalArgumentException("Form đăng ký công khai chỉ dành cho người nhà bệnh nhân.");
+        }
         prepareNewUser(user);
         boolean isInserted = userDAO.insertUser(user);
         if (!isInserted) {
@@ -76,30 +78,42 @@ public class AuthService {
     private void prepareNewUser(User user) throws Exception {
         String email = user.getEmail() == null ? "" : user.getEmail().trim().toLowerCase(java.util.Locale.ROOT);
         String fullName = user.getFullName() == null ? "" : user.getFullName().trim();
-        if (!email.matches("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$") || fullName.length() < 2 || fullName.length() > 100) {
-            throw new IllegalArgumentException("Vui lòng nhập họ tên và địa chỉ email hợp lệ.");
+        if (!email.matches("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$") || email.length() > 50) {
+            throw new IllegalArgumentException("Vui lòng nhập địa chỉ email hợp lệ.");
         }
+        if (fullName.length() < 2 || fullName.length() > 100) {
+            throw new IllegalArgumentException("Vui lòng nhập họ tên đầy đủ lớn hơn 2 và nhỏ hơn 100.");
+        }
+
         if (user.getPassword() == null || user.getPassword().length() < 8) {
             throw new IllegalArgumentException("Mật khẩu phải có ít nhất 8 ký tự.");
         }
-        if (userDAO.findByEmail(email) != null) throw new IllegalArgumentException("Email này đã được đăng ký.");
+        if (userDAO.findByEmail(email) != null) {
+            throw new IllegalArgumentException("Email này đã được đăng ký.");
+        }
         user.setEmail(email);
         user.setUsername(email);
         user.setFullName(fullName);
         String phone = user.getPhone() == null ? "" : user.getPhone().trim();
         if (phone.length() > 20 || (!phone.isEmpty() && !phone.matches("[+0-9 ()-]{8,20}"))) {
-            throw new IllegalArgumentException("Số điện thoại không hợp lệ.");
+            throw new IllegalArgumentException("Số điện thoại không hợp lệ (nhập từ 8 đến 20 ký tự số).");
         }
-        user.setPhone(phone.isEmpty() ? null : phone);
+        user.setPhone(phone.isEmpty() ? null : PasswordUtil.hash(phone));
         user.setPassword(PasswordUtil.hash(user.getPassword()));
     }
 
     private void requireApplicationDocuments(List<UserDocument> documents) {
         boolean hasAvatar = documents != null && documents.stream().anyMatch(d -> "AVATAR".equals(d.getDocumentType()));
         long certificates = documents == null ? 0 : documents.stream().filter(d -> "CERTIFICATE".equals(d.getDocumentType())).count();
-        if (!hasAvatar) throw new IllegalArgumentException("Vui lòng tải ảnh đại diện.");
-        if (certificates == 0) throw new IllegalArgumentException("Vui lòng tải lên ít nhất một chứng chỉ/bằng cấp chuyên môn.");
-        if (certificates > 3) throw new IllegalArgumentException("Mỗi hồ sơ nhận tối đa 3 chứng chỉ/bằng cấp.");
+        if (!hasAvatar) {
+            throw new IllegalArgumentException("Vui lòng tải ảnh đại diện.");
+        }
+        if (certificates == 0) {
+            throw new IllegalArgumentException("Vui lòng tải lên ít nhất một chứng chỉ/bằng cấp chuyên môn.");
+        }
+        if (certificates > 3) {
+            throw new IllegalArgumentException("Mỗi hồ sơ nhận tối đa 3 chứng chỉ/bằng cấp.");
+        }
     }
 
     public List<UserDocument> getUserDocuments(int userId) throws SQLException, ClassNotFoundException {
@@ -121,15 +135,27 @@ public class AuthService {
         return userDAO.getAllUsers();
     }
 
-    public List<User> getUsersPage(int limit, int offset) { return userDAO.getUsersPage(limit, offset); }
-    public int countUsers() { return userDAO.countUsers(); }
-    public java.util.Map<String, Integer> countUsersByStatus() { return userDAO.countUsersByStatus(); }
+    public List<User> getUsersPage(int limit, int offset) {
+        return userDAO.getUsersPage(limit, offset);
+    }
+
+    public int countUsers() {
+        return userDAO.countUsers();
+    }
+
+    public java.util.Map<String, Integer> countUsersByStatus() {
+        return userDAO.countUsersByStatus();
+    }
 
     public boolean updateProfile(int userId, String fullName, String phone) throws SQLException, ClassNotFoundException {
         String name = fullName == null ? "" : fullName.trim();
         String normalizedPhone = phone == null ? "" : phone.trim();
-        if (name.length() < 2 || name.length() > 100) return false;
-        if (normalizedPhone.length() > 20 || (!normalizedPhone.isEmpty() && !normalizedPhone.matches("[+0-9 ()-]{8,20}"))) return false;
+        if (name.length() < 2 || name.length() > 100) {
+            return false;
+        }
+        if (normalizedPhone.length() > 20 || (!normalizedPhone.isEmpty() && !normalizedPhone.matches("[+0-9 ()-]{8,20}"))) {
+            return false;
+        }
         return userDAO.updateProfile(userId, name, normalizedPhone.isEmpty() ? null : normalizedPhone);
     }
 
@@ -170,7 +196,9 @@ public class AuthService {
         if (newPassword == null || newPassword.isEmpty()) {
             return false;
         }
-        if (newPassword.length() < 8) return false;
+        if (newPassword.length() < 8) {
+            return false;
+        }
         return userDAO.updatePasswordByEmail(email, PasswordUtil.hash(newPassword));
     }
 }

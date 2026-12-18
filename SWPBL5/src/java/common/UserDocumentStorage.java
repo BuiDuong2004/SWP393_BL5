@@ -3,6 +3,7 @@ package common;
 import jakarta.servlet.http.Part;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -31,18 +32,13 @@ public final class UserDocumentStorage {
         String contentType = detectType(part, extension, avatar);
         String folder = avatar ? "avatar" : "certificate";
         String key = folder + "/" + UUID.randomUUID().toString() + "." + extension;
-        Path target = root().resolve(key).normalize();
-        if (!target.startsWith(root())) throw new IllegalArgumentException("Đường dẫn tệp không hợp lệ.");
-        Files.createDirectories(target.getParent());
-        try (InputStream input = part.getInputStream()) {
-            // Files.copy(InputStream, Path) creates a new file and fails if the UUID already exists.
-            Files.copy(input, target);
-        }
-        long actualSize = Files.size(target);
+        byte[] data;
+        try (InputStream input = part.getInputStream()) { data = input.readNBytes((int) max + 1); }
+        long actualSize = data.length;
         if (actualSize < 1 || actualSize > max) {
-            Files.deleteIfExists(target);
             throw new IllegalArgumentException("Kích thước tệp không hợp lệ.");
         }
+        GoogleDriveSyncStorage.put(key, data, contentType, original);
 
         UserDocument document = new UserDocument();
         document.setDocumentType(type);
@@ -53,19 +49,23 @@ public final class UserDocumentStorage {
         return document;
     }
 
-    public static Path resolve(String key) throws IOException {
+    public static void copyTo(String key, OutputStream output) throws IOException {
         if (key == null || !key.matches(KEY_PATTERN)) throw new IOException("Invalid private file key");
-        Path base = root();
-        Path file = base.resolve(key).normalize();
-        if (!file.startsWith(base) || !Files.isRegularFile(file)) return null;
-        return file;
+        byte[] data = GoogleDriveSyncStorage.get(key);
+        if (data == null) {
+            Path legacy = root().resolve(key).normalize();
+            if (!legacy.startsWith(root()) || !Files.isRegularFile(legacy)) throw new IOException("Không tìm thấy tệp trên cloud.");
+            data = Files.readAllBytes(legacy);
+            GoogleDriveSyncStorage.put(key, data, Files.probeContentType(legacy), legacy.getFileName().toString());
+            Files.deleteIfExists(legacy);
+        }
+        output.write(data);
     }
 
     public static void delete(String key) {
-        try {
-            Path file = resolve(key);
-            if (file != null) Files.deleteIfExists(file);
-        } catch (IOException ignored) { }
+        if (key == null || !key.matches(KEY_PATTERN)) return;
+        try { GoogleDriveSyncStorage.delete(key); } catch (IOException ignored) { }
+        try { Files.deleteIfExists(root().resolve(key).normalize()); } catch (IOException ignored) { }
     }
 
     private static Path root() {
