@@ -566,12 +566,9 @@ public class AdmissionFamilyService {
         }
         Integer managerStaffId = capacityDAO.findStaffIdByUserId(managerUserId);
 
-        Integer effectiveDoctor = doctorStaffId != null ? doctorStaffId : req.getDoctorId();
-        Integer effectiveCaregiver = caregiverStaffId != null ? caregiverStaffId : req.getAssignedStaffId();
-
         return capacityDAO.acceptAdmissionTransactional(
                 req, managerStaffId, effectiveCog, effectiveMmse, effectiveMob, effectiveSc, effectiveWr, effectiveFr,
-                cleanRel, bedId, effectiveDoctor, effectiveCaregiver, capacityNote, cleanResp
+                cleanRel, bedId, doctorStaffId, caregiverStaffId, capacityNote, cleanResp
         );
     }
 

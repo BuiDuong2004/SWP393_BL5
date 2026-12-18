@@ -34,8 +34,6 @@ public class AdmissionDecisionController extends HttpServlet {
             request.setAttribute("admissionRequests", service.getAdmissionRequests(filterStatus));
             request.setAttribute("capacity", service.getAdmissionCapacity());
             request.setAttribute("availableBeds", service.getAvailableBeds());
-            request.setAttribute("doctors", service.getDoctorOptions());
-            request.setAttribute("caregivers", service.getCaregiverOptions());
         } catch (SQLException | ClassNotFoundException e) {
             getServletContext().log("Load admission decision screen failed", e);
             request.setAttribute("error", "Không thể tải danh sách tiếp nhận bệnh nhân.");

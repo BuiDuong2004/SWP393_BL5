@@ -215,6 +215,7 @@ public class FamilyRequestController extends HttpServlet {
             try {
                 request.setAttribute("myRequests", service.getFamilyRequests(familyUserId, typeFilter, statusFilter));
                 request.setAttribute("linkedPatients", service.getActiveLinkedPatientsForFamily(familyUserId));
+                request.setAttribute("roomPreferenceOptions", service.getRoomPreferenceOptions());
             } catch (SQLException | ClassNotFoundException ex) {
                 getServletContext().log("Load family requests fallback failed", ex);
             }

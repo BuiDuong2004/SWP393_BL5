@@ -187,14 +187,13 @@
                                             Nhu cầu phòng dự kiến
                                         </label>
                                         <select id="roomPreferenceSelect" name="roomPreference" class="form-select">
-                                            <option value="">-- Để Quản lý tư vấn &amp; sắp xếp phù hợp --</option>
+                                            <option value="">-- Vui lòng chọn --</option>
                                             <c:forEach var="opt" items="${roomPreferenceOptions}">
                                                 <option value="${opt.code}" ${param.roomPreference == opt.code ? 'selected' : ''}>
                                                     <c:out value="${opt.label}" />
                                                 </option>
                                             </c:forEach>
                                         </select>
-                                        <div class="form-text">Hệ thống sẽ tự chọn và giữ ngay một giường trống đúng loại phòng khi bạn gửi đăng ký. Nếu không còn giường phù hợp, bạn có thể chọn loại phòng khác.</div>
                                     </div>
 
                                     <div class="col-md-6">

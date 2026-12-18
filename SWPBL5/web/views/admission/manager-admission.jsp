@@ -304,22 +304,22 @@
                                                                     </c:forEach>
                                                                 </c:if>
                                                                 <div class="col-md-6">
-                                                                    <c:choose>
-                                                                        <c:when test="${not empty req.reservedBedId}">
-                                                                            <label class="form-label small fw-semibold">Phòng / giường đã tự giữ khi đăng ký</label>
-                                                                            <div class="form-control bg-success-subtle text-success"><c:out value="${req.reservedBedLabel}" /></div>
-                                                                            <input type="hidden" name="bedId" value="${req.reservedBedId}">
-                                                                        </c:when>
-                                                                        <c:otherwise>
                                                                     <label class="form-label small fw-semibold">Phân phòng / giường tiếp nhận *</label>
                                                                     <select name="bedId" class="form-select">
-                                                                        <option value="">-- Tự động chọn giường phù hợp --</option>
+                                                                        <c:if test="${not empty req.reservedBedId}">
+                                                                            <option value="${req.reservedBedId}" selected>
+                                                                                <c:out value="${req.reservedBedLabel}" /> (Đang tạm giữ cho đơn)
+                                                                            </option>
+                                                                        </c:if>
+                                                                        <c:if test="${empty req.reservedBedId}">
+                                                                            <option value="">-- Tự động chọn giường phù hợp --</option>
+                                                                        </c:if>
                                                                         <c:choose>
                                                                             <c:when test="${hasMatchingBed}">
                                                                                 <optgroup label="Phù hợp nhu cầu gia đình">
                                                                                     <c:forEach var="b" items="${availableBeds}">
                                                                                         <c:if test="${req.matchesRoomPreference(b.capacity)}">
-                                                                                            <option value="${b.id}" ${req.preferredBedId == b.id ? 'selected' : ''}>
+                                                                                            <option value="${b.id}" ${empty req.reservedBedId and req.preferredBedId == b.id ? 'selected' : ''}>
                                                                                                 <c:out value="${b.label}" />
                                                                                             </option>
                                                                                         </c:if>
@@ -328,7 +328,7 @@
                                                                                 <optgroup label="Phòng / giường trống khác">
                                                                                     <c:forEach var="b" items="${availableBeds}">
                                                                                         <c:if test="${not req.matchesRoomPreference(b.capacity)}">
-                                                                                            <option value="${b.id}" ${req.preferredBedId == b.id ? 'selected' : ''}>
+                                                                                            <option value="${b.id}" ${empty req.reservedBedId and req.preferredBedId == b.id ? 'selected' : ''}>
                                                                                                 <c:out value="${b.label}" />
                                                                                             </option>
                                                                                         </c:if>
@@ -337,42 +337,22 @@
                                                                             </c:when>
                                                                             <c:otherwise>
                                                                                 <c:forEach var="b" items="${availableBeds}">
-                                                                                    <option value="${b.id}" ${req.preferredBedId == b.id ? 'selected' : ''}>
+                                                                                    <option value="${b.id}" ${empty req.reservedBedId and req.preferredBedId == b.id ? 'selected' : ''}>
                                                                                         <c:out value="${b.label}" />
                                                                                     </option>
                                                                                 </c:forEach>
                                                                             </c:otherwise>
                                                                         </c:choose>
                                                                     </select>
-                                                                    <c:if test="${not empty req.roomPreference and not hasMatchingBed}">
+                                                                    <c:if test="${empty req.reservedBedId and not empty req.roomPreference and not hasMatchingBed}">
                                                                         <div class="form-text text-warning-emphasis">
                                                                             Hiện chưa có giường trống khớp "<c:out value="${req.roomPreference}" />", Manager có thể chọn phòng trống phù hợp khác.
                                                                         </div>
                                                                     </c:if>
-                                                                        </c:otherwise>
-                                                                    </c:choose>
                                                                 </div>
                                                                 <div class="col-md-6">
                                                                     <label class="form-label small fw-semibold">Quan hệ với Family *</label>
                                                                     <input type="text" name="relationship" class="form-control" maxlength="50" value="Người thân" required>
-                                                                </div>
-                                                                <div class="col-md-6">
-                                                                    <label class="form-label small fw-semibold">Bác sĩ phụ trách</label>
-                                                                    <select name="doctorStaffId" class="form-select">
-                                                                        <option value="">-- Chọn sau --</option>
-                                                                        <c:forEach var="d" items="${doctors}">
-                                                                            <option value="${d.id}" ${req.doctorId == d.id ? 'selected' : ''}><c:out value="${d.label}" /></option>
-                                                                        </c:forEach>
-                                                                    </select>
-                                                                </div>
-                                                                <div class="col-md-6">
-                                                                    <label class="form-label small fw-semibold">Nhân viên chăm sóc phụ trách</label>
-                                                                    <select name="caregiverStaffId" class="form-select">
-                                                                        <option value="">-- Chọn sau --</option>
-                                                                        <c:forEach var="cg" items="${caregivers}">
-                                                                            <option value="${cg.id}"><c:out value="${cg.label}" /></option>
-                                                                        </c:forEach>
-                                                                    </select>
                                                                 </div>
                                                             </div>
                                                             <input type="hidden" name="responseMessage"

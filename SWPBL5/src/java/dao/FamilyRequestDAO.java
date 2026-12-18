@@ -18,6 +18,8 @@ public class FamilyRequestDAO {
             + "um.full_name AS manager_name, ud.full_name AS doctor_name, us.full_name AS assigned_staff_name, "
             + "(SELECT pa.staff_id FROM patient_assignment pa WHERE pa.patient_id = fr.patient_id AND pa.assign_type = 'DOCTOR' AND pa.to_date IS NULL ORDER BY pa.id DESC LIMIT 1) AS patient_doctor_id, "
             + "(SELECT u.full_name FROM patient_assignment pa JOIN staff s ON pa.staff_id = s.id JOIN users u ON s.user_id = u.user_id WHERE pa.patient_id = fr.patient_id AND pa.assign_type = 'DOCTOR' AND pa.to_date IS NULL ORDER BY pa.id DESC LIMIT 1) AS patient_doctor_name, "
+            + "(SELECT pa.staff_id FROM patient_assignment pa WHERE pa.patient_id = fr.patient_id AND pa.assign_type = 'NURSE' AND pa.to_date IS NULL ORDER BY pa.id DESC LIMIT 1) AS patient_nurse_id, "
+            + "(SELECT u.full_name FROM patient_assignment pa JOIN staff s ON pa.staff_id = s.id JOIN users u ON s.user_id = u.user_id WHERE pa.patient_id = fr.patient_id AND pa.assign_type = 'NURSE' AND pa.to_date IS NULL ORDER BY pa.id DESC LIMIT 1) AS patient_nurse_name, "
             + "(SELECT pa.staff_id FROM patient_assignment pa WHERE pa.patient_id = fr.patient_id AND pa.assign_type = 'CAREGIVER' AND pa.to_date IS NULL ORDER BY pa.id DESC LIMIT 1) AS patient_caregiver_id, "
             + "(SELECT u.full_name FROM patient_assignment pa JOIN staff s ON pa.staff_id = s.id JOIN users u ON s.user_id = u.user_id WHERE pa.patient_id = fr.patient_id AND pa.assign_type = 'CAREGIVER' AND pa.to_date IS NULL ORDER BY pa.id DESC LIMIT 1) AS patient_caregiver_name, "
             + "(SELECT CONCAT(ar.room_code, ' - ', ar.name, ' / Giường ', ab.bed_number) "
@@ -423,6 +425,8 @@ public class FamilyRequestDAO {
         fr.setAssignedStaffName(rs.getString("assigned_staff_name"));
         fr.setPatientDoctorId(getNullableInt(rs, "patient_doctor_id"));
         fr.setPatientDoctorName(rs.getString("patient_doctor_name"));
+        fr.setPatientNurseId(getNullableInt(rs, "patient_nurse_id"));
+        fr.setPatientNurseName(rs.getString("patient_nurse_name"));
         fr.setPatientCaregiverId(getNullableInt(rs, "patient_caregiver_id"));
         fr.setPatientCaregiverName(rs.getString("patient_caregiver_name"));
         fr.setReservedBedId(getNullableInt(rs, "reserved_bed_id"));
