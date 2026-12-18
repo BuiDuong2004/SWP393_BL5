@@ -22,18 +22,48 @@
         <c:if test="${param.r == 'locked'}"><div class="alert alert-warning mb-4"><i class="bi bi-exclamation-triangle-fill me-2"></i>Nhiệm vụ đã được ghi nhận hoặc không thuộc về bạn.</div></c:if>
         <c:if test="${param.r == 'invalid'}"><div class="alert alert-danger mb-4"><i class="bi bi-x-circle-fill me-2"></i>Vui lòng chọn kết quả. Nếu từ chối hoặc bỏ lỡ thì phải ghi lý do.</div></c:if>
 
-        <form method="get" action="${pageContext.request.contextPath}/care/task-result" class="row g-2 mb-4">
-            <div class="col-md-6">
-                <select name="taskId" class="form-select" onchange="this.form.submit()">
-                    <option value="">-- Chọn nhiệm vụ cần ghi nhận --</option>
-                    <c:forEach var="t" items="${tasks}">
-                        <option value="${t.id}" ${t.id == param.taskId ? 'selected' : ''}>
-                            <fmt:formatDate value="${t.scheduled_at}" pattern="dd/MM HH:mm"/> - <c:out value="${t.patient_name}"/> - <c:out value="${t.title}"/>
-                        </option>
-                    </c:forEach>
-                </select>
-            </div>
-        </form>
+         <form method="get" action="${pageContext.request.contextPath}/care/task-result" class="row g-2 mb-3 align-items-end">
+           <div class="col-md-5">
+             <label class="form-label fw-semibold">Tìm kiếm</label>
+             <input type="text" name="q" value="<c:out value='${param.q}'/>" class="form-control"
+                    placeholder="Tên bệnh nhân, mã BN, tên nhiệm vụ...">
+           </div>
+           <div class="col-md-2">
+             <label class="form-label fw-semibold">Từ ngày</label>
+             <input type="date" name="from" value="${param.from}" class="form-control">
+           </div>
+           <div class="col-md-2">
+             <label class="form-label fw-semibold">Đến ngày</label>
+             <input type="date" name="to" value="${param.to}" class="form-control">
+           </div>
+           <div class="col-md-3 d-flex gap-2">
+             <button class="btn btn-primary" type="submit">Tìm</button>
+             <a class="btn btn-outline-secondary" href="${pageContext.request.contextPath}/care/task-result">Xóa lọc</a>
+           </div>
+         </form>
+
+         <div class="card mb-3"><div class="card-header">Nhiệm vụ chưa ghi nhận (${tasks.size()})</div>
+           <table class="table table-sm table-hover align-middle mb-0">
+             <thead class="table-light"><tr><th>Giờ dự kiến</th><th>Bệnh nhân</th><th>Nhiệm vụ</th><th></th></tr></thead>
+             <tbody>
+               <c:forEach var="t" items="${tasks}">
+                 <c:url var="pickUrl" value="/care/task-result">
+                   <c:param name="taskId" value="${t.id}"/>
+                   <c:param name="q" value="${param.q}"/>
+                   <c:param name="from" value="${param.from}"/>
+                   <c:param name="to" value="${param.to}"/>
+                 </c:url>
+                 <tr class="${t.id == param.taskId ? 'table-active' : ''}">
+                   <td><fmt:formatDate value="${t.scheduled_at}" pattern="dd/MM HH:mm"/></td>
+                   <td><c:out value="${t.patient_name}"/> <small>(<c:out value="${t.patient_code}"/>)</small></td>
+                   <td><c:out value="${t.title}"/></td>
+                   <td><a class="btn btn-sm btn-primary" href="${pickUrl}">Chọn</a></td>
+                 </tr>
+               </c:forEach>
+               <c:if test="${empty tasks}"><tr><td colspan="4" class="text-muted">Không có nhiệm vụ phù hợp.</td></tr></c:if>
+             </tbody>
+           </table>
+         </div>
 
         <c:if test="${not empty task}">
             <div class="card-medical mb-4">

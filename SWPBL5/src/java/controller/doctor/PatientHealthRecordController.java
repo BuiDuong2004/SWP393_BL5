@@ -19,6 +19,10 @@ import java.nio.file.Path;
 import java.sql.SQLException;
 import model.FamilyRequest;
 import model.User;
+import common.Filters;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
 
 @WebServlet(urlPatterns = {"/doctor/patients", "/doctor/patient-health", "/doctor/patient-health/file"})
 public class PatientHealthRecordController extends HttpServlet {
@@ -39,8 +43,18 @@ public class PatientHealthRecordController extends HttpServlet {
                 sendFile(id, response);
                 return;
             }
+            String q = request.getParameter("q");
+            LocalDate from = Filters.date(request.getParameter("from"));
+            LocalDate to = Filters.date(request.getParameter("to"));
             Integer staffId = StaffDAO.staffIdOfUser(user.getUserId());
-            request.setAttribute("requestList", requestDAO.findForDoctor(staffId, "ADMISSION", null));
+            List<FamilyRequest> list = new ArrayList<>();
+            for (FamilyRequest r : requestDAO.findForDoctor(staffId, "ADMISSION", null)) {
+                if (Filters.matches(q, r.getPatientName(), r.getPatientCode(), r.getFamilyName(), r.getTitle())
+                        && Filters.inRange(r.getCreatedAt(), from, to)) {
+                    list.add(r);
+                }
+            }
+            request.setAttribute("requestList", list);
             if (id != null) {
                 FamilyRequest fr = requestDAO.findById(id);
                 if (fr == null) {
@@ -78,4 +92,5 @@ public class PatientHealthRecordController extends HttpServlet {
             return null;
         }
     }
+
 }
