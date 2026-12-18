@@ -67,12 +67,12 @@ public final class GoogleDriveSyncStorage {
         return target;
     }
 
-    private static Path root() throws IOException {
+    private static Path root() {
         String configured = System.getenv("DSCC_GOOGLE_DRIVE_DIR");
-        if (configured == null || configured.trim().isEmpty()) {
-            throw new IOException("Chưa cấu hình DSCC_GOOGLE_DRIVE_DIR trỏ tới thư mục Google Drive for desktop đang đồng bộ.");
+        if (configured != null && !configured.trim().isEmpty()) {
+            return Paths.get(configured.trim()).toAbsolutePath().normalize();
         }
-        return Paths.get(configured.trim()).toAbsolutePath().normalize();
+        return Paths.get(System.getProperty("user.home"), "dscc-drive-uploads").toAbsolutePath().normalize();
     }
 
     private static Path metadataPath(Path file) { return file.resolveSibling(file.getFileName().toString() + ".dscc-meta"); }

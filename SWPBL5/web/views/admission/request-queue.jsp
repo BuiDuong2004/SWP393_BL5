@@ -214,15 +214,19 @@
                                                                 <div class="fw-bold mb-1"><c:out value="${req.title}" /></div>
                                                                 <div><c:out value="${req.contentBody}" /></div>
                                                             </div>
-                                                            <c:if test="${not empty req.patientDoctorName or not empty req.patientCaregiverName}">
+                                                            <c:if test="${not empty req.patientDoctorName or not empty req.patientNurseName or not empty req.patientCaregiverName}">
                                                                 <div class="alert alert-info small py-2 mb-3">
                                                                     <i class="bi bi-person-check-fill me-1"></i>
                                                                     <strong>Đang phụ trách bệnh nhân:</strong>
                                                                     <c:if test="${not empty req.patientDoctorName}">
                                                                         <c:out value="${req.patientDoctorName}" />
                                                                     </c:if>
-                                                                    <c:if test="${not empty req.patientDoctorName and not empty req.patientCaregiverName}"> &bull; </c:if>
+                                                                    <c:if test="${not empty req.patientNurseName}">
+                                                                        <c:if test="${not empty req.patientDoctorName}"> &bull; </c:if>
+                                                                        <c:out value="${req.patientNurseName}" />
+                                                                    </c:if>
                                                                     <c:if test="${not empty req.patientCaregiverName}">
+                                                                        <c:if test="${not empty req.patientDoctorName or not empty req.patientNurseName}"> &bull; </c:if>
                                                                         <c:out value="${req.patientCaregiverName}" />
                                                                     </c:if>
                                                                 </div>
@@ -237,9 +241,9 @@
                                                                 </c:forEach>
                                                             </c:if>
                                                             <c:set var="hasAssignedStaffOpt" value="false" />
-                                                            <c:if test="${req.patientCaregiverId != null}">
+                                                            <c:if test="${req.patientNurseId != null or req.patientCaregiverId != null}">
                                                                 <c:forEach var="st" items="${clinicalStaff}">
-                                                                    <c:if test="${req.patientCaregiverId == st.id}">
+                                                                    <c:if test="${st.id == req.patientNurseId or st.id == req.patientCaregiverId}">
                                                                         <c:set var="hasAssignedStaffOpt" value="true" />
                                                                     </c:if>
                                                                 </c:forEach>
@@ -289,7 +293,7 @@
                                                                             <c:when test="${hasAssignedStaffOpt}">
                                                                                 <optgroup label="Đang phụ trách bệnh nhân">
                                                                                     <c:forEach var="st" items="${clinicalStaff}">
-                                                                                        <c:if test="${req.patientCaregiverId == st.id}">
+                                                                                        <c:if test="${st.id == req.patientNurseId or st.id == req.patientCaregiverId}">
                                                                                             <option value="${st.id}" ${req.assignedStaffId == st.id ? 'selected' : ''}>
                                                                                                 <c:out value="${st.label}" />
                                                                                             </option>
@@ -298,7 +302,7 @@
                                                                                 </optgroup>
                                                                                 <optgroup label="Nhân viên khác">
                                                                                     <c:forEach var="st" items="${clinicalStaff}">
-                                                                                        <c:if test="${req.patientCaregiverId != st.id}">
+                                                                                        <c:if test="${st.id != req.patientNurseId and st.id != req.patientCaregiverId}">
                                                                                             <option value="${st.id}" ${req.assignedStaffId == st.id ? 'selected' : ''}>
                                                                                                 <c:out value="${st.label}" />
                                                                                             </option>
@@ -320,6 +324,7 @@
                                                                     <label class="form-label fw-semibold small">Phản hồi gửi gia đình (nếu có)</label>
                                                                     <textarea name="responseText" rows="3" class="form-control"
                                                                               placeholder="Nhập nội dung phản hồi tới gia đình..."><c:out value="${req.response}" /></textarea>
+                                                                    <div class="form-text">Chỉ dùng khi Quản lý trả lời trực tiếp; nếu giao Bác sĩ / Nhân viên, phản hồi sẽ gửi sau khi xử lý xong.</div>
                                                                 </div>
                                                             </div>
                                                         </div>

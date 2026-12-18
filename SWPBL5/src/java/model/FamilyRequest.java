@@ -38,6 +38,8 @@ public class FamilyRequest {
     private String assignedStaffName;
     private Integer patientDoctorId;
     private String patientDoctorName;
+    private Integer patientNurseId;
+    private String patientNurseName;
     private Integer patientCaregiverId;
     private String patientCaregiverName;
 
@@ -579,6 +581,22 @@ public class FamilyRequest {
 
     public void setPatientDoctorName(String patientDoctorName) {
         this.patientDoctorName = patientDoctorName;
+    }
+
+    public Integer getPatientNurseId() {
+        return patientNurseId;
+    }
+
+    public void setPatientNurseId(Integer patientNurseId) {
+        this.patientNurseId = patientNurseId;
+    }
+
+    public String getPatientNurseName() {
+        return patientNurseName;
+    }
+
+    public void setPatientNurseName(String patientNurseName) {
+        this.patientNurseName = patientNurseName;
     }
 
     public Integer getPatientCaregiverId() {

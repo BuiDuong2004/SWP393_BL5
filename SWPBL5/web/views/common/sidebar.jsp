@@ -329,8 +329,8 @@
                         <li>
                             <a href="${pageContext.request.contextPath}/care/care-requests"
                                class="dscc-sidebar-link ${param.activeMenu == 'family-requests' ? 'active' : ''}">
-                                <i class="bi bi-chat-square-heart-fill"></i>
-                                <span>Gửi Care Request</span>
+                                <i class="bi bi-list-check"></i>
+                                <span>Yêu cầu của tôi</span>
                             </a>
                         </li>
                         <li>
@@ -357,7 +357,6 @@
 
         <div class="dscc-sidebar-footer">
             <div class="fw-semibold text-primary">DSCC Care System</div>
-            <div>Chuẩn giao diện Y tế Bạch Mai</div>
         </div>
     </div>
 </aside>

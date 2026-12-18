@@ -56,16 +56,7 @@ public class DoctorAssessmentController extends HttpServlet {
             service.saveDoctorAssessment(
                     requestId,
                     currentUser.getUserId(),
-                    request.getParameter("cognitiveLevel"),
-                    request.getParameter("mmseScore"),
-                    request.getParameter("mobilityLevel"),
-                    request.getParameter("selfCareLevel"),
-                    request.getParameter("wanderingRisk"),
-                    request.getParameter("fallRisk"),
-                    request.getParameter("admissionAdvice"),
-                    request.getParameter("assessmentNote"),
-                    request.getParameter("responseNote"),
-                    request.getParameter("nextStatus")
+                    request.getParameter("assessmentNote")
             );
             response.sendRedirect(response.encodeRedirectURL(request.getContextPath() + "/doctor/care-requests?msg=saved"));
         } catch (IllegalArgumentException | IllegalStateException e) {

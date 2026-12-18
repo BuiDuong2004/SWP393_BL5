@@ -1,7 +1,6 @@
 package controller.admission;
 
 import common.AuthGuard;
-import dao.ExamFormDAO;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.HttpServlet;
@@ -11,17 +10,15 @@ import java.io.IOException;
 import java.sql.SQLException;
 import model.User;
 import service.AdmissionFamilyService;
-import java.util.Map;
 
 /**
  * B4 (Đánh giá & quyết định tiếp nhận - phần Manager):
- * Xem sức chứa (v_admission_capacity), đánh giá của Doctor, xếp giường/nhân sự và Chấp nhận / Từ chối.
+ * Xem sức chứa (v_admission_capacity), xếp giường/nhân sự và Chấp nhận / Từ chối.
  */
 @WebServlet(name = "AdmissionDecisionController", urlPatterns = {"/manager/admission"})
 public class AdmissionDecisionController extends HttpServlet {
 
     private final AdmissionFamilyService service = new AdmissionFamilyService();
-    private final ExamFormDAO examDAO = new ExamFormDAO();
 
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
@@ -37,8 +34,6 @@ public class AdmissionDecisionController extends HttpServlet {
             request.setAttribute("admissionRequests", service.getAdmissionRequests(filterStatus));
             request.setAttribute("capacity", service.getAdmissionCapacity());
             request.setAttribute("availableBeds", service.getAvailableBeds());
-            request.setAttribute("doctors", service.getDoctorOptions());
-            request.setAttribute("caregivers", service.getCaregiverOptions());
         } catch (SQLException | ClassNotFoundException e) {
             getServletContext().log("Load admission decision screen failed", e);
             request.setAttribute("error", "Không thể tải danh sách tiếp nhận bệnh nhân.");
@@ -79,14 +74,6 @@ public class AdmissionDecisionController extends HttpServlet {
                 );
                 response.sendRedirect(response.encodeRedirectURL(
                         request.getContextPath() + "/manager/admission?msg=approved&patientId=" + newPatientId));
-            } else if ("outpatient".equals(action)) {
-                service.completeOutpatientConsultation(
-                        requestId,
-                        currentUser.getUserId(),
-                        request.getParameter("responseMessage")
-                );
-                response.sendRedirect(response.encodeRedirectURL(
-                        request.getContextPath() + "/manager/admission?msg=outpatient"));
             } else if ("reject".equals(action)) {
                 service.rejectAdmissionOrRequest(
                         requestId,
