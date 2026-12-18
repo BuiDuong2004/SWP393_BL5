@@ -56,31 +56,6 @@
             <c:choose>
                 <%-- ==================== TAB 1: PHÂN CÔNG NHÂN VIÊN THEO PHÒNG ==================== --%>
                 <c:when test="${activeTab == 'rooms'}">
-                    <section class="card-medical p-3 mb-4">
-                        <h5 class="fs-6 fw-bold text-primary mb-2"><i class="bi bi-moon-stars me-2"></i>Nghỉ bù sáng sau ca đêm · tuần ${weekStart} → ${weekEnd}</h5>
-                        <p class="small text-muted mb-3">Nhân viên trực 22:00–06:00 được nghỉ sáng hôm sau. Các phòng dưới đây là phòng họ đang được phân công; cần bố trí người phụ trách thay trong buổi sáng đó.</p>
-                        <c:choose>
-                            <c:when test="${not empty restMornings}">
-                                <div class="table-responsive">
-                                    <table class="table table-sm table-hover align-middle mb-0">
-                                        <thead><tr><th>Sáng nghỉ bù</th><th>Nhân viên</th><th>Vai trò</th><th>Phòng phụ trách</th><th>Ca đêm trước đó</th></tr></thead>
-                                        <tbody>
-                                            <c:forEach var="rest" items="${restMornings}">
-                                                <tr>
-                                                    <td class="fw-semibold">${rest.restDate}</td>
-                                                    <td><c:out value="${rest.staffName}" /></td>
-                                                    <td><c:out value="${roleLabels[rest.roleName]}" /></td>
-                                                    <td><c:out value="${rest.roomCode}" default="Chưa phân công phòng" /> <c:if test="${not empty rest.roomName}">· <c:out value="${rest.roomName}" /></c:if></td>
-                                                    <td>${rest.nightDate} · 22:00–06:00</td>
-                                                </tr>
-                                            </c:forEach>
-                                        </tbody>
-                                    </table>
-                                </div>
-                            </c:when>
-                            <c:otherwise><span class="small text-muted">Tuần này không có sáng nghỉ bù sau trực đêm.</span></c:otherwise>
-                        </c:choose>
-                    </section>
                     <form action="${staffBase}" method="post">
                         <input type="hidden" name="csrfToken" value="${sessionScope.staffToken}">
                         <input type="hidden" name="action" value="assignRoomStaff">
@@ -203,7 +178,6 @@
                     <c:if test="${not empty restMornings}">
                         <div class="alert alert-info small">
                             Người trực đêm 22:00–06:00 được nghỉ bù và không có tên trong danh sách giờ hành chính hôm sau.
-                            <a href="${staffBase}?tab=rooms&amp;week=${weekStart}" class="alert-link">Xem nhân viên và phòng bị ảnh hưởng</a>.
                         </div>
                     </c:if>
                     <section class="card-medical p-3 mb-4">
