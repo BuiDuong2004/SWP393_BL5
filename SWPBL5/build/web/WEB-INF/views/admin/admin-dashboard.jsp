@@ -28,11 +28,13 @@
                     </ol>
                 </nav>
             </div>
-            <a href="${pageContext.request.contextPath}/admin/users" class="btn btn-bm-primary">
-                <i class="bi bi-arrow-clockwise me-1"></i>Làm mới danh sách
-            </a>
+            <div class="d-flex gap-2">
+                <a href="${pageContext.request.contextPath}/admin/users/add" class="btn btn-bm-primary"><i class="bi bi-person-plus me-1"></i>Thêm nhân sự</a>
+                <a href="${pageContext.request.contextPath}/admin/users" class="btn btn-outline-success"><i class="bi bi-arrow-clockwise me-1"></i>Làm mới</a>
+            </div>
         </div>
 
+        <c:if test="${param.msg == 'created'}"><div class="alert alert-success"><i class="bi bi-check-circle me-2"></i>Tạo tài khoản nhân sự thành công. Tài khoản đã hoạt động.</div></c:if>
         <c:if test="${param.msg == 'updated'}">
             <div class="alert alert-success alert-dismissible fade show d-flex align-items-center mb-4" role="alert">
                 <i class="bi bi-check-circle-fill me-2 fs-5"></i>
@@ -148,6 +150,7 @@
                                 <th>Email đăng nhập</th>
                                 <th>Họ và tên</th>
                                 <th>Liên hệ</th>
+                                <th>Ảnh &amp; chứng chỉ</th>
                                 <th>Vai trò (RBAC)</th>
                                 <th>Trạng thái</th>
                                 <th class="text-end">Hành động (Duyệt / Khóa)</th>
@@ -157,7 +160,7 @@
                             <c:choose>
                                 <c:when test="${empty userList}">
                                     <tr>
-                                        <td colspan="7" class="text-center text-muted py-4">
+                                        <td colspan="8" class="text-center text-muted py-4">
                                             <i class="bi bi-inbox fs-3 d-block mb-2"></i>
                                             Chưa có tài khoản nào trong hệ thống.
                                         </td>
@@ -179,6 +182,25 @@
                                                 <small class="text-muted">
                                                     <i class="bi bi-telephone me-1"></i><c:out value="${not empty u.phone ? u.phone : 'Chưa cập nhật'}" />
                                                 </small>
+                                            </td>
+                                            <td>
+                                                <c:set var="hasDocuments" value="false" />
+                                                <c:forEach var="doc" items="${documentsByUser[u.userId]}">
+                                                    <c:set var="hasDocuments" value="true" />
+                                                    <c:choose>
+                                                        <c:when test="${doc.documentType == 'AVATAR'}">
+                                                            <a href="${pageContext.request.contextPath}/admin/user-document?id=${doc.documentId}" target="_blank" rel="noopener" title="Xem ảnh đại diện">
+                                                            <img class="admin-user-avatar" src="${pageContext.request.contextPath}/admin/user-document?id=${doc.documentId}" alt="Ảnh đại diện">
+                                                            </a>
+                                                        </c:when>
+                                                        <c:otherwise>
+                                                            <a class="badge bg-light text-success border text-decoration-none d-inline-block mb-1" href="${pageContext.request.contextPath}/admin/user-document?id=${doc.documentId}" title="Tải chứng chỉ đã nộp">
+                                                                <i class="bi bi-patch-check me-1"></i>Chứng chỉ
+                                                            </a>
+                                                        </c:otherwise>
+                                                    </c:choose>
+                                                </c:forEach>
+                                                <c:if test="${not hasDocuments}"><span class="small text-muted">Chưa có hồ sơ</span></c:if>
                                             </td>
                                             <td>
                                                 <c:choose>
