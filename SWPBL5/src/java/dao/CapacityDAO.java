@@ -187,20 +187,6 @@ public class CapacityDAO {
                 Integer effectiveBedId = bedId != null ? bedId : heldBedId;
                 boolean usingHeldBed = heldBedId != null && heldBedId.equals(effectiveBedId);
 
-                // A held bed is already excluded from free_beds, but is usable by its own request.
-                BedReservationDAO.lockCaregiverCapacity(conn);
-                int otherHolds = BedReservationDAO.activeHoldCount(conn);
-                String capSql = "SELECT free_beds, free_caregiver_slots, can_admit_more FROM v_admission_capacity";
-                try (PreparedStatement ps = conn.prepareStatement(capSql); ResultSet rs = ps.executeQuery()) {
-                    if (!rs.next() || rs.getInt("free_caregiver_slots") <= 0
-                            || (heldBedId == null && rs.getInt("free_caregiver_slots") <= otherHolds)
-                            || (heldBedId == null && rs.getInt("can_admit_more") <= 0)) {
-                        int fb = rs.getRow() > 0 ? rs.getInt("free_beds") : 0;
-                        int fs = rs.getRow() > 0 ? rs.getInt("free_caregiver_slots") : 0;
-                        throw new IllegalStateException("Sức chứa thực tế không đủ để tiếp nhận thêm bệnh nhân "
-                                + "(Giường trống: " + fb + ", Slot Caregiver trống: " + fs + ").");
-                    }
-                }
                 if (effectiveBedId == null) {
                     effectiveBedId = BedReservationDAO.chooseAvailableBed(conn, req);
                     usingHeldBed = heldBedId != null && heldBedId.equals(effectiveBedId);

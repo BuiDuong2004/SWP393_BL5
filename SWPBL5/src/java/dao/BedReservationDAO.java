@@ -16,7 +16,6 @@ public class BedReservationDAO {
             conn.setTransactionIsolation(Connection.TRANSACTION_READ_COMMITTED);
             conn.setAutoCommit(false);
             try {
-                requireFreeCaregiverSlot(conn);
                 Integer bedId = chooseAvailableBed(conn, request);
                 if (bedId == null) throw noMatchingBed(request);
                 int requestId = requestDAO.insert(conn, request);
@@ -63,7 +62,6 @@ public class BedReservationDAO {
                         setBedStatus(conn, currentBedId, "AVAILABLE");
                     }
                 } else {
-                    requireFreeCaregiverSlot(conn);
                     Integer bedId = chooseAvailableBed(conn, request);
                     if (bedId == null) throw noMatchingBed(request);
                     hold(conn, request.getId(), bedId);
@@ -135,33 +133,6 @@ public class BedReservationDAO {
             }
         }
         return null;
-    }
-
-    public static void lockCaregiverCapacity(Connection conn) throws SQLException {
-        try (PreparedStatement ps = conn.prepareStatement(
-                "SELECT role_id FROM roles WHERE role_name = 'CAREGIVER' FOR UPDATE");
-                ResultSet rs = ps.executeQuery()) {
-            if (!rs.next()) throw new IllegalStateException("Chưa cấu hình vai trò nhân viên chăm sóc.");
-        }
-    }
-
-    public static int activeHoldCount(Connection conn) throws SQLException {
-        try (PreparedStatement ps = conn.prepareStatement("SELECT COUNT(*) FROM bed_reservation");
-                ResultSet rs = ps.executeQuery()) {
-            rs.next();
-            return rs.getInt(1);
-        }
-    }
-
-    private static void requireFreeCaregiverSlot(Connection conn) throws SQLException {
-        lockCaregiverCapacity(conn);
-        try (PreparedStatement ps = conn.prepareStatement(
-                "SELECT free_caregiver_slots FROM v_admission_capacity");
-                ResultSet rs = ps.executeQuery()) {
-            if (!rs.next() || rs.getInt(1) <= activeHoldCount(conn)) {
-                throw new IllegalStateException("Hiện không còn suất chăm sóc để giữ giường. Vui lòng thử lại sau.");
-            }
-        }
     }
 
     private static boolean reservedBedMatches(Connection conn, int bedId, FamilyRequest request)

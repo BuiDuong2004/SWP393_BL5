@@ -47,10 +47,10 @@
             <div class="alert alert-danger mb-4"><c:out value="${error}" /></div>
         </c:if>
 
-        <!-- Sức chứa thực tế từ v_admission_capacity -->
+        <!-- Sức chứa phòng/giường -->
         <c:if test="${capacity != null}">
             <div class="row g-3 mb-3">
-                <div class="col-sm-6 col-xl-3">
+                <div class="col-md-4">
                     <div class="stat-card">
                         <div>
                             <div class="text-muted small fw-semibold">Giường trống</div>
@@ -59,7 +59,7 @@
                         <span class="stat-card-icon bg-primary-subtle text-primary"><i class="bi bi-hospital-fill"></i></span>
                     </div>
                 </div>
-                <div class="col-sm-6 col-xl-3">
+                <div class="col-md-4">
                     <div class="stat-card">
                         <div>
                             <div class="text-muted small fw-semibold">Đang lưu trú tại viện</div>
@@ -68,37 +68,27 @@
                         <span class="stat-card-icon bg-info-subtle text-info-emphasis"><i class="bi bi-person-check-fill"></i></span>
                     </div>
                 </div>
-                <div class="col-sm-6 col-xl-3">
-                    <div class="stat-card">
-                        <div>
-                            <div class="text-muted small fw-semibold">Suất chăm sóc còn trống</div>
-                            <div class="fs-4 fw-bold text-success">${capacity.freeCaregiverSlots}</div>
-                        </div>
-                        <span class="stat-card-icon bg-success-subtle text-success"><i class="bi bi-people-fill"></i></span>
-                    </div>
-                </div>
-                <div class="col-sm-6 col-xl-3">
+                <div class="col-md-4">
                     <div class="stat-card">
                         <div>
                             <div class="text-muted small fw-semibold">Có thể tiếp nhận thêm</div>
-                            <div class="fs-4 fw-bold ${capacity.canAdmitMore > 0 ? 'text-success' : 'text-danger'}">
-                                ${capacity.canAdmitMore} bệnh nhân
+                            <div class="fs-4 fw-bold ${capacity.freeBeds > 0 ? 'text-success' : 'text-danger'}">
+                                ${capacity.freeBeds} bệnh nhân
                             </div>
                         </div>
-                        <span class="stat-card-icon ${capacity.canAdmitMore > 0 ? 'bg-success-subtle text-success' : 'bg-danger-subtle text-danger'}">
+                        <span class="stat-card-icon ${capacity.freeBeds > 0 ? 'bg-success-subtle text-success' : 'bg-danger-subtle text-danger'}">
                             <i class="bi bi-shield-check"></i>
                         </span>
                     </div>
                 </div>
             </div>
 
-            <c:if test="${capacity.canAdmitMore <= 0}">
+            <c:if test="${capacity.freeBeds <= 0}">
                 <div class="alert alert-warning d-flex align-items-center mb-4 small">
                     <i class="bi bi-exclamation-triangle-fill me-2 fs-5"></i>
                     <div>
-                        <strong>Cảnh báo sức chứa:</strong> Trung tâm hiện chưa thể tiếp nhận thêm bệnh nhân mới
-                        (Giường trống: <strong>${capacity.freeBeds}</strong>, Suất chăm sóc còn: <strong>${capacity.freeCaregiverSlots}</strong>).
-                        Vui lòng kiểm tra phòng/giường hoặc phân bổ thêm nhân sự trước khi duyệt tiếp nhận.
+                        <strong>Cảnh báo giường trống:</strong> Trung tâm hiện đã hết giường trống (<strong>0 / ${capacity.totalBeds}</strong>).
+                        Vui lòng kiểm tra phòng/giường trước khi duyệt tiếp nhận mới.
                     </div>
                 </div>
             </c:if>
@@ -233,11 +223,10 @@
                                                             <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
                                                         </div>
                                                         <div class="modal-body">
-                                                            <c:if test="${capacity == null or capacity.freeCaregiverSlots <= 0 or (empty req.reservedBedId and capacity.canAdmitMore <= 0)}">
+                                                            <c:if test="${capacity == null or (empty req.reservedBedId and capacity.freeBeds <= 0)}">
                                                                 <div class="alert alert-danger small mb-3">
                                                                     <i class="bi bi-exclamation-octagon-fill me-1"></i>
-                                                                    Sức chứa thực tế hiện tại không đủ (<code>can_admit_more = 0</code>).
-                                                                    Cần có giường trống (<code>bed AVAILABLE</code>) và nhân sự <code>CAREGIVER</code> còn tải trước khi phê duyệt.
+                                                                    Hiện không còn giường trống (<code>bed AVAILABLE</code>) để tiếp nhận thêm bệnh nhân.
                                                                 </div>
                                                             </c:if>
                                                             <c:if test="${req.hasClinicalScores or not empty req.clinicalNoteBody}">
@@ -264,7 +253,7 @@
                                                             </c:if>
 
                                                             <input type="hidden" name="capacityNote"
-                                                                   value="Giường trống: ${capacity != null ? capacity.freeBeds : 0}, Suất chăm sóc còn: ${capacity != null ? capacity.freeCaregiverSlots : 0}">
+                                                                   value="Giường trống: ${capacity != null ? capacity.freeBeds : 0} / ${capacity != null ? capacity.totalBeds : 0}">
                                                             <div class="border rounded p-2 mb-3 bg-light small">
                                                                 <div class="row g-1">
                                                                     <div class="col-sm-6"><span class="text-muted">Người gửi:</span> <strong><c:out value="${req.familyName}" /></strong></div>
@@ -361,7 +350,7 @@
                                                         <div class="modal-footer">
                                                             <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Hủy</button>
                                                             <button type="submit" class="btn btn-bm-primary"
-                                                                    ${capacity == null or capacity.freeCaregiverSlots <= 0 or (empty req.reservedBedId and capacity.canAdmitMore <= 0) ? 'disabled' : ''}>
+                                                                    ${capacity == null or (empty req.reservedBedId and capacity.freeBeds <= 0) ? 'disabled' : ''}>
                                                                 Xác nhận tiếp nhận &amp; Tạo hồ sơ
                                                             </button>
                                                         </div>
