@@ -73,7 +73,7 @@ public class StaffScheduleService {
             for (Map<String, Object> shift : shifts) {
                 if (isSwappableShift(shift)) swappableShifts.add(shift);
             }
-            filterSwapOptions(swappableShifts, swappableShifts);
+            filterSwapOptions(swappableShifts, swappableShifts, shifts);
             List<Map<String, Object>> restMornings = dao.nightRestMornings(c,
                     java.sql.Date.valueOf(weekStart.minusDays(1)),
                     java.sql.Date.valueOf(weekEnd.minusDays(1)), null);
@@ -130,7 +130,7 @@ public class StaffScheduleService {
                     if (isSwappableShift(s)) mySwappableShifts.add(s);
                 } else if (myRole.equals(s.get("roleName")) && isSwappableShift(s)) peerShifts.add(s);
             }
-            filterSwapOptions(mySwappableShifts, peerShifts);
+            filterSwapOptions(mySwappableShifts, peerShifts, allWeekShifts);
             // Hiển thị các phòng đang được phân công phụ trách cho nhân viên này
             List<Map<String, Object>> myRooms = dao.query(c,
                     "SELECT r.room_code AS roomCode, r.name, rs.staff_role AS staffRole, rs.from_date AS fromDate "
@@ -381,7 +381,7 @@ public class StaffScheduleService {
                                 int sId = number(cand, "id");
                                 if (currentStaff.contains(sId)) continue;
                                 if (hasApprovedLeave(approvedLeaves, sId, day, shiftType)) continue;
-                                if (violatesNightRest(assignedInSlot, sId, day, shiftType)) continue;
+                                if (violatesNightRest(assignedInSlot, sId, day, shiftType, null)) continue;
                                 candidates.add(cand);
                             }
                             if (candidates.isEmpty()) {
@@ -917,14 +917,19 @@ public class StaffScheduleService {
                 || approvedLeaves.contains(staffId + "|" + day + "|" + shiftType);
     }
 
-    private static boolean violatesNightRest(Map<String, Set<Integer>> assignedInSlot, int staffId, LocalDate day, String shiftType) {
+    private static boolean violatesNightRest(Map<String, Set<Integer>> assignedInSlot, int staffId,
+            LocalDate day, String shiftType, String outgoingSlot) {
+        String conflict;
         if ("MORNING".equals(shiftType)) {
-            return assignedInSlot.getOrDefault(day.minusDays(1) + "|NIGHT", Collections.emptySet()).contains(staffId);
+            conflict = day.minusDays(1) + "|NIGHT";
+        } else if ("NIGHT".equals(shiftType)) {
+            conflict = day.plusDays(1) + "|MORNING";
+        } else {
+            return false;
         }
-        if ("NIGHT".equals(shiftType)) {
-            return assignedInSlot.getOrDefault(day.plusDays(1) + "|MORNING", Collections.emptySet()).contains(staffId);
-        }
-        return false;
+        // Ca bàn giao cho đồng nghiệp không còn nằm trong lịch của người nhận ca mới.
+        return !conflict.equals(outgoingSlot)
+                && assignedInSlot.getOrDefault(conflict, Collections.emptySet()).contains(staffId);
     }
 
     private static String shiftLabel(String type) {
@@ -1006,7 +1011,14 @@ public class StaffScheduleService {
     }
 
     /** Mỗi ca chỉ hiển thị các lựa chọn phù hợp. Quản lý dùng chung một danh sách cho cả hai ô. */
-    private static void filterSwapOptions(List<Map<String, Object>> sources, List<Map<String, Object>> targets) {
+    private static void filterSwapOptions(List<Map<String, Object>> sources, List<Map<String, Object>> targets,
+            List<Map<String, Object>> weekShifts) {
+        Map<String, Set<Integer>> assignedInSlot = new HashMap<>();
+        for (Map<String, Object> shift : weekShifts) {
+            if (!isActiveShift(shift)) continue;
+            String slot = shift.get("shiftDate") + "|" + shift.get("shiftType");
+            assignedInSlot.computeIfAbsent(slot, key -> new HashSet<>()).add(number(shift, "staffId"));
+        }
         Set<Integer> matchedTargets = new HashSet<>();
         for (Map<String, Object> source : sources) {
             StringJoiner ids = new StringJoiner(",");
@@ -1015,12 +1027,14 @@ public class StaffScheduleService {
             for (Map<String, Object> target : targets) {
                 if (number(source, "staffId") == number(target, "staffId")
                         || !Objects.equals(source.get("roleName"), target.get("roleName"))) continue;
-                if (allowedSwapPair(date, type, ((java.sql.Date) target.get("shiftDate")).toLocalDate(),
-                        String.valueOf(target.get("shiftType")))) {
-                    int id = number(target, "id");
-                    ids.add(Integer.toString(id));
-                    matchedTargets.add(id);
-                }
+                LocalDate targetDate = ((java.sql.Date) target.get("shiftDate")).toLocalDate();
+                String targetType = String.valueOf(target.get("shiftType"));
+                if (!allowedSwapPair(date, type, targetDate, targetType)) continue;
+                if (violatesNightRest(assignedInSlot, number(source, "staffId"), targetDate, targetType, date + "|" + type)
+                        || violatesNightRest(assignedInSlot, number(target, "staffId"), date, type, targetDate + "|" + targetType)) continue;
+                int id = number(target, "id");
+                ids.add(Integer.toString(id));
+                matchedTargets.add(id);
             }
             source.put("swapTargetIds", ids.toString());
         }

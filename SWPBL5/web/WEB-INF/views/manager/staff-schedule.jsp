@@ -318,6 +318,7 @@
                                                                         ${sh.roleName == 'DOCTOR' ? 'BS' : (sh.roleName == 'NURSE' ? 'YT' : 'CS')}
                                                                     </span>
                                                                     <span class="ms-1"><c:out value="${sh.staffName}" /></span>
+                                                                    <c:if test="${not empty sh.restDate}"><div class="text-primary ms-1">Nghỉ bù sáng ${sh.restDate}</div></c:if>
                                                                     <c:if test="${sh.status == 'LEAVE'}"><span class="badge bg-warning text-dark">Nghỉ</span></c:if>
                                                                     <c:if test="${not empty sh.roomCodes}"><div class="text-muted ms-1">Phòng phụ trách: <c:out value="${sh.roomCodes}" /></div></c:if>
                                                                     <c:if test="${cell.isOfficeHours and empty sh.roomCodes}"><div class="text-muted ms-1">Chưa phân phòng</div></c:if>
@@ -398,7 +399,7 @@
                         <div class="col-lg-6">
                             <section class="card-medical p-3 h-100">
                                 <h6 class="fw-bold text-primary mb-3"><i class="bi bi-arrow-left-right me-2"></i>Hoán đổi nhanh 2 ca trực cùng vai trò</h6>
-                                <p class="small text-muted">Chỉ đổi hai ca đêm với nhau hoặc hai ca cùng vào cuối tuần (thứ Bảy, Chủ nhật). Vẫn áp dụng quy định nghỉ bù sau ca đêm.</p>
+                                <p class="small text-muted">Chỉ đổi hai ca đêm với nhau hoặc hai ca cùng vào cuối tuần. Người nhận ca đêm được nghỉ sáng hôm sau. Các cặp ca vi phạm thời gian nghỉ sẽ không hiển thị.</p>
                                 <c:if test="${empty swappableShifts}">
                                     <p class="alert alert-light border mb-0">Chưa có cặp ca phù hợp trong tuần đã chọn.</p>
                                 </c:if>

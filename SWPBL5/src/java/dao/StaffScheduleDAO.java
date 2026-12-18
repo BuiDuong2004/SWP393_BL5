@@ -99,6 +99,8 @@ public class StaffScheduleDAO {
     public List<Map<String, Object>> shiftsBetween(Connection c, java.sql.Date fromDate, java.sql.Date toDate) throws SQLException {
         return query(c, "SELECT ws.id, ws.staff_id AS staffId, ws.shift_date AS shiftDate, ws.shift_type AS shiftType, "
                 + "ws.start_time AS startTime, ws.end_time AS endTime, ws.status, ws.note, "
+                + "CASE WHEN ws.shift_type = 'NIGHT' AND ws.status IN ('SCHEDULED','WORKING','DONE','COMPLETED') "
+                + " THEN DATE_ADD(ws.shift_date, INTERVAL 1 DAY) END AS restDate, "
                 + "u.full_name AS staffName, s.staff_code AS staffCode, r.role_name AS roleName, "
                 + "u.status AS userStatus, s.employment_status AS employmentStatus, "
                 + "EXISTS (SELECT 1 FROM shift_swap_request sr WHERE sr.status IN ('PENDING_PEER','PENDING_MANAGER') "

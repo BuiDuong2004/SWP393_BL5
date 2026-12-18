@@ -54,11 +54,49 @@ public class StaffScheduleIntegrationTest {
                 }
                 verifyOfficeHours(sql);
                 verifyRestrictedSwaps(sql);
+                verifyWeekendRest();
                 System.out.println("PASS: night and weekend swaps, blocked combinations, office hours and post-night rest");
             } finally {
                 source.execute("DROP DATABASE " + SCHEMA);
             }
         }
+    }
+
+    private static void verifyWeekendRest() throws Exception {
+        // The approved Saturday afternoon / Sunday night swap must transfer Monday rest.
+        LocalDate monday = WEEK.plusWeeks(1);
+        check("REST".equals(rows(2, monday, "officeDays").get(0).get("officeStatus")), "Sunday night lost Monday rest");
+        check("ON_DUTY".equals(rows(3, monday, "officeDays").get(0).get("officeStatus")), "Day shift granted rest");
+        check(morningStaff((List<?>) service.managerDashboard(monday).get("weekGrid"), 0).equals(List.of(13, 14, 15)),
+                "Manager roster did not follow the approved Sunday night swap");
+
+        LocalDate saturday = monday.plusDays(5);
+        LocalDate sunday = saturday.plusDays(1);
+        service.addShift(12, saturday, "NIGHT", 1, "");
+        service.addShift(13, sunday, "MORNING", 1, "");
+        service.addShift(13, sunday, "AFTERNOON", 1, "");
+        int night = ((Number) rows(2, monday, "myShifts").get(0).get("id")).intValue();
+        List<Map<String, Object>> shifts = rows(3, monday, "myShifts");
+        int morning = ((Number) shifts.get(0).get("id")).intValue();
+        int afternoon = ((Number) shifts.get(1).get("id")).intValue();
+        List<Map<String, Object>> options = rows(2, monday, "peerShifts");
+        check(options.size() == 1 && options.get(0).get("id").equals(morning), "Unsafe Sunday swap offered");
+        expectInvalid(() -> service.requestSwap(2, night, afternoon, "Would work Sunday morning"));
+        expectInvalid(() -> service.directSwap(afternoon, night, 1));
+        service.requestSwap(2, night, morning, "Trade night for next morning");
+        int swap = ((Number) rows(3, monday, "swaps").get(0).get("id")).intValue();
+        service.respondPeerSwap(3, swap, true);
+        check(rows(3, monday, "restMornings").isEmpty(), "Rest transferred before approval");
+        service.reviewSwap(swap, true, 1);
+        List<Map<String, Object>> previousOwnerRest = rows(2, monday, "restMornings");
+        check(previousOwnerRest.size() == 1 && monday.toString().equals(previousOwnerRest.get(0).get("restDate").toString()),
+                "Former night owner should retain only the preceding Sunday night's Monday rest");
+        List<Map<String, Object>> rest = rows(3, monday, "restMornings");
+        check(rest.size() == 1 && sunday.toString().equals(rest.get(0).get("restDate").toString()),
+                "New night owner missing Sunday rest");
+        check(morningStaff((List<?>) service.managerDashboard(monday).get("weekGrid"), 6).equals(List.of(12)),
+                "Sunday morning should be covered by the former night owner");
+        expectInvalid(() -> service.addShift(13, sunday, "MORNING", 1, ""));
     }
 
     private static void verifyOfficeHours(Statement sql) throws Exception {
@@ -157,9 +195,13 @@ public class StaffScheduleIntegrationTest {
         expectInvalid(() -> service.reviewSwap(swap, true, 1));
     }
 
-    @SuppressWarnings("unchecked")
     private static List<Map<String, Object>> rows(int user, String key) throws Exception {
-        return (List<Map<String, Object>>) service.staffPortal(user, WEEK).get(key);
+        return rows(user, WEEK, key);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static List<Map<String, Object>> rows(int user, LocalDate week, String key) throws Exception {
+        return (List<Map<String, Object>>) service.staffPortal(user, week).get(key);
     }
 
     private static int onlyId(int user, String key) throws Exception {

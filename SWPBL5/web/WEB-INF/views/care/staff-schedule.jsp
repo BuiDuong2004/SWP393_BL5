@@ -13,7 +13,7 @@
         <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
             <div>
                 <h4 class="fw-bold text-primary mb-1">Lịch trực &amp; Xin đổi ca</h4>
-                <p class="text-muted mb-0">Từ thứ Hai đến thứ Sáu, bạn được nghỉ giờ hành chính nếu đã trực đêm hôm trước.</p>
+                <p class="text-muted mb-0">Người nhận ca đêm được nghỉ sáng hôm sau, kể cả thứ Bảy và Chủ nhật.</p>
             </div>
             <c:if test="${scheduleLoaded}">
                 <div class="d-flex flex-wrap gap-2">
@@ -112,7 +112,12 @@
                             <c:forEach var="sh" items="${myShifts}">
                                 <tr>
                                     <td class="fw-semibold">${sh.shiftDate}</td>
-                                    <td><c:out value="${shiftLabels[sh.shiftType]}" /></td>
+                                    <td>
+                                        <c:out value="${shiftLabels[sh.shiftType]}" />
+                                        <c:if test="${not empty sh.restDate}">
+                                            <div class="small text-primary"><i class="bi bi-moon-stars me-1"></i>Nghỉ bù sáng ${sh.restDate}</div>
+                                        </c:if>
+                                    </td>
                                     <td>${sh.startTime} – ${sh.endTime}</td>
                                     <td><c:out value="${sh.roomCodes}" default="Chưa phân công" /></td>
                                     <td>
@@ -133,10 +138,10 @@
                 <div class="col-lg-6">
                     <section id="xin-doi-ca" class="card-medical p-3 h-100" style="scroll-margin-top:calc(var(--bm-topbar-height) + 1rem)">
                         <h6 class="fw-bold text-primary mb-2"><i class="bi bi-arrow-left-right me-2"></i>Xin đổi ca</h6>
-                        <p class="small text-muted">Chỉ đổi hai ca đêm với nhau hoặc hai ca cùng vào cuối tuần (thứ Bảy, Chủ nhật). Lịch thay đổi sau khi đồng nghiệp cùng vai trò đồng ý và quản lý duyệt.</p>
+                        <p class="small text-muted">Chỉ đổi hai ca đêm với nhau hoặc hai ca cùng vào cuối tuần. Sau khi đồng nghiệp cùng vai trò đồng ý và quản lý duyệt, ngày nghỉ bù chuyển sang người nhận ca đêm.</p>
                         <c:choose>
                             <c:when test="${empty mySwappableShifts}">
-                                <p class="alert alert-light border mb-0">Chưa có cặp ca phù hợp trong tuần đã chọn. Cả hai ca phải chưa bắt đầu và không có yêu cầu đổi đang chờ xử lý.</p>
+                                <p class="alert alert-light border mb-0">Chưa có cặp ca phù hợp trong tuần đã chọn. Hệ thống loại các ca đã bắt đầu, đang chờ đổi hoặc khiến một trong hai người phải trực sáng ngay sau ca đêm.</p>
                             </c:when>
                             <c:otherwise>
                                 <form action="${schedBase}" method="post" class="row g-2" data-swap-pair>
@@ -157,7 +162,7 @@
                                         <select id="targetShiftId" name="targetShiftId" class="form-select form-select-sm" required>
                                             <option value="">-- Chọn ca đồng nghiệp --</option>
                                             <c:forEach var="ps" items="${peerShifts}">
-                                                <option value="${ps.id}">${ps.shiftDate} · ${shiftLabels[ps.shiftType]} · <c:out value="${ps.staffName}" /><c:if test="${not empty ps.roomCodes}"> · Phòng <c:out value="${ps.roomCodes}" /></c:if></option>
+                                                <option value="${ps.id}">${ps.shiftDate} · ${shiftLabels[ps.shiftType]} · <c:out value="${ps.staffName}" /><c:if test="${not empty ps.roomCodes}"> · Phòng <c:out value="${ps.roomCodes}" /></c:if><c:if test="${not empty ps.restDate}"> · Nghỉ bù sáng ${ps.restDate}</c:if></option>
                                             </c:forEach>
                                         </select>
                                     </div>
