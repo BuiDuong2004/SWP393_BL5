@@ -1,6 +1,7 @@
 package controller.care;
 
 import common.AuthGuard;
+import common.Filters;
 import dao.StaffDAO;
 import dao.TaskDAO;
 import jakarta.servlet.ServletException;
@@ -11,6 +12,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.sql.Timestamp;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import model.User;
@@ -25,23 +27,26 @@ public class MyTasksController extends HttpServlet {
         if (user == null) {
             return;
         }
-        LocalDate date = LocalDate.now();
-        try {
-            String d = request.getParameter("date");
-            if (d != null && !d.isEmpty()) {
-                date = LocalDate.parse(d);
-            }
-        } catch (Exception ignored) {
-            // ngày sai định dạng thì dùng hôm nay
-        }
-        request.setAttribute("date", date.toString());
+        LocalDate from = Filters.date(request.getParameter("from"));
+        LocalDate to = Filters.date(request.getParameter("to"));
+        if (from == null) from = LocalDate.now();
+        if (to == null) to = from.isAfter(LocalDate.now()) ? from : LocalDate.now();
+        if (to.isBefore(from)) to = from;
+        request.setAttribute("from", from.toString());
+        request.setAttribute("to", to.toString());
+        String q = request.getParameter("q");
         try {
             Integer staffId = StaffDAO.staffIdOfUser(user.getUserId());
             if (staffId == null) {
                 request.setAttribute("error", "Tài khoản của bạn chưa có hồ sơ nhân viên.");
             } else {
-                List<Map<String, Object>> tasks = TaskDAO.listTasks(staffId,
-                        Timestamp.valueOf(date.atStartOfDay()), Timestamp.valueOf(date.plusDays(1).atStartOfDay()));
+                List<Map<String, Object>> tasks = new ArrayList<>();
+                for (Map<String, Object> t : TaskDAO.listTasks(staffId,
+                        Timestamp.valueOf(from.atStartOfDay()), Timestamp.valueOf(to.plusDays(1).atStartOfDay()))) {
+                    if (Filters.matches(q, t.get("patient_name"), t.get("patient_code"), t.get("title"))) {
+                        tasks.add(t);
+                    }
+                }
                 int pending = 0, inProgress = 0, done = 0, problem = 0;
                 for (Map<String, Object> t : tasks) {
                     String s = (String) t.get("status");
@@ -51,11 +56,11 @@ public class MyTasksController extends HttpServlet {
                     else if ("MISSED".equals(s) || "REFUSED".equals(s)) problem++;
                 }
                 request.setAttribute("tasks", tasks);
-                request.setAttribute("total", tasks.size());
-                request.setAttribute("pending", pending);
-                request.setAttribute("inProgress", inProgress);
-                request.setAttribute("done", done);
-                request.setAttribute("problem", problem);
+                request.setAttribute("total", tasks.size());   // Tổng
+                request.setAttribute("pending", pending);      // Chờ làm
+                request.setAttribute("inProgress", inProgress);// Đang làm
+                request.setAttribute("done", done);            // Hoàn thành
+                request.setAttribute("problem", problem);      // Bỏ lỡ / từ chối
             }
         } catch (Exception e) {
             throw new ServletException(e);

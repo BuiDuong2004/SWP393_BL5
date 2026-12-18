@@ -56,31 +56,6 @@
             <c:choose>
                 <%-- ==================== TAB 1: PHÂN CÔNG NHÂN VIÊN THEO PHÒNG ==================== --%>
                 <c:when test="${activeTab == 'rooms'}">
-                    <section class="card-medical p-3 mb-4">
-                        <h5 class="fs-6 fw-bold text-primary mb-2"><i class="bi bi-moon-stars me-2"></i>Nghỉ bù sáng sau ca đêm · tuần ${weekStart} → ${weekEnd}</h5>
-                        <p class="small text-muted mb-3">Nhân viên trực 22:00–06:00 được nghỉ sáng hôm sau. Các phòng dưới đây là phòng họ đang được phân công; cần bố trí người phụ trách thay trong buổi sáng đó.</p>
-                        <c:choose>
-                            <c:when test="${not empty restMornings}">
-                                <div class="table-responsive">
-                                    <table class="table table-sm table-hover align-middle mb-0">
-                                        <thead><tr><th>Sáng nghỉ bù</th><th>Nhân viên</th><th>Vai trò</th><th>Phòng phụ trách</th><th>Ca đêm trước đó</th></tr></thead>
-                                        <tbody>
-                                            <c:forEach var="rest" items="${restMornings}">
-                                                <tr>
-                                                    <td class="fw-semibold">${rest.restDate}</td>
-                                                    <td><c:out value="${rest.staffName}" /></td>
-                                                    <td><c:out value="${roleLabels[rest.roleName]}" /></td>
-                                                    <td><c:out value="${rest.roomCode}" default="Chưa phân công phòng" /> <c:if test="${not empty rest.roomName}">· <c:out value="${rest.roomName}" /></c:if></td>
-                                                    <td>${rest.nightDate} · 22:00–06:00</td>
-                                                </tr>
-                                            </c:forEach>
-                                        </tbody>
-                                    </table>
-                                </div>
-                            </c:when>
-                            <c:otherwise><span class="small text-muted">Tuần này không có sáng nghỉ bù sau trực đêm.</span></c:otherwise>
-                        </c:choose>
-                    </section>
                     <form action="${staffBase}" method="post">
                         <input type="hidden" name="csrfToken" value="${sessionScope.staffToken}">
                         <input type="hidden" name="action" value="assignRoomStaff">
@@ -202,8 +177,7 @@
                 <c:when test="${activeTab == 'schedule'}">
                     <c:if test="${not empty restMornings}">
                         <div class="alert alert-info small">
-                            Ca Đêm tạo nghỉ bù sáng hôm sau, kể cả với nhân viên đang phụ trách phòng giờ hành chính.
-                            <a href="${staffBase}?tab=rooms&amp;week=${weekStart}" class="alert-link">Xem nhân viên và phòng bị ảnh hưởng</a>.
+                            Người trực đêm 22:00–06:00 được nghỉ bù và không có tên trong danh sách giờ hành chính hôm sau.
                         </div>
                     </c:if>
                     <section class="card-medical p-3 mb-4">
@@ -279,7 +253,7 @@
                             <table class="table table-bordered align-top mb-0">
                                 <thead class="table-light">
                                     <tr>
-                                        <th style="width:165px;">Ca trực (8 tiếng)</th>
+                                        <th style="width:165px;">Khung giờ</th>
                                         <c:forEach var="d" items="${weekGrid}">
                                             <th class="text-center ${d.isWeekend ? 'table-warning' : ''}" style="min-width:145px;">
                                                 <div>${d.dayLabel}</div>
@@ -292,13 +266,25 @@
                                     <c:forEach var="type" items="${['MORNING','AFTERNOON','NIGHT']}">
                                         <tr>
                                             <td class="bg-light fw-semibold">
-                                                <div><c:out value="${shiftLabels[type]}" /></div>
-                                                <div class="small fw-normal text-muted">Yêu cầu: ${weekConfig.min_doctor} BS · ${weekConfig.min_nurse} YT · ${weekConfig.min_caregiver} CS</div>
+                                                <c:choose>
+                                                    <c:when test="${type == 'MORNING'}">
+                                                        <div>Giờ hành chính</div>
+                                                        <div class="small fw-normal text-muted mb-2">Thứ 2 – Thứ 6</div>
+                                                        <div>Ca sáng cuối tuần</div>
+                                                        <div class="small fw-normal text-muted">06:00–14:00</div>
+                                                    </c:when>
+                                                    <c:otherwise><div><c:out value="${shiftLabels[type]}" /></div></c:otherwise>
+                                                </c:choose>
+                                                <div class="small fw-normal text-muted">${type == 'MORNING' ? 'Định mức cuối tuần' : 'Định mức'}: ${weekConfig.min_doctor} BS · ${weekConfig.min_nurse} YT · ${weekConfig.min_caregiver} CS</div>
                                             </td>
                                             <c:forEach var="d" items="${weekGrid}">
                                                 <c:set var="cell" value="${d.shifts[type]}" />
                                                 <td class="${cell.quotaMet ? '' : 'bg-danger-subtle'}">
                                                     <div class="d-flex flex-column gap-1">
+                                                        <c:if test="${cell.isOfficeHours}">
+                                                            <div class="small fw-semibold text-primary">Giờ hành chính · ${cell.doctorCount + cell.nurseCount + cell.caregiverCount} người</div>
+                                                            <c:if test="${empty cell.items}"><span class="small text-muted">Không có nhân viên làm việc</span></c:if>
+                                                        </c:if>
                                                         <c:forEach var="sh" items="${cell.items}">
                                                             <div class="d-flex justify-content-between align-items-center bg-white border rounded px-2 py-1 small">
                                                                 <div>
@@ -306,10 +292,12 @@
                                                                         ${sh.roleName == 'DOCTOR' ? 'BS' : (sh.roleName == 'NURSE' ? 'YT' : 'CS')}
                                                                     </span>
                                                                     <span class="ms-1"><c:out value="${sh.staffName}" /></span>
+                                                                    <c:if test="${not empty sh.restDate}"><div class="text-primary ms-1">Nghỉ bù sáng ${sh.restDate}</div></c:if>
                                                                     <c:if test="${sh.status == 'LEAVE'}"><span class="badge bg-warning text-dark">Nghỉ</span></c:if>
                                                                     <c:if test="${not empty sh.roomCodes}"><div class="text-muted ms-1">Phòng phụ trách: <c:out value="${sh.roomCodes}" /></div></c:if>
+                                                                    <c:if test="${cell.isOfficeHours and empty sh.roomCodes}"><div class="text-muted ms-1">Chưa phân phòng</div></c:if>
                                                                 </div>
-                                                                <c:if test="${not isLocked}">
+                                                                <c:if test="${not cell.isOfficeHours and not isLocked}">
                                                                     <form action="${staffBase}" method="post" class="m-0 ms-1">
                                                                         <input type="hidden" name="csrfToken" value="${sessionScope.staffToken}">
                                                                         <input type="hidden" name="action" value="removeShift">
@@ -321,13 +309,12 @@
                                                                 </c:if>
                                                             </div>
                                                         </c:forEach>
-                                                        <div class="mt-1">
+                                                        <c:if test="${not cell.isOfficeHours}">
                                                             <c:choose>
-                                                                <c:when test="${cell.isOfficeHours}"><span class="badge bg-light text-muted border">Giờ hành chính (theo phòng)</span></c:when>
                                                                 <c:when test="${cell.quotaMet}"><span class="badge bg-success-subtle text-success">Đủ định mức</span></c:when>
                                                                 <c:otherwise><span class="badge bg-danger text-white"><c:out value="${cell.missingText}" /></span></c:otherwise>
                                                             </c:choose>
-                                                        </div>
+                                                        </c:if>
                                                     </div>
                                                 </td>
                                             </c:forEach>
@@ -386,7 +373,11 @@
                         <div class="col-lg-6">
                             <section class="card-medical p-3 h-100">
                                 <h6 class="fw-bold text-primary mb-3"><i class="bi bi-arrow-left-right me-2"></i>Hoán đổi nhanh 2 ca trực cùng vai trò</h6>
-                                <form action="${staffBase}" method="post" class="row g-2">
+                                <p class="small text-muted">Chỉ đổi hai ca đêm với nhau hoặc hai ca cùng vào cuối tuần. Người nhận ca đêm được nghỉ sáng hôm sau. Các cặp ca vi phạm thời gian nghỉ sẽ không hiển thị.</p>
+                                <c:if test="${empty swappableShifts}">
+                                    <p class="alert alert-light border mb-0">Chưa có cặp ca phù hợp trong tuần đã chọn.</p>
+                                </c:if>
+                                <form action="${staffBase}" method="post" class="row g-2 ${empty swappableShifts ? 'd-none' : ''}" data-swap-pair>
                                     <input type="hidden" name="csrfToken" value="${sessionScope.staffToken}">
                                     <input type="hidden" name="action" value="directSwap">
                                     <input type="hidden" name="tab" value="schedule">
@@ -396,7 +387,7 @@
                                         <select id="swapS1" name="shift1Id" class="form-select form-select-sm" required>
                                             <option value="">-- Chọn ca 1 --</option>
                                             <c:forEach var="sh" items="${swappableShifts}">
-                                                <option value="${sh.id}">${sh.shiftDate} · ${sh.shiftType} · [${sh.roleName}] <c:out value="${sh.staffName}" /><c:if test="${not empty sh.roomCodes}"> · Phòng <c:out value="${sh.roomCodes}" /></c:if></option>
+                                                <option value="${sh.id}" data-targets="${sh.swapTargetIds}">${sh.shiftDate} · ${shiftLabels[sh.shiftType]} · [${roleLabels[sh.roleName]}] <c:out value="${sh.staffName}" /><c:if test="${not empty sh.roomCodes}"> · Phòng <c:out value="${sh.roomCodes}" /></c:if></option>
                                             </c:forEach>
                                         </select>
                                     </div>
@@ -405,13 +396,12 @@
                                         <select id="swapS2" name="shift2Id" class="form-select form-select-sm" required>
                                             <option value="">-- Chọn ca 2 --</option>
                                             <c:forEach var="sh" items="${swappableShifts}">
-                                                <option value="${sh.id}">${sh.shiftDate} · ${sh.shiftType} · [${sh.roleName}] <c:out value="${sh.staffName}" /><c:if test="${not empty sh.roomCodes}"> · Phòng <c:out value="${sh.roomCodes}" /></c:if></option>
+                                                <option value="${sh.id}">${sh.shiftDate} · ${shiftLabels[sh.shiftType]} · [${roleLabels[sh.roleName]}] <c:out value="${sh.staffName}" /><c:if test="${not empty sh.roomCodes}"> · Phòng <c:out value="${sh.roomCodes}" /></c:if></option>
                                             </c:forEach>
                                         </select>
                                     </div>
                                     <div class="col-12 mt-2">
                                         <button type="submit" class="btn btn-sm btn-outline-primary">Hoán đổi 2 ca</button>
-                                        <span class="small text-muted ms-2">Chỉ hoán đổi được khi cùng vai trò và đảm bảo nghỉ bù sau ca đêm.</span>
                                     </div>
                                 </form>
                             </section>
@@ -457,7 +447,7 @@
                                                     <td><strong><c:out value="${sw.requesterName}" /></strong><div class="small text-muted">${sw.reqDate} · ${shiftLabels[sw.reqShiftType]}</div></td>
                                                     <td><strong><c:out value="${sw.targetName}" /></strong><div class="small text-muted">${sw.tgtDate} · ${shiftLabels[sw.tgtShiftType]}</div></td>
                                                     <td><c:out value="${sw.reason}" /></td>
-                                                    <td><span class="badge ${sw.status == 'APPROVED' ? 'bg-success' : (sw.status == 'REJECTED' ? 'bg-danger' : 'bg-warning-subtle text-warning-emphasis')}"><c:out value="${sw.status}" /></span></td>
+                                                    <td><%@ include file="../swap-status.jspf" %></td>
                                                     <td>
                                                         <c:if test="${sw.status == 'PENDING_MANAGER' or sw.status == 'PENDING_PEER'}">
                                                             <div class="d-flex gap-1">
@@ -468,7 +458,7 @@
                                                                     <input type="hidden" name="week" value="${weekStart}">
                                                                     <input type="hidden" name="swapId" value="${sw.id}">
                                                                     <input type="hidden" name="decision" value="approve">
-                                                                    <button type="submit" class="btn btn-sm btn-bm-primary">Duyệt đổi ca</button>
+                                                                    <button type="submit" class="btn btn-sm btn-bm-primary" ${sw.status == 'PENDING_PEER' or not sw.allowedPair ? 'disabled' : ''}>Duyệt đổi ca</button>
                                                                 </form>
                                                                 <form action="${staffBase}" method="post" class="m-0">
                                                                     <input type="hidden" name="csrfToken" value="${sessionScope.staffToken}">
@@ -583,6 +573,7 @@
     </main>
 </div>
 
+<script src="${pageContext.request.contextPath}/assets/js/shift-swap.js"></script>
 <script>
 document.addEventListener('DOMContentLoaded', function () {
     const cbs = () => Array.from(document.querySelectorAll('.care-room-cb'));

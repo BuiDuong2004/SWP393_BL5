@@ -4,6 +4,10 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
+import java.time.format.ResolverStyle;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -16,16 +20,39 @@ import org.w3c.dom.Element;
 import org.w3c.dom.Node;
 import org.w3c.dom.NodeList;
 
+/**
+ * Đọc và kiểm tra "Mẫu số 03 - bản nhập liệu" (.docx). Chỉ dùng JDK.
+ *
+ * Luồng xử lý trong parse():
+ *   1. Mở file docx như file zip, lấy word/document.xml        (kiểm tra cấu trúc file)
+ *   2. Phân tích XML, lấy giá trị từng ô theo w:tag             (đọc dữ liệu)
+ *   3. Đối chiếu với ExamFields.ALL, kiểm tra độ dài            (kiểm tra độ dài)
+ *   4. Kiểm tra file đúng mẫu: đủ số ô, có ho_ten               (kiểm tra đúng mẫu)
+ *   5. validateContent(): kiểm tra giá trị từng trường          (kiểm tra nội dung)
+ *
+ * Kết quả: Map key -> giá trị (checkbox là "1"/"0", ô trống là "").
+ * Lỗi nào cũng ném ExamFormException; message được hiển thị trực tiếp cho người dùng.
+ */
 public final class ExamFormParser {
 
+    /** Thông báo chung khi file không đọc được hoặc không đúng mẫu. */
     public static final String MSG_UNREADABLE = "Không đọc được file";
+
     private static final String W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
     private static final String W14 = "http://schemas.microsoft.com/office/word/2010/wordml";
-    private static final int MAX_XML_BYTES = 20 * 1024 * 1024;
-    /** Số ô tối thiểu phải có để coi là đúng mẫu (tổng 28). */
-    private static final int MIN_TAGS = 20;
 
-    /** Controller đã bắt IllegalArgumentException nên message tự hiện ra form. */
+    /** Số ô tối thiểu phải tìm thấy để coi là đúng mẫu (tổng cộng 28). Hạ số này để dễ tính hơn. */
+    private static final int MIN_TAGS = 20;
+    /** Giới hạn dung lượng word/document.xml sau khi giải nén (chống file zip bom). */
+    private static final int MAX_XML_BYTES = 20 * 1024 * 1024;
+    /** Giới hạn số entry trong file zip (chống file zip bom). */
+    private static final int MAX_ZIP_ENTRIES = 2000;
+
+    /** Ngày phải đúng dd/MM/yyyy, STRICT để loại ngày không tồn tại như 31/02/1948. */
+    private static final DateTimeFormatter DMY =
+            DateTimeFormatter.ofPattern("dd/MM/uuuu").withResolverStyle(ResolverStyle.STRICT);
+
+    /** Lỗi hiển thị trực tiếp cho người dùng (controller đã bắt IllegalArgumentException). */
     public static class ExamFormException extends IllegalArgumentException {
         public ExamFormException(String message) {
             super(message);
@@ -35,12 +62,20 @@ public final class ExamFormParser {
     private ExamFormParser() {
     }
 
+    // =====================================================================================
+    // HÀM CHÍNH
+    // =====================================================================================
+
+    /** Đọc file docx, kiểm tra, rồi trả về 28 giá trị. File lỗi thì ném ExamFormException. */
     public static Map<String, String> parse(InputStream in) {
         try {
+            // Bước 1: lấy word/document.xml; null = không phải docx hợp lệ
             byte[] xml = readDocumentXml(in);
             if (xml == null) {
                 throw new ExamFormException(MSG_UNREADABLE);
             }
+
+            // Bước 2: lấy giá trị của mọi ô (w:sdt) có gắn tag, lưu vào raw (tag -> giá trị)
             Document doc = parseXml(xml);
             Map<String, String> raw = new HashMap<>();
             NodeList sdts = doc.getElementsByTagNameNS(W, "sdt");
@@ -50,15 +85,18 @@ public final class ExamFormParser {
                 Element tag = pr == null ? null : firstChild(pr, W, "tag");
                 String key = tag == null ? null : tag.getAttributeNS(W, "val");
                 if (key == null || key.isEmpty() || raw.containsKey(key)) {
-                    continue;
+                    continue; // ô không có tag, hoặc tag trùng (lấy ô đầu tiên)
                 }
                 raw.put(key, valueOf(sdt, pr));
             }
+
+            // Bước 3: đối chiếu từng trường trong ExamFields.ALL, kiểm tra độ dài
             Map<String, String> out = new LinkedHashMap<>();
-            int found = 0;
+            int found = 0; // số ô tìm thấy trong file
             for (ExamFields.Field f : ExamFields.ALL) {
                 String v = raw.get(f.getKey());
-                if (v == null) { // một số trình soạn thảo (WPS...) làm mất ô khi người dùng gõ đè -> coi là trống
+                if (v == null) {
+                    // Một số trình soạn thảo (WPS...) làm mất ô khi người dùng gõ đè -> coi là trống
                     java.util.logging.Logger.getLogger(ExamFormParser.class.getName())
                             .warning("File thiếu ô: " + f.getKey());
                     out.put(f.getKey(), f.isCheck() ? "0" : "");
@@ -66,27 +104,128 @@ public final class ExamFormParser {
                 }
                 found++;
                 if (v.length() > f.getMax()) {
-                    throw new ExamFormException("Trường \"" + f.getLabel() + "\" quá dài (tối đa " + f.getMax() + " ký tự).");
+                    throw new ExamFormException("Trường \"" + f.getLabel()
+                            + "\" quá dài (tối đa " + f.getMax() + " ký tự).");
                 }
                 out.put(f.getKey(), v);
             }
+
+            // Bước 4: file phải đúng mẫu (đủ ô và có họ tên), nếu không là file khác đổi đuôi .docx
             if (found < MIN_TAGS || !raw.containsKey("ho_ten")) {
-                throw new ExamFormException(MSG_UNREADABLE); // không phải mẫu nhập liệu
+                throw new ExamFormException(MSG_UNREADABLE);
             }
+
+            // Bước 5: kiểm tra giá trị từng trường (ngày, CCCD, số đo, huyết áp...)
+            validateContent(out);
             return out;
         } catch (ExamFormException e) {
-            throw e;
+            throw e; // lỗi đã có thông báo cho người dùng, giữ nguyên
         } catch (Exception e) {
-            throw new ExamFormException(MSG_UNREADABLE);
+            throw new ExamFormException(MSG_UNREADABLE); // lỗi bất ngờ (xml hỏng...) -> thông báo chung
         }
     }
 
+    // =====================================================================================
+    // KIỂM TRA NỘI DUNG (bước 5)
+    // Quy tắc chung: ô để trống thì bỏ qua, chỉ riêng họ tên là bắt buộc.
+    // Muốn đổi quy tắc thì sửa tại đây; muốn bỏ một quy tắc thì xóa dòng gọi tương ứng.
+    // =====================================================================================
+
+    private static void validateContent(Map<String, String> m) {
+        // Họ tên: bắt buộc
+        if (m.get("ho_ten").trim().isEmpty()) {
+            bad("ho_ten", "không được để trống");
+        }
+
+        // Ngày: đúng dd/mm/yyyy, không ở tương lai, từ năm 1900
+        date(m, "ngay_sinh");
+        date(m, "ngay_kham"); // nếu mẫu Word ghi ngày khám theo dạng khác thì xóa dòng này
+
+        // Giới tính: chỉ nhận đúng "Nam" hoặc "Nữ"
+        String gt = m.get("gioi_tinh").trim();
+        if (!gt.isEmpty() && !gt.equals("Nam") && !gt.equals("Nữ")) {
+            bad("gioi_tinh", "chỉ nhận Nam hoặc Nữ");
+        }
+
+        // CCCD/CMND: đúng 9 chữ số (CMND cũ) hoặc 12 chữ số (CCCD)
+        String cccd = m.get("cccd").trim();
+        if (!cccd.isEmpty() && !cccd.matches("\\d{9}|\\d{12}")) {
+            bad("cccd", "phải gồm 9 hoặc 12 chữ số");
+        }
+
+        // Các số đo: phải là số và nằm trong khoảng hợp lý (min, max)
+        number(m, "chieu_cao", 30, 250); // cm
+        number(m, "can_nang", 2, 300);   // kg
+        number(m, "bmi", 5, 80);
+        number(m, "mach", 20, 250);      // lần/phút
+
+        // Huyết áp: dạng "tâm thu/tâm trương" (ví dụ 120/80), tâm thu phải lớn hơn tâm trương
+        String ha = m.get("huyet_ap").trim();
+        if (!ha.isEmpty()) {
+            if (!ha.matches("\\d{2,3}\\s*/\\s*\\d{2,3}")) {
+                bad("huyet_ap", "phải có dạng tâm thu/tâm trương, ví dụ 120/80");
+            }
+            String[] p = ha.split("\\s*/\\s*");
+            if (Integer.parseInt(p[0]) <= Integer.parseInt(p[1])) {
+                bad("huyet_ap", "có số tâm thu phải lớn hơn tâm trương");
+            }
+        }
+    }
+
+    /** Kiểm tra một trường ngày dd/MM/yyyy. */
+    private static void date(Map<String, String> m, String key) {
+        String v = m.get(key).trim();
+        if (v.isEmpty()) {
+            return;
+        }
+        try {
+            LocalDate d = LocalDate.parse(v, DMY);
+            if (d.isAfter(LocalDate.now()) || d.getYear() < 1900) {
+                bad(key, "không hợp lệ (không được ở tương lai, từ năm 1900)");
+            }
+        } catch (DateTimeParseException e) {
+            bad(key, "phải có dạng dd/mm/yyyy, ví dụ 25/07/1948");
+        }
+    }
+
+    /** Kiểm tra một trường số trong khoảng [min, max]; chấp nhận cả dấu phẩy thập phân (65,5). */
+    private static void number(Map<String, String> m, String key, int min, int max) {
+        String v = m.get(key).trim().replace(',', '.');
+        if (v.isEmpty()) {
+            return;
+        }
+        try {
+            double d = Double.parseDouble(v);
+            if (d < min || d > max) {
+                bad(key, "phải từ " + min + " đến " + max);
+            }
+        } catch (NumberFormatException e) {
+            bad(key, "phải là số");
+        }
+    }
+
+    /** Ném lỗi kèm tên trường (lấy từ ExamFields) để người dùng biết sửa ô nào. */
+    private static void bad(String key, String why) {
+        String label = key;
+        for (ExamFields.Field f : ExamFields.ALL) {
+            if (f.getKey().equals(key)) {
+                label = f.getLabel();
+            }
+        }
+        throw new ExamFormException("Trường \"" + label + "\" " + why + ".");
+    }
+
+    // =====================================================================================
+    // ĐỌC FILE DOCX (bước 1-2)
+    // =====================================================================================
+
+    /** Mở docx như file zip và trả về nội dung word/document.xml; null nếu không có hoặc quá giới hạn. */
     private static byte[] readDocumentXml(InputStream in) throws IOException {
         try (ZipInputStream zin = new ZipInputStream(in)) {
             ZipEntry e;
             int count = 0;
             while ((e = zin.getNextEntry()) != null) {
-                if (++count > 2000) {
+                if (++count > MAX_ZIP_ENTRIES) {
                     return null;
                 }
                 if ("word/document.xml".equals(e.getName())) {
@@ -106,6 +245,7 @@ public final class ExamFormParser {
         return null;
     }
 
+    /** Phân tích XML an toàn: cấm DOCTYPE, tắt XInclude và thực thể ngoài để chống tấn công XXE. */
     private static Document parseXml(byte[] xml) throws Exception {
         DocumentBuilderFactory f = DocumentBuilderFactory.newInstance();
         f.setNamespaceAware(true);
@@ -116,6 +256,12 @@ public final class ExamFormParser {
         return f.newDocumentBuilder().parse(new ByteArrayInputStream(xml));
     }
 
+    /**
+     * Lấy giá trị của một ô nhập liệu:
+     *   - checkbox: "1" nếu đã tích, "0" nếu chưa
+     *   - ô còn chữ gợi ý (placeholder) hoặc chỉ có dấu chấm: coi là trống
+     *   - ô khác (văn bản, dropdown): ghép các đoạn chữ lại
+     */
     private static String valueOf(Element sdt, Element pr) {
         Element cb = pr == null ? null : firstChild(pr, W14, "checkbox");
         if (cb != null) {
@@ -124,32 +270,32 @@ public final class ExamFormParser {
             return ("1".equals(v) || "true".equalsIgnoreCase(v)) ? "1" : "0";
         }
         if (pr != null && firstChild(pr, W, "showingPlcHdr") != null) {
-            return "";
+            return ""; // Word đánh dấu ô vẫn đang hiện chữ gợi ý
         }
         Element content = firstChild(sdt, W, "sdtContent");
         StringBuilder sb = new StringBuilder();
         if (content != null) {
             collect(content, sb);
         }
-        String s = sb.toString().replace('\u00A0', ' ').trim();
-        if (s.matches("[.\u2026\\s]*")) {
+        String s = sb.toString().replace('\u00A0', ' ').trim(); // đổi dấu cách không ngắt dòng thành dấu cách thường
+        if (s.matches("[.…\\s]*")) { // chỉ còn dấu chấm = chưa điền
             return "";
         }
         return s;
     }
 
+    /** Ghép chữ trong ô: w:t là chữ, w:br / w:cr là xuống dòng, hết một đoạn w:p thì xuống dòng. */
     private static void collect(Node n, StringBuilder sb) {
         for (Node c = n.getFirstChild(); c != null; c = c.getNextSibling()) {
             if (c.getNodeType() != Node.ELEMENT_NODE) {
                 continue;
             }
             String ln = c.getLocalName();
-            boolean inW = W.equals(c.getNamespaceURI());
-            if (inW && "t".equals(ln)) {
+            if (W.equals(c.getNamespaceURI()) && "t".equals(ln)) {
                 sb.append(c.getTextContent());
-            } else if (inW && ("br".equals(ln) || "cr".equals(ln))) {
+            } else if (W.equals(c.getNamespaceURI()) && ("br".equals(ln) || "cr".equals(ln))) {
                 sb.append('\n');
-            } else if (inW && "p".equals(ln)) {
+            } else if (W.equals(c.getNamespaceURI()) && "p".equals(ln)) {
                 if (sb.length() > 0 && sb.charAt(sb.length() - 1) != '\n') {
                     sb.append('\n');
                 }
@@ -160,6 +306,7 @@ public final class ExamFormParser {
         }
     }
 
+    /** Tìm phần tử con trực tiếp đầu tiên theo namespace và tên. */
     private static Element firstChild(Element parent, String ns, String name) {
         for (Node c = parent.getFirstChild(); c != null; c = c.getNextSibling()) {
             if (c.getNodeType() == Node.ELEMENT_NODE && ns.equals(c.getNamespaceURI()) && name.equals(c.getLocalName())) {
