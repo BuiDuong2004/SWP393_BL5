@@ -240,6 +240,12 @@
                                                     <strong class="text-dark"><c:out value="${req.roomPreference}" /></strong>
                                                 </span>
                                             </c:if>
+                                            <c:if test="${not empty req.reservedBedId}">
+                                                <span><i class="bi bi-bookmark-check text-success me-1"></i>Giường đã giữ: <strong class="text-dark"><c:out value="${req.reservedBedLabel}" /></strong></span>
+                                            </c:if>
+                                            <c:if test="${not empty req.assignedBedLabel}">
+                                                <span><i class="bi bi-door-open text-primary me-1"></i>Phòng / giường hiện tại: <strong class="text-dark"><c:out value="${req.assignedBedLabel}" /></strong></span>
+                                            </c:if>
                                             <c:if test="${empty req.roomPreference and not empty req.preferredBedLabel}">
                                                 <span>
                                                     <i class="bi bi-door-open text-primary me-1"></i>

@@ -53,11 +53,13 @@ public class FacilityDAO {
     public List<Map<String, Object>> rooms(Connection c, boolean onlyPatientRooms) throws SQLException {
         return query(c, "SELECT r.id, r.room_code AS roomCode, r.name, r.room_type AS roomType, "
                 + "r.floor_no AS floorNo, r.capacity, r.status, COUNT(b.id) AS bedCount, "
-                + "COALESCE(SUM(b.status = 'OCCUPIED' OR pa.id IS NOT NULL), 0) AS occupiedCount, "
+                + "COALESCE(SUM(pa.id IS NOT NULL), 0) AS occupiedCount, "
+                + "COALESCE(SUM(br.bed_id IS NOT NULL), 0) AS reservedCount, "
                 + "COALESCE(SUM(b.status = 'AVAILABLE' AND pa.id IS NULL "
                 + "AND r.status = 'ACTIVE' AND r.room_type = 'PATIENT_ROOM'), 0) AS availableCount, "
                 + "COALESCE(SUM(b.status = 'MAINTENANCE'), 0) AS maintenanceCount "
                 + "FROM room r LEFT JOIN bed b ON b.room_id = r.id "
+                + "LEFT JOIN bed_reservation br ON br.bed_id = b.id "
                 + "LEFT JOIN patient_assignment pa ON pa.bed_id = b.id AND pa.assign_type = 'BED' AND pa.to_date IS NULL "
                 + "WHERE (? = 0 OR r.room_type = 'PATIENT_ROOM') "
                 + "GROUP BY r.id ORDER BY r.floor_no, r.room_code", onlyPatientRooms ? 1 : 0);
@@ -73,14 +75,18 @@ public class FacilityDAO {
      * nối thêm thông tin phòng và bệnh nhân đang nằm (nếu có phân công BED với to_date IS NULL).
      */
     public List<Map<String, Object>> beds(Connection c, int roomId, String status, boolean onlyPatientRooms) throws SQLException {
-        return query(c, "SELECT b.id, b.room_id AS roomId, b.bed_number AS bedNumber, b.status, "
+        return query(c, "SELECT b.id, b.room_id AS roomId, b.bed_number AS bedNumber, "
+                + "CASE WHEN br.bed_id IS NOT NULL THEN 'RESERVED' ELSE b.status END AS status, "
+                + "br.family_request_id AS reservationRequestId, fr.patient_name AS reservationPatientName, "
                 + "r.room_code AS roomCode, r.name AS roomName, r.status AS roomStatus, r.room_type AS roomType, "
                 + "pa.id AS assignmentId, pa.from_date AS fromDate, p.id AS patientId, "
                 + "p.patient_code AS patientCode, p.full_name AS patientName "
                 + "FROM bed b JOIN room r ON r.id = b.room_id "
+                + "LEFT JOIN bed_reservation br ON br.bed_id = b.id "
+                + "LEFT JOIN family_request fr ON fr.id = br.family_request_id "
                 + "LEFT JOIN patient_assignment pa ON pa.bed_id = b.id AND pa.assign_type = 'BED' AND pa.to_date IS NULL "
                 + "LEFT JOIN patient p ON p.id = pa.patient_id "
-                + "WHERE (? = 0 OR r.id = ?) AND (? = '' OR b.status = ?) "
+                + "WHERE (? = 0 OR r.id = ?) AND (? = '' OR CASE WHEN br.bed_id IS NOT NULL THEN 'RESERVED' ELSE b.status END = ?) "
                 + "AND (? = 0 OR r.room_type = 'PATIENT_ROOM') "
                 + "ORDER BY r.room_code, b.bed_number",
                 roomId, roomId, status, status, onlyPatientRooms ? 1 : 0);

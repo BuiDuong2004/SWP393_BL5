@@ -172,6 +172,9 @@
                                                         <i class="bi bi-door-open me-1"></i>Nhu cầu: <strong><c:out value="${req.roomPreference}" /></strong>
                                                     </div>
                                                 </c:if>
+                                                <c:if test="${not empty req.reservedBedId}">
+                                                    <div class="small text-success"><i class="bi bi-bookmark-check me-1"></i>Đã giữ: <strong><c:out value="${req.reservedBedLabel}" /></strong></div>
+                                                </c:if>
                                                 <c:if test="${req.hasAttachment}">
                                                     <div class="mt-1">
                                                         <a href="${pageContext.request.contextPath}/care/medical-file?requestId=${req.id}"
@@ -238,7 +241,7 @@
                                                             <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
                                                         </div>
                                                         <div class="modal-body">
-                                                            <c:if test="${capacity == null or capacity.canAdmitMore <= 0}">
+                                                            <c:if test="${capacity == null or capacity.freeCaregiverSlots <= 0 or (empty req.reservedBedId and capacity.canAdmitMore <= 0)}">
                                                                 <div class="alert alert-danger small mb-3">
                                                                     <i class="bi bi-exclamation-octagon-fill me-1"></i>
                                                                     Sức chứa thực tế hiện tại không đủ (<code>can_admit_more = 0</code>).
@@ -286,9 +289,16 @@
                                                                     </c:forEach>
                                                                 </c:if>
                                                                 <div class="col-md-6">
+                                                                    <c:choose>
+                                                                        <c:when test="${not empty req.reservedBedId}">
+                                                                            <label class="form-label small fw-semibold">Phòng / giường đã tự giữ khi đăng ký</label>
+                                                                            <div class="form-control bg-success-subtle text-success"><c:out value="${req.reservedBedLabel}" /></div>
+                                                                            <input type="hidden" name="bedId" value="${req.reservedBedId}">
+                                                                        </c:when>
+                                                                        <c:otherwise>
                                                                     <label class="form-label small fw-semibold">Phân phòng / giường tiếp nhận *</label>
-                                                                    <select name="bedId" class="form-select" required>
-                                                                        <option value="">-- Chọn phòng / giường trống --</option>
+                                                                    <select name="bedId" class="form-select">
+                                                                        <option value="">-- Tự động chọn giường phù hợp --</option>
                                                                         <c:choose>
                                                                             <c:when test="${hasMatchingBed}">
                                                                                 <optgroup label="Phù hợp nhu cầu gia đình">
@@ -324,6 +334,8 @@
                                                                             Hiện chưa có giường trống khớp "<c:out value="${req.roomPreference}" />", Manager có thể chọn phòng trống phù hợp khác.
                                                                         </div>
                                                                     </c:if>
+                                                                        </c:otherwise>
+                                                                    </c:choose>
                                                                 </div>
                                                                 <div class="col-md-6">
                                                                     <label class="form-label small fw-semibold">Quan hệ với Family *</label>
@@ -354,7 +366,7 @@
                                                         <div class="modal-footer">
                                                             <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Hủy</button>
                                                             <button type="submit" class="btn btn-bm-primary"
-                                                                    ${capacity == null or capacity.canAdmitMore <= 0 ? 'disabled' : ''}>
+                                                                    ${capacity == null or capacity.freeCaregiverSlots <= 0 or (empty req.reservedBedId and capacity.canAdmitMore <= 0) ? 'disabled' : ''}>
                                                                 Xác nhận tiếp nhận &amp; Tạo hồ sơ
                                                             </button>
                                                         </div>

@@ -57,6 +57,7 @@ public class AdmissionFamilyService {
     private final FamilyRequestDAO requestDAO = new FamilyRequestDAO();
     private final PatientDAO patientDAO = new PatientDAO();
     private final CapacityDAO capacityDAO = new CapacityDAO();
+    private final BedReservationDAO bedReservationDAO = new BedReservationDAO();
     private final NotificationDAO notificationDAO = new NotificationDAO();
     private final ExamFormDAO examDAO = new ExamFormDAO();
 
@@ -110,11 +111,22 @@ public class AdmissionFamilyService {
         } else {
             req.setPatientId(validateCareRequestPatient(familyUserId, requestType, patientId));
         }
-        int newId = requestDAO.insert(req);
+        int newId = "ADMISSION".equals(requestType)
+                ? bedReservationDAO.createWithReservation(req, requestDAO)
+                : requestDAO.insert(req);
         if ("ADMISSION".equals(requestType) && pdfPart != null && pdfPart.getSize() > 0 && newId > 0) {
-            MedicalFileStorage.saveDocx(newId, pdfPart);
-            if (exam != null) {
-                examDAO.save(newId, MedicalFileStorage.getOriginalFilename(newId), exam);
+            try {
+                MedicalFileStorage.saveDocx(newId, pdfPart);
+                if (exam != null) {
+                    examDAO.save(newId, MedicalFileStorage.getOriginalFilename(newId), exam);
+                }
+            } catch (IOException | SQLException | ClassNotFoundException ex) {
+                try {
+                    requestDAO.cancelByFamily(newId, familyUserId);
+                } catch (SQLException | ClassNotFoundException cleanupError) {
+                    ex.addSuppressed(cleanupError);
+                }
+                throw ex;
             }
         }
         return newId;
@@ -167,7 +179,9 @@ public class AdmissionFamilyService {
         } else {
             updated.setPatientId(validateCareRequestPatient(familyUserId, effectiveType, patientId));
         }
-        if (!requestDAO.updateByFamily(updated)) {
+        if ("ADMISSION".equals(effectiveType)) {
+            bedReservationDAO.updateWithReservation(updated, requestDAO);
+        } else if (!requestDAO.updateByFamily(updated)) {
             throw new IllegalStateException("Không thể cập nhật yêu cầu ở trạng thái hiện tại.");
         }
         if ("ADMISSION".equals(effectiveType) && pdfPart != null && pdfPart.getSize() > 0) {

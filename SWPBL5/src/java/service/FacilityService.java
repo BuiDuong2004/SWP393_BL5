@@ -41,7 +41,7 @@ public class FacilityService {
         if (roomId < 0 || page < 1 || page > 100) {
             throw new IllegalArgumentException("Bộ lọc hoặc số trang không hợp lệ.");
         }
-        if (!bedStatus.isEmpty()) choice(bedStatus, "Trạng thái giường", "AVAILABLE", "OCCUPIED", "MAINTENANCE");
+        if (!bedStatus.isEmpty()) choice(bedStatus, "Trạng thái giường", "AVAILABLE", "OCCUPIED", "MAINTENANCE", "RESERVED");
         try (Connection c = connections.open()) {
             // Đọc nhất quán trong 1 snapshot để tránh lệch số liệu khi có người khác đang thao tác đồng thời.
             c.setTransactionIsolation(Connection.TRANSACTION_REPEATABLE_READ);
@@ -175,6 +175,9 @@ public class FacilityService {
             // Cập nhật giường: khóa dòng giường và đối chiếu phân công đang mở
             Map<String, Object> bed = one(c, "SELECT * FROM bed WHERE id = ? FOR UPDATE", id);
             if (number(bed, "room_id") != roomId) throw new IllegalArgumentException("Giường không thuộc phòng đã chọn.");
+            if (!dao.query(c, "SELECT family_request_id FROM bed_reservation WHERE bed_id = ?", id).isEmpty()) {
+                throw new IllegalArgumentException("Giường đang được giữ cho yêu cầu tiếp nhận. Hãy xử lý yêu cầu trước khi chỉnh sửa.");
+            }
             boolean occupied = !dao.query(c, "SELECT id FROM patient_assignment WHERE bed_id = ? "
                     + "AND assign_type = 'BED' AND to_date IS NULL", id).isEmpty();
             if (occupied && !"OCCUPIED".equals(status)) {

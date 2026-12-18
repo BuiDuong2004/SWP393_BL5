@@ -5,7 +5,7 @@
 <c:set var="base" value="${pageContext.request.contextPath}${not empty facilityBasePath ? facilityBasePath : '/manager/facility'}" />
 <c:set var="roomTypes" value="${{'PATIENT_ROOM':'Phòng chăm sóc','MEDICAL':'Phòng y tế','REHAB':'Phục hồi chức năng','ACTIVITY':'Sinh hoạt','DINING':'Phòng ăn','OTHER':'Khác'}}" />
 <c:set var="roomStatuses" value="${{'ACTIVE':'Hoạt động','MAINTENANCE':'Bảo trì','CLOSED':'Đã đóng'}}" />
-<c:set var="bedStatuses" value="${{'AVAILABLE':'Trống','OCCUPIED':'Đang sử dụng','MAINTENANCE':'Bảo trì'}}" />
+<c:set var="bedStatuses" value="${{'AVAILABLE':'Trống','OCCUPIED':'Đang sử dụng','RESERVED':'Đã giữ chỗ','MAINTENANCE':'Bảo trì'}}" />
 
 <%-- Nạp header chung và CSS riêng của module Phòng & Giường --%>
 <jsp:include page="/views/common/header.jsp"><jsp:param name="pageTitle" value="${isAdminFacility ? 'Cấu hình phòng và giường' : 'Tổng quan phòng chăm sóc và giường'}" /></jsp:include>
