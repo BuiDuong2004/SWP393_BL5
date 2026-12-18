@@ -30,7 +30,7 @@
                     <i class="bi bi-list fs-5"></i>
                 </button>
             </c:if>
-            <a href="${pageContext.request.contextPath}/login" class="dscc-brand">
+            <a href="${pageContext.request.contextPath}${empty sessionScope.currentUser ? '/' : '/home'}" class="dscc-brand">
                 <span class="dscc-brand-icon"><i class="bi bi-hospital-fill"></i></span>
                 <span>
                     DSCC CARE CENTER
