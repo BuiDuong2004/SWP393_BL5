@@ -100,6 +100,9 @@ public class StaffScheduleDAO {
         return query(c, "SELECT ws.id, ws.staff_id AS staffId, ws.shift_date AS shiftDate, ws.shift_type AS shiftType, "
                 + "ws.start_time AS startTime, ws.end_time AS endTime, ws.status, ws.note, "
                 + "u.full_name AS staffName, s.staff_code AS staffCode, r.role_name AS roleName, "
+                + "u.status AS userStatus, s.employment_status AS employmentStatus, "
+                + "EXISTS (SELECT 1 FROM shift_swap_request sr WHERE sr.status IN ('PENDING_PEER','PENDING_MANAGER') "
+                + " AND (sr.requester_shift_id = ws.id OR sr.target_shift_id = ws.id)) AS swapPending, "
                 + "(SELECT GROUP_CONCAT(DISTINCT rm.room_code ORDER BY rm.room_code SEPARATOR ', ') "
                 + " FROM room_staff rs JOIN room rm ON rm.id = rs.room_id "
                 + " WHERE rs.staff_id = ws.staff_id AND rs.from_date <= ws.shift_date "
@@ -128,7 +131,7 @@ public class StaffScheduleDAO {
                 + " AND rs.from_date <= DATE_ADD(ws.shift_date, INTERVAL 1 DAY) "
                 + " AND (rs.to_date IS NULL OR rs.to_date > DATE_ADD(ws.shift_date, INTERVAL 1 DAY)) "
                 + "LEFT JOIN room rm ON rm.id = rs.room_id "
-                + "WHERE ws.shift_type = 'NIGHT' AND ws.status IN ('SCHEDULED','WORKING','COMPLETED') "
+                + "WHERE ws.shift_type = 'NIGHT' AND ws.status IN ('SCHEDULED','WORKING','DONE','COMPLETED') "
                 + "AND ws.shift_date BETWEEN ? AND ? AND (? IS NULL OR ws.staff_id = ?) "
                 + "ORDER BY ws.shift_date, u.full_name, rm.room_code",
                 fromDate, toDate, staffId, staffId);

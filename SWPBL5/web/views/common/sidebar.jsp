@@ -162,7 +162,7 @@
                             <a href="${pageContext.request.contextPath}/staff/schedule"
                                class="dscc-sidebar-link ${param.activeMenu == 'staff-schedule' ? 'active' : ''}">
                                 <i class="bi bi-calendar-week"></i>
-                                <span>Lịch trực &amp; Đổi ca</span>
+                                <span>Lịch trực &amp; Xin đổi ca</span>
                             </a>
                         </li>
                     </ul>
@@ -211,7 +211,7 @@
                             <a href="${pageContext.request.contextPath}/staff/schedule"
                                class="dscc-sidebar-link ${param.activeMenu == 'staff-schedule' ? 'active' : ''}">
                                 <i class="bi bi-calendar-week"></i>
-                                <span>Lịch trực &amp; Đổi ca</span>
+                                <span>Lịch trực &amp; Xin đổi ca</span>
                             </a>
                         </li>
                         <li>
@@ -281,7 +281,7 @@
                             <a href="${pageContext.request.contextPath}/staff/schedule"
                                class="dscc-sidebar-link ${param.activeMenu == 'staff-schedule' ? 'active' : ''}">
                                 <i class="bi bi-calendar-week"></i>
-                                <span>Lịch trực &amp; Đổi ca</span>
+                                <span>Lịch trực &amp; Xin đổi ca</span>
                             </a>
                         </li>
                         <li>

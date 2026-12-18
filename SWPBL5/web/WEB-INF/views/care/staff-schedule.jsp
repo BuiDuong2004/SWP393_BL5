@@ -4,16 +4,23 @@
 <c:set var="shiftLabels" value="${{'MORNING':'Ca Sáng (06:00–14:00)','AFTERNOON':'Ca Chiều (14:00–22:00)','NIGHT':'Ca Đêm (22:00–06:00)','ALL_DAY':'Cả ngày'}}" />
 <c:set var="roleLabels" value="${{'DOCTOR':'Bác sĩ','NURSE':'Y tá','CAREGIVER':'Chăm sóc viên'}}" />
 
-<jsp:include page="/views/common/header.jsp"><jsp:param name="pageTitle" value="Lịch trực & Đổi ca" /></jsp:include>
+<c:set var="shiftStatuses" value="${{'SCHEDULED':'Đã xếp lịch','WORKING':'Đang trực','DONE':'Đã trực','COMPLETED':'Đã trực','ABSENT':'Vắng mặt','LEAVE':'Nghỉ phép'}}" />
+<jsp:include page="/views/common/header.jsp"><jsp:param name="pageTitle" value="Lịch trực & Xin đổi ca" /></jsp:include>
 <div class="d-flex dscc-layout">
     <jsp:include page="/views/common/sidebar.jsp"><jsp:param name="activeMenu" value="staff-schedule" /></jsp:include>
 
     <main class="flex-grow-1 p-3 p-lg-4 dscc-main" style="min-width:0;">
         <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
             <div>
-                <h4 class="fw-bold text-primary mb-1">Lịch trực ngoài giờ &amp; Đổi ca</h4>
-                <p class="text-muted mb-0">Xem phòng phụ trách giờ hành chính, lịch trực ngoài giờ (Chiều/Đêm T2–T6, cả ngày T7–CN), xin nghỉ phép và đổi ca cùng vai trò.</p>
+                <h4 class="fw-bold text-primary mb-1">Lịch trực &amp; Xin đổi ca</h4>
+                <p class="text-muted mb-0">Thứ hai đến thứ sáu trực chiều và đêm. Cuối tuần có thêm ca sáng.</p>
             </div>
+            <c:if test="${scheduleLoaded}">
+                <div class="d-flex flex-wrap gap-2">
+                    <a class="btn btn-bm-primary" href="#xin-doi-ca"><i class="bi bi-arrow-left-right me-2"></i>Xin đổi ca</a>
+                    <a class="btn btn-outline-primary" href="#yeu-cau-doi-ca">Yêu cầu đã gửi và nhận</a>
+                </div>
+            </c:if>
         </div>
 
         <c:if test="${not empty scheduleSuccess}">
@@ -65,8 +72,9 @@
                             ${weekConfig.status == 'LOCKED' ? 'Lịch tuần đã chốt' : 'Lịch tuần đang bản nháp'}
                         </span>
                     </div>
-                    <div class="d-flex gap-2">
+                    <div class="d-flex flex-wrap gap-2">
                         <a class="btn btn-sm btn-outline-secondary" href="${schedBase}?week=${prevWeek}">&lt; Tuần trước</a>
+                        <a class="btn btn-sm btn-outline-primary" href="${schedBase}">Tuần này</a>
                         <a class="btn btn-sm btn-outline-secondary" href="${schedBase}?week=${nextWeek}">Tuần sau &gt;</a>
                     </div>
                 </div>
@@ -80,7 +88,10 @@
                                     <td><c:out value="${shiftLabels[sh.shiftType]}" /></td>
                                     <td>${sh.startTime} – ${sh.endTime}</td>
                                     <td><c:out value="${sh.roomCodes}" default="Chưa phân công" /></td>
-                                    <td><span class="badge ${sh.status == 'LEAVE' ? 'bg-warning text-dark' : 'bg-primary-subtle text-primary'}"><c:out value="${sh.status}" /></span></td>
+                                    <td>
+                                        <span class="badge ${sh.status == 'LEAVE' ? 'bg-warning text-dark' : 'bg-primary-subtle text-primary'}"><c:out value="${shiftStatuses[sh.status]}" default="${sh.status}" /></span>
+                                        <c:if test="${sh.swapPending == 1}"><a href="#yeu-cau-doi-ca" class="d-block small">Đang chờ đổi ca</a></c:if>
+                                    </td>
                                     <td><c:out value="${sh.note}" default="—" /></td>
                                 </tr>
                             </c:forEach>
@@ -93,38 +104,49 @@
             <div class="row g-4 mb-4">
                 <%-- Form đề xuất đổi ca --%>
                 <div class="col-lg-6">
-                    <section class="card-medical p-3 h-100">
-                        <h6 class="fw-bold text-primary mb-3"><i class="bi bi-arrow-left-right me-2"></i>Đề nghị đổi ca với đồng nghiệp cùng vai trò</h6>
-                        <form action="${schedBase}" method="post" class="row g-2">
-                            <input type="hidden" name="csrfToken" value="${sessionScope.scheduleToken}">
-                            <input type="hidden" name="action" value="requestSwap">
-                            <input type="hidden" name="week" value="${weekStart}">
-                            <div class="col-12">
-                                <label class="form-label small" for="myShiftId">Ca của tôi muốn đổi *</label>
-                                <select id="myShiftId" name="myShiftId" class="form-select form-select-sm" required>
-                                    <option value="">-- Chọn ca của tôi --</option>
-                                    <c:forEach var="sh" items="${mySwappableShifts}">
-                                        <option value="${sh.id}">${sh.shiftDate} · ${shiftLabels[sh.shiftType]}</option>
-                                    </c:forEach>
-                                </select>
-                            </div>
-                            <div class="col-12">
-                                <label class="form-label small" for="targetShiftId">Đổi lấy ca của đồng nghiệp (<c:out value="${roleLabels[me.roleName]}" />) *</label>
-                                <select id="targetShiftId" name="targetShiftId" class="form-select form-select-sm" required>
-                                    <option value="">-- Chọn ca đồng nghiệp --</option>
-                                    <c:forEach var="ps" items="${peerShifts}">
-                                        <option value="${ps.id}">${ps.shiftDate} · ${shiftLabels[ps.shiftType]} · <c:out value="${ps.staffName}" /><c:if test="${not empty ps.roomCodes}"> · Phòng <c:out value="${ps.roomCodes}" /></c:if></option>
-                                    </c:forEach>
-                                </select>
-                            </div>
-                            <div class="col-12">
-                                <label class="form-label small" for="swapReason">Lý do đổi ca *</label>
-                                <input id="swapReason" name="reason" class="form-control form-control-sm" maxlength="255" required placeholder="Nhập lý do đổi ca...">
-                            </div>
-                            <div class="col-12 mt-2">
-                                <button type="submit" class="btn btn-sm btn-bm-primary" ${empty mySwappableShifts or empty peerShifts ? 'disabled' : ''}>Gửi đề nghị đổi ca</button>
-                            </div>
-                        </form>
+                    <section id="xin-doi-ca" class="card-medical p-3 h-100" style="scroll-margin-top:calc(var(--bm-topbar-height) + 1rem)">
+                        <h6 class="fw-bold text-primary mb-2"><i class="bi bi-arrow-left-right me-2"></i>Xin đổi ca</h6>
+                        <p class="small text-muted">Chọn hai ca sắp tới trong cùng tuần. Lịch chỉ thay đổi sau khi đồng nghiệp cùng vai trò đồng ý và quản lý duyệt.</p>
+                        <c:choose>
+                            <c:when test="${empty mySwappableShifts}">
+                                <p class="alert alert-light border mb-0">Bạn chưa có ca nào có thể đổi trong tuần đã chọn. Ca đã bắt đầu hoặc đang chờ đổi sẽ không hiện ở đây.</p>
+                            </c:when>
+                            <c:when test="${empty peerShifts}">
+                                <p class="alert alert-light border mb-0">Chưa có đồng nghiệp cùng vai trò có ca để đổi trong tuần đã chọn.</p>
+                            </c:when>
+                            <c:otherwise>
+                                <form action="${schedBase}" method="post" class="row g-2">
+                                    <input type="hidden" name="csrfToken" value="${sessionScope.scheduleToken}">
+                                    <input type="hidden" name="action" value="requestSwap">
+                                    <input type="hidden" name="week" value="${weekStart}">
+                                    <div class="col-12">
+                                        <label class="form-label small" for="myShiftId">Ca của tôi muốn đổi *</label>
+                                        <select id="myShiftId" name="myShiftId" class="form-select form-select-sm" required>
+                                            <option value="">-- Chọn ca của tôi --</option>
+                                            <c:forEach var="sh" items="${mySwappableShifts}">
+                                                <option value="${sh.id}">${sh.shiftDate} · ${shiftLabels[sh.shiftType]}</option>
+                                            </c:forEach>
+                                        </select>
+                                    </div>
+                                    <div class="col-12">
+                                        <label class="form-label small" for="targetShiftId">Đổi lấy ca của đồng nghiệp (<c:out value="${roleLabels[me.roleName]}" />) *</label>
+                                        <select id="targetShiftId" name="targetShiftId" class="form-select form-select-sm" required>
+                                            <option value="">-- Chọn ca đồng nghiệp --</option>
+                                            <c:forEach var="ps" items="${peerShifts}">
+                                                <option value="${ps.id}">${ps.shiftDate} · ${shiftLabels[ps.shiftType]} · <c:out value="${ps.staffName}" /><c:if test="${not empty ps.roomCodes}"> · Phòng <c:out value="${ps.roomCodes}" /></c:if></option>
+                                            </c:forEach>
+                                        </select>
+                                    </div>
+                                    <div class="col-12">
+                                        <label class="form-label small" for="swapReason">Lý do đổi ca *</label>
+                                        <input id="swapReason" name="reason" class="form-control form-control-sm" maxlength="255" required placeholder="Nhập lý do đổi ca...">
+                                    </div>
+                                    <div class="col-12 mt-2">
+                                        <button type="submit" class="btn btn-sm btn-bm-primary">Gửi yêu cầu đổi ca</button>
+                                    </div>
+                                </form>
+                            </c:otherwise>
+                        </c:choose>
                     </section>
                 </div>
 
@@ -162,8 +184,8 @@
             </div>
 
             <%-- Danh sách yêu cầu đổi ca liên quan đến tôi --%>
-            <section class="card-medical mb-4">
-                <div class="p-3 border-bottom"><h6 class="fw-bold mb-0">Yêu cầu đổi ca liên quan đến tôi</h6></div>
+            <section id="yeu-cau-doi-ca" class="card-medical mb-4" style="scroll-margin-top:calc(var(--bm-topbar-height) + 1rem)">
+                <div class="p-3 border-bottom"><h6 class="fw-bold mb-0">Yêu cầu đổi ca đã gửi và nhận</h6></div>
                 <div class="table-responsive">
                     <table class="table table-hover align-middle mb-0">
                         <thead><tr><th>Người đề nghị</th><th>Người nhận</th><th>Lý do</th><th>Trạng thái</th><th>Phản hồi</th></tr></thead>
@@ -173,7 +195,7 @@
                                     <td><strong><c:out value="${sw.requesterName}" /></strong><div class="small text-muted">${sw.reqDate} · ${shiftLabels[sw.reqShiftType]}</div></td>
                                     <td><strong><c:out value="${sw.targetName}" /></strong><div class="small text-muted">${sw.tgtDate} · ${shiftLabels[sw.tgtShiftType]}</div></td>
                                     <td><c:out value="${sw.reason}" /></td>
-                                    <td><span class="badge ${sw.status == 'APPROVED' ? 'bg-success' : (sw.status == 'REJECTED' ? 'bg-danger' : 'bg-warning-subtle text-warning-emphasis')}"><c:out value="${sw.status}" /></span></td>
+                                    <td><%@ include file="../swap-status.jspf" %></td>
                                     <td>
                                         <c:if test="${sw.status == 'PENDING_PEER' and sw.targetStaffId == me.id}">
                                             <div class="d-flex gap-1">

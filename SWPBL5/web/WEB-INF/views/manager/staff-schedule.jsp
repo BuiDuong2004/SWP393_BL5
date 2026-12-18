@@ -457,7 +457,7 @@
                                                     <td><strong><c:out value="${sw.requesterName}" /></strong><div class="small text-muted">${sw.reqDate} · ${shiftLabels[sw.reqShiftType]}</div></td>
                                                     <td><strong><c:out value="${sw.targetName}" /></strong><div class="small text-muted">${sw.tgtDate} · ${shiftLabels[sw.tgtShiftType]}</div></td>
                                                     <td><c:out value="${sw.reason}" /></td>
-                                                    <td><span class="badge ${sw.status == 'APPROVED' ? 'bg-success' : (sw.status == 'REJECTED' ? 'bg-danger' : 'bg-warning-subtle text-warning-emphasis')}"><c:out value="${sw.status}" /></span></td>
+                                                    <td><%@ include file="../swap-status.jspf" %></td>
                                                     <td>
                                                         <c:if test="${sw.status == 'PENDING_MANAGER' or sw.status == 'PENDING_PEER'}">
                                                             <div class="d-flex gap-1">
@@ -468,7 +468,7 @@
                                                                     <input type="hidden" name="week" value="${weekStart}">
                                                                     <input type="hidden" name="swapId" value="${sw.id}">
                                                                     <input type="hidden" name="decision" value="approve">
-                                                                    <button type="submit" class="btn btn-sm btn-bm-primary">Duyệt đổi ca</button>
+                                                                    <button type="submit" class="btn btn-sm btn-bm-primary" ${sw.status == 'PENDING_PEER' ? 'disabled' : ''}>Duyệt đổi ca</button>
                                                                 </form>
                                                                 <form action="${staffBase}" method="post" class="m-0">
                                                                     <input type="hidden" name="csrfToken" value="${sessionScope.staffToken}">

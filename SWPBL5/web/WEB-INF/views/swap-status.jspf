@@ -1,0 +1,9 @@
+<%@ page pageEncoding="UTF-8" %>
+<c:choose>
+    <c:when test="${sw.status == 'PENDING_PEER'}"><span class="badge bg-warning-subtle text-warning-emphasis">Chờ đồng nghiệp phản hồi</span></c:when>
+    <c:when test="${sw.status == 'PENDING_MANAGER'}"><span class="badge bg-info-subtle text-info-emphasis">Chờ quản lý duyệt</span></c:when>
+    <c:when test="${sw.status == 'APPROVED'}"><span class="badge bg-success">Đã đổi ca</span></c:when>
+    <c:when test="${sw.status == 'REJECTED'}"><span class="badge bg-danger">Đã từ chối</span></c:when>
+    <c:when test="${sw.status == 'CANCELLED'}"><span class="badge bg-secondary">Đã hủy</span></c:when>
+    <c:otherwise><c:out value="${sw.status}" /></c:otherwise>
+</c:choose>

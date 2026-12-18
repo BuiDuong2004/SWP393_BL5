@@ -5,6 +5,7 @@ import dao.StaffScheduleDAO;
 import java.sql.*;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.temporal.TemporalAdjusters;
 import java.util.*;
@@ -651,9 +652,8 @@ public class StaffScheduleService {
         LocalDate d2 = ((java.sql.Date) s2.get("shift_date")).toLocalDate();
         String t1 = String.valueOf(s1.get("shift_type"));
         String t2 = String.valueOf(s2.get("shift_type"));
-        if (!"SCHEDULED".equals(s1.get("status")) || !"SCHEDULED".equals(s2.get("status"))
-                || d1.isBefore(LocalDate.now(VN_ZONE)) || d2.isBefore(LocalDate.now(VN_ZONE))) {
-            throw new IllegalArgumentException("Chỉ được đổi các ca sắp tới đang ở trạng thái SCHEDULED.");
+        if (!isUpcomingShift(s1, "shift_date", "start_time") || !isUpcomingShift(s2, "shift_date", "start_time")) {
+            throw new IllegalArgumentException("Chỉ được đổi ca đã xếp lịch và chưa đến giờ bắt đầu.");
         }
         if (d1.equals(d2) && t1.equals(t2)) {
             throw new IllegalArgumentException("Hai ca có cùng ngày và cùng khung giờ.");
@@ -671,7 +671,7 @@ public class StaffScheduleService {
         }
         // 1. Tránh xếp trùng đúng ca đó
         if (!dao.query(c, "SELECT id FROM work_shift WHERE staff_id = ? AND shift_date = ? AND shift_type = ? "
-                + "AND status IN ('SCHEDULED','WORKING','COMPLETED') AND (? IS NULL OR id <> ?)",
+                + "AND status IN ('SCHEDULED','WORKING','DONE','COMPLETED') AND (? IS NULL OR id <> ?)",
                 staffId, java.sql.Date.valueOf(shiftDate), shiftType, ignoreShiftId, ignoreShiftId).isEmpty()) {
             throw new IllegalArgumentException("Nhân viên đã được xếp trong ca trực này.");
         }
@@ -684,13 +684,13 @@ public class StaffScheduleService {
         // 3. Quy tắc nghỉ bù sau trực đêm: Đêm ngày D không được xếp Sáng ngày D+1
         if ("MORNING".equals(shiftType)) {
             if (!dao.query(c, "SELECT id FROM work_shift WHERE staff_id = ? AND shift_date = ? AND shift_type = 'NIGHT' "
-                    + "AND status IN ('SCHEDULED','WORKING','COMPLETED') AND (? IS NULL OR id <> ?)",
+                    + "AND status IN ('SCHEDULED','WORKING','DONE','COMPLETED') AND (? IS NULL OR id <> ?)",
                     staffId, java.sql.Date.valueOf(shiftDate.minusDays(1)), ignoreShiftId, ignoreShiftId).isEmpty()) {
                 throw new IllegalArgumentException("Vi phạm nghỉ bù sau trực đêm: nhân viên trực ca Đêm hôm trước không thể xếp ca Sáng hôm sau.");
             }
         } else if ("NIGHT".equals(shiftType)) {
             if (!dao.query(c, "SELECT id FROM work_shift WHERE staff_id = ? AND shift_date = ? AND shift_type = 'MORNING' "
-                    + "AND status IN ('SCHEDULED','WORKING','COMPLETED') AND (? IS NULL OR id <> ?)",
+                    + "AND status IN ('SCHEDULED','WORKING','DONE','COMPLETED') AND (? IS NULL OR id <> ?)",
                     staffId, java.sql.Date.valueOf(shiftDate.plusDays(1)), ignoreShiftId, ignoreShiftId).isEmpty()) {
                 throw new IllegalArgumentException("Vi phạm nghỉ bù sau trực đêm: nhân viên đã có ca Sáng ngày hôm sau nên không thể trực ca Đêm.");
             }
@@ -956,11 +956,16 @@ public class StaffScheduleService {
     private static int number(Map<String, Object> row, String key) { return ((Number) row.get(key)).intValue(); }
     private static boolean isActiveShift(Map<String, Object> shift) {
         return "SCHEDULED".equals(shift.get("status")) || "WORKING".equals(shift.get("status"))
-                || "COMPLETED".equals(shift.get("status"));
+                || "DONE".equals(shift.get("status")) || "COMPLETED".equals(shift.get("status"));
     }
     private static boolean isSwappableShift(Map<String, Object> shift) {
+        return "ACTIVE".equals(shift.get("userStatus")) && "WORKING".equals(shift.get("employmentStatus"))
+                && number(shift, "swapPending") == 0 && isUpcomingShift(shift, "shiftDate", "startTime");
+    }
+    private static boolean isUpcomingShift(Map<String, Object> shift, String dateKey, String timeKey) {
         return "SCHEDULED".equals(shift.get("status"))
-                && !((java.sql.Date) shift.get("shiftDate")).toLocalDate().isBefore(LocalDate.now(VN_ZONE));
+                && ((java.sql.Date) shift.get(dateKey)).toLocalDate()
+                        .atTime(((Time) shift.get(timeKey)).toLocalTime()).isAfter(LocalDateTime.now(VN_ZONE));
     }
     private static List<Map<String, Object>> groupRestMornings(List<Map<String, Object>> rows) {
         Map<Integer, Map<String, Object>> grouped = new LinkedHashMap<>();

@@ -23,11 +23,13 @@
 <c:if test="${param.hideTopbar ne 'true'}">
     <header class="dscc-topbar px-3 px-lg-4 d-flex align-items-center justify-content-between">
         <div class="d-flex align-items-center gap-2">
-            <button class="btn btn-sm btn-outline-light d-lg-none" type="button"
-                    data-bs-toggle="offcanvas" data-bs-target="#dsccSidebar" aria-controls="dsccSidebar"
-                    aria-label="Mở menu điều hướng">
-                <i class="bi bi-list fs-5"></i>
-            </button>
+            <c:if test="${param.hideMenu ne 'true'}">
+                <button class="btn btn-sm btn-outline-light d-lg-none" type="button"
+                        data-bs-toggle="offcanvas" data-bs-target="#dsccSidebar" aria-controls="dsccSidebar"
+                        aria-label="Mở menu điều hướng">
+                    <i class="bi bi-list fs-5"></i>
+                </button>
+            </c:if>
             <a href="${pageContext.request.contextPath}/login" class="dscc-brand">
                 <span class="dscc-brand-icon"><i class="bi bi-hospital-fill"></i></span>
                 <span>
@@ -39,6 +41,11 @@
         <c:choose>
             <c:when test="${not empty sessionScope.currentUser}">
                 <div class="d-flex align-items-center gap-2 gap-md-3">
+                    <c:if test="${param.bodyClass == 'dscc-public-home' and (sessionScope.currentUser.roleName == 'DOCTOR' or sessionScope.currentUser.roleName == 'NURSE' or sessionScope.currentUser.roleName == 'CAREGIVER')}">
+                        <a href="${pageContext.request.contextPath}/staff/schedule" class="btn btn-sm btn-light text-success fw-semibold text-nowrap" aria-label="Lịch trực và xin đổi ca">
+                            <i class="bi bi-calendar-week me-1"></i>Lịch trực<span class="d-none d-md-inline"> &amp; Xin đổi ca</span>
+                        </a>
+                    </c:if>
                     <c:if test="${(sessionScope.currentUser.roleName == 'NURSE' or sessionScope.currentUser.roleName == 'CAREGIVER') and param.bodyClass ne 'dscc-public-home'}">
                         <a href="${pageContext.request.contextPath}/staff/news" class="btn btn-sm btn-light text-success fw-semibold d-inline-flex align-items-center gap-1">
                             <i class="bi bi-pencil-square"></i><span>Đăng tin</span>
