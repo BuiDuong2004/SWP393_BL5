@@ -1,6 +1,7 @@
 package controller.admin;
 
 import common.AuthGuard;
+import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
@@ -20,7 +21,7 @@ public class HomeController extends HttpServlet {
             "FAMILY", "/care/family-portal");
 
     @Override
-    protected void doGet(HttpServletRequest request, HttpServletResponse response) throws IOException {
+    protected void doGet(HttpServletRequest request, HttpServletResponse response) throws ServletException, IOException {
         User user = AuthGuard.requireRole(request, response);
         if (user != null) redirectToWorkspace(user, request, response);
     }
