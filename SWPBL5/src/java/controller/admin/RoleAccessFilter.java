@@ -53,6 +53,7 @@ public class RoleAccessFilter implements Filter {
         ACCESS.put("/care/incidents", roles("NURSE", "CAREGIVER", "FAMILY", "MANAGER", "DOCTOR"));
         ACCESS.put("/care/daily-care", roles("CAREGIVER"));
         ACCESS.put("/care/activities", roles("CAREGIVER"));
+        ACCESS.put("/care/family-activities", roles("FAMILY"));
         ACCESS.put("/care/family-portal", roles("FAMILY"));
         ACCESS.put("/care/admission-request", roles("FAMILY"));
         ACCESS.put("/care/care-request", roles("FAMILY"));
@@ -87,7 +88,10 @@ public class RoleAccessFilter implements Filter {
         }
         Set<String> allowed = ACCESS.get(uri);
         if (allowed == null || !allowed.contains(user.getRoleName())) {
-            res.sendError(HttpServletResponse.SC_FORBIDDEN, "Bạn không có quyền truy cập chức năng này.");
+            res.setStatus(HttpServletResponse.SC_FORBIDDEN);
+            req.setAttribute("deniedPath", uri);
+            req.setAttribute("deniedRole", user.getRoleName());
+            req.getRequestDispatcher("/views/common/access-denied.jsp").forward(req, res);
             return;
         }
         chain.doFilter(request, response);

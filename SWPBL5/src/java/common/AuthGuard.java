@@ -3,6 +3,7 @@ package common;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
+import jakarta.servlet.ServletException;
 import java.io.IOException;
 import java.sql.Date;
 import java.sql.ResultSet;
@@ -41,7 +42,7 @@ public final class AuthGuard {
     }
 
     public static User requireRole(HttpServletRequest request, HttpServletResponse response, String... allowedRoles)
-            throws IOException {
+            throws IOException, ServletException {
         HttpSession session = request.getSession(false);
         User user = session == null ? null : (User) session.getAttribute("currentUser");
         if (user == null) {
@@ -55,7 +56,10 @@ public final class AuthGuard {
                     return user;
                 }
             }
-            response.sendRedirect(response.encodeRedirectURL(request.getContextPath() + "/home"));
+            response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+            request.setAttribute("deniedPath", request.getRequestURI().substring(request.getContextPath().length()));
+            request.setAttribute("deniedRole", role);
+            request.getRequestDispatcher("/views/common/access-denied.jsp").forward(request, response);
             return null;
         }
         return user;

@@ -29,6 +29,11 @@ public final class ActivityManagementController extends HttpServlet {
     private User sessionUser(HttpServletRequest req,HttpServletResponse resp)throws IOException{
         HttpSession ses=req.getSession(false);User u=ses==null?null:(User)ses.getAttribute("currentUser");if(u==null){resp.sendRedirect(req.getContextPath()+"/login");return null;}return u;
     }
+    private void accessDenied(HttpServletRequest req,HttpServletResponse resp)throws ServletException,IOException{
+        resp.setStatus(HttpServletResponse.SC_FORBIDDEN);req.setAttribute("deniedPath",req.getServletPath());
+        HttpSession ses=req.getSession(false);User u=ses==null?null:(User)ses.getAttribute("currentUser");
+        if(u!=null)req.setAttribute("deniedRole",u.getRoleName());req.getRequestDispatcher("/views/common/access-denied.jsp").forward(req,resp);
+    }
     private void common(HttpServletRequest req,ActivityManagementService s,LocalDate m){
         HttpSession ses=req.getSession();synchronized(ses){if(ses.getAttribute("flow5Csrf")==null)ses.setAttribute("flow5Csrf",UUID.randomUUID().toString());}
         req.setAttribute("csrf",ses.getAttribute("flow5Csrf"));req.setAttribute("flash",ses.getAttribute("flow5Flash"));ses.removeAttribute("flow5Flash");
@@ -41,7 +46,7 @@ public final class ActivityManagementController extends HttpServlet {
     @Override protected void doGet(HttpServletRequest req,HttpServletResponse resp)throws ServletException,IOException{
         req.setCharacterEncoding("UTF-8");resp.setHeader("Cache-Control","no-store");User u=sessionUser(req,resp);if(u==null)return;
         try(Connection c=DBContext.getConnection()){
-            ActivityManagementService s=new ActivityManagementService(c,u);String path=req.getServletPath();if(!routeAllowed(path,s)){resp.sendError(403);return;}
+            ActivityManagementService s=new ActivityManagementService(c,u);String path=req.getServletPath();if(!routeAllowed(path,s)){accessDenied(req,resp);return;}
             if(path.equals("/flow5/file")){
                 int id=n(req,"id");boolean invoice="invoice".equals(str(req,"kind"));Map<String,Object> f=invoice?s.invoiceFile(id):s.getPhoto(id);String key=ActivityManagementService.s(f,"storage_key");byte[] data;
                 if(!key.isEmpty()) data=GoogleDriveSyncStorage.get(key);
@@ -94,7 +99,7 @@ public final class ActivityManagementController extends HttpServlet {
         Object csrf=req.getSession().getAttribute("flow5Csrf");try{if(csrf==null||!csrf.equals(req.getParameter("csrf"))){resp.sendError(403,"Biểu mẫu hết hạn.");return;}}catch(IllegalStateException e){resp.sendError(413,"Tệp hoặc biểu mẫu quá lớn.");return;}
         String path=req.getServletPath();String redirect=req.getContextPath()+path;int pid=0,aid=0;String pendingCloudObject=null;
         try(Connection c=DBContext.getConnection()){
-            ActivityManagementService s=new ActivityManagementService(c,u);if(!routeAllowed(path,s)||path.equals("/flow5/file")){resp.sendError(403);return;}
+            ActivityManagementService s=new ActivityManagementService(c,u);if(!routeAllowed(path,s)||path.equals("/flow5/file")){accessDenied(req,resp);return;}
             String action=str(req,"action");pid=n(req,"plan");aid=n(req,"activity");String m=monthText(month(req));redirect+="?month="+m+(pid>0?"&plan="+pid:"")+(aid>0?"&activity="+aid:"");
             c.setAutoCommit(false);
             try{
