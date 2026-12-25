@@ -12,6 +12,7 @@ import java.util.Map;
 import java.util.UUID;
 import model.User;
 import service.StaffScheduleService;
+import service.SecurityAuditService;
 
 /**
  * Controller cho Manager quản lý:
@@ -157,6 +158,7 @@ public class ManagerStaffController extends HttpServlet {
             return null;
         }
         if (!"MANAGER".equalsIgnoreCase(user.getRoleName()) || !"ACTIVE".equalsIgnoreCase(user.getStatus())) {
+            SecurityAuditService.denied(request, user);
             response.sendError(HttpServletResponse.SC_FORBIDDEN, "Chỉ Manager đang hoạt động được quản lý nhân sự và ca trực.");
             return null;
         }

@@ -32,6 +32,13 @@
                                 <span>Cấu hình phòng &amp; giường</span>
                             </a>
                         </li>
+                        <li>
+                            <a href="${pageContext.request.contextPath}/admin/security-audit"
+                               class="dscc-sidebar-link ${param.activeMenu == 'admin-security-audit' ? 'active' : ''}">
+                                <i class="bi bi-shield-check"></i>
+                                <span>Security &amp; Audit</span>
+                            </a>
+                        </li>
                     </ul>
                 </c:when>
 

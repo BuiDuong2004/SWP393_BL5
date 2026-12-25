@@ -17,16 +17,20 @@ import java.util.HashSet;
 import java.util.Collections;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.BiConsumer;
 import model.User;
+import service.SecurityAuditService;
 
 /** Server-side role guard for every role-specific URL namespace. */
 @WebFilter(urlPatterns = {"/admin/*", "/manager/*", "/doctor/*", "/care/*", "/staff/*"})
 public class RoleAccessFilter implements Filter {
+    private final BiConsumer<HttpServletRequest, User> deniedRecorder;
     private static final Map<String, Set<String>> ACCESS = new HashMap<>();
     static {
         ACCESS.put("/admin/users", roles("ADMIN"));
         ACCESS.put("/admin/users/add", roles("ADMIN"));
         ACCESS.put("/admin/facility", roles("ADMIN"));
+        ACCESS.put("/admin/security-audit", roles("ADMIN"));
         // Controller further restricts this route to Admin or the document's owner.
         ACCESS.put("/admin/user-document", roles("ADMIN", "MANAGER", "DOCTOR", "NURSE", "CAREGIVER", "FAMILY"));
         ACCESS.put("/manager/staff-document", roles("MANAGER"));
@@ -72,6 +76,12 @@ public class RoleAccessFilter implements Filter {
         return Collections.unmodifiableSet(new HashSet<>(Arrays.asList(roleNames)));
     }
 
+    public RoleAccessFilter() { this(SecurityAuditService::denied); }
+
+    public RoleAccessFilter(BiConsumer<HttpServletRequest, User> deniedRecorder) {
+        this.deniedRecorder = deniedRecorder == null ? SecurityAuditService::denied : deniedRecorder;
+    }
+
     @Override public void init(FilterConfig config) { }
     @Override public void destroy() { }
 
@@ -84,11 +94,13 @@ public class RoleAccessFilter implements Filter {
         HttpSession session = req.getSession(false);
         User user = session == null ? null : (User) session.getAttribute("currentUser");
         if (user == null) {
+            deniedRecorder.accept(req, null);
             res.sendRedirect(res.encodeRedirectURL(req.getContextPath() + "/login"));
             return;
         }
         Set<String> allowed = ACCESS.get(uri);
         if (allowed == null || !allowed.contains(user.getRoleName())) {
+            deniedRecorder.accept(req, user);
             res.setStatus(HttpServletResponse.SC_FORBIDDEN);
             req.setAttribute("deniedPath", uri);
             req.setAttribute("deniedRole", user.getRoleName());

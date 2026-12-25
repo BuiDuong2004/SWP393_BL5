@@ -9,6 +9,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.util.Map;
 import model.User;
+import service.SecurityAuditService;
 
 @WebServlet(name = "HomeController", urlPatterns = {"/home"})
 public class HomeController extends HttpServlet {
@@ -31,6 +32,7 @@ public class HomeController extends HttpServlet {
         String role = user.getRoleName();
         String destination = role == null ? null : WORKSPACES.get(role);
         if (destination == null) {
+            SecurityAuditService.denied(request, user);
             request.getSession().removeAttribute("currentUser");
             response.sendError(HttpServletResponse.SC_FORBIDDEN, "Tài khoản chưa có vai trò hợp lệ.");
             return;

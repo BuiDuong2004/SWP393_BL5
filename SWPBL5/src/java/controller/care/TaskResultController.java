@@ -15,6 +15,7 @@ import common.Filters;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import service.SecurityAuditService;
 
 @WebServlet("/care/task-result")
 public class TaskResultController extends HttpServlet {
@@ -83,6 +84,8 @@ public class TaskResultController extends HttpServlet {
             int n = staffId == null ? 0 : TaskDAO.recordResult(taskId, staffId, status,
                     condition == null || condition.trim().isEmpty() ? null : condition.trim(),
                     note.isEmpty() ? null : note);
+            if (n > 0) SecurityAuditService.event(request, user, "RECORD_CARE_TASK_RESULT", "CARE_TASK", String.valueOf(taskId),
+                    "result=" + status);
             response.sendRedirect(ctx + "?r=" + (n > 0 ? "saved" : "locked"));
         } catch (Exception e) {
             throw new ServletException(e);

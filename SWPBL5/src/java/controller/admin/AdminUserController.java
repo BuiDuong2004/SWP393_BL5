@@ -24,6 +24,8 @@ import common.PasswordUtil;
 import model.User;
 import model.UserDocument;
 import service.AuthService;
+import service.SecurityAuditService;
+import common.SessionRegistry;
 
 @WebServlet(name = "AdminUserController", urlPatterns = {"/admin/users", "/admin/users/add"})
 @MultipartConfig(fileSizeThreshold = 1024 * 1024, maxFileSize = 10 * 1024 * 1024, maxRequestSize = 36 * 1024 * 1024)
@@ -60,6 +62,14 @@ public class AdminUserController extends HttpServlet {
             request.getRequestDispatcher("/WEB-INF/views/admin/user-add.jsp").forward(request, response);
             return;
         }
+
+        String adminToken = (String) session.getAttribute("adminUserActionToken");
+        if (adminToken == null) {
+            adminToken = UUID.randomUUID().toString();
+            session.setAttribute("adminUserActionToken", adminToken);
+        }
+        request.setAttribute("adminUserActionToken", adminToken);
+        request.setAttribute("message", request.getParameter("msg"));
 
         int pageSize = 10;
         int totalUsers = authService.countUsers();
@@ -100,23 +110,73 @@ public class AdminUserController extends HttpServlet {
             return;
         }
 
+        String expectedToken = (String) session.getAttribute("adminUserActionToken");
+        if (expectedToken == null || !expectedToken.equals(request.getParameter("csrfToken"))) {
+            response.sendError(HttpServletResponse.SC_FORBIDDEN, "Biểu mẫu đã hết hạn. Hãy tải lại trang.");
+            return;
+        }
+
         boolean updated = false;
+        int userId = 0;
+        int requestedRoleId = 0;
+        String action = request.getParameter("action");
+        String previousStatus = null;
+        Integer previousRoleId = null;
         try {
-            int userId = Integer.parseInt(request.getParameter("userId"));
-            String action = request.getParameter("action");
+            userId = Integer.parseInt(request.getParameter("userId"));
+            try { previousStatus = authService.getAccountStatusForAudit(userId); }
+            catch (SQLException | ClassNotFoundException auditLookupError) { getServletContext().log("Cannot read prior account status for audit", auditLookupError); }
+            try { previousRoleId = authService.getAccountRoleIdForAudit(userId); }
+            catch (SQLException | ClassNotFoundException auditLookupError) { getServletContext().log("Cannot read prior account role for audit", auditLookupError); }
             if ("activate".equals(action)) {
-                updated = authService.updateAccountStatus(userId, "ACTIVE");
+                updated = authService.activatePendingAccount(userId);
             } else if ("lock".equals(action)) {
-                updated = authService.updateAccountStatus(userId, "LOCKED");
+                String reason = request.getParameter("reason");
+                reason = reason == null ? "" : reason.trim();
+                if (reason.length() > 500) reason = reason.substring(0, 500);
+                updated = authService.manageAccountStatus(userId, "LOCKED");
+                if (updated) {
+                    int revoked = SessionRegistry.invalidateAll(userId);
+                    String details = (reason.isEmpty() ? "" : "reason=" + reason + "; ") + "revoked_sessions=" + revoked;
+                    SecurityAuditService.event(request, currentUser, "LOCK_ACCOUNT", "USER", String.valueOf(userId), details);
+                } else {
+                    SecurityAuditService.eventWithStatus(request, currentUser, "LOCK_ACCOUNT", "USER", String.valueOf(userId), "FAILED", "target_missing_or_not_active_or_protected_admin");
+                }
+            } else if ("unlock".equals(action)) {
+                updated = authService.manageAccountStatus(userId, "ACTIVE");
+                SecurityAuditService.eventWithStatus(request, currentUser, "UNLOCK_ACCOUNT", "USER", String.valueOf(userId), updated ? "SUCCESS" : "FAILED", updated ? "Account unlocked" : "target_missing_or_not_locked_or_protected_admin");
+            } else if ("forceLogout".equals(action)) {
+                if (authService.isManageableAccount(userId)) {
+                    int revoked = SessionRegistry.invalidateAll(userId);
+                    updated = true;
+                    SecurityAuditService.event(request, currentUser, "FORCE_LOGOUT", "USER", String.valueOf(userId), "revoked_sessions=" + revoked);
+                } else {
+                    SecurityAuditService.eventWithStatus(request, currentUser, "FORCE_LOGOUT", "USER", String.valueOf(userId), "FAILED", "target_missing_or_protected_admin");
+                }
             } else if ("role".equals(action)) {
-                int roleId = Integer.parseInt(request.getParameter("roleId"));
-                updated = authService.updateAccountRole(userId, roleId);
+                requestedRoleId = Integer.parseInt(request.getParameter("roleId"));
+                updated = authService.updateAccountRole(userId, requestedRoleId);
             }
+        } catch (SQLException | ClassNotFoundException ex) {
+            getServletContext().log("Admin account action failed", ex);
+            if ("lock".equals(action)) SecurityAuditService.eventWithStatus(request, currentUser, "LOCK_ACCOUNT", "USER", String.valueOf(userId), "FAILED", "database_error");
+            else if ("unlock".equals(action)) SecurityAuditService.eventWithStatus(request, currentUser, "UNLOCK_ACCOUNT", "USER", String.valueOf(userId), "FAILED", "database_error");
+            else if ("forceLogout".equals(action)) SecurityAuditService.eventWithStatus(request, currentUser, "FORCE_LOGOUT", "USER", String.valueOf(userId), "FAILED", "database_error");
         } catch (NumberFormatException ignored) {
             // Dữ liệu biểu mẫu không hợp lệ: không cập nhật và hiển thị thông báo chung.
         }
 
-        String message = updated ? "updated" : "unchanged";
+        if (updated && !"lock".equals(action) && !"unlock".equals(action) && !"forceLogout".equals(action)) {
+            String auditAction = "lock".equals(action) ? "LOCK_USER"
+                    : "role".equals(action) ? "CHANGE_ROLE"
+                    : "PENDING".equalsIgnoreCase(previousStatus) && previousRoleId != null && previousRoleId >= 2 && previousRoleId <= 5
+                            ? "APPROVE_STAFF"
+                            : "PENDING".equalsIgnoreCase(previousStatus) ? "ACTIVATE_USER" : "UNLOCK_USER";
+            String details = "role".equals(action) ? "new_role_id=" + requestedRoleId : null;
+            SecurityAuditService.event(request, currentUser, auditAction, "USER", String.valueOf(userId), details);
+        }
+
+        String message = updated ? ("lock".equals(action) ? "locked" : "unlock".equals(action) ? "unlocked" : "forceLogout".equals(action) ? "loggedout" : "updated") : "unchanged";
         response.sendRedirect(response.encodeRedirectURL(request.getContextPath() + "/admin/users?msg=" + message));
     }
 
@@ -147,7 +207,9 @@ public class AdminUserController extends HttpServlet {
                     documents.add(UserDocumentStorage.save(part, "CERTIFICATE"));
                 }
             }
-            authService.createStaffAccount(newUser, documents);
+            int newUserId = authService.createStaffAccount(newUser, documents);
+            SecurityAuditService.event(request, (User) session.getAttribute("currentUser"), "CREATE_USER",
+                    "USER", String.valueOf(newUserId), "role_id=" + newUser.getRoleId());
             session.setAttribute("newStaffCredentials", new String[]{newUser.getEmail(), password});
             response.sendRedirect(response.encodeRedirectURL(request.getContextPath() + "/admin/users/add?created=1"));
         } catch (Exception ex) {

@@ -13,6 +13,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import model.User;
+import service.SecurityAuditService;
 
 /** Shared authentication, role-guard, and local MySQL date/time reader helpers. */
 public final class AuthGuard {
@@ -57,6 +58,7 @@ public final class AuthGuard {
         HttpSession session = request.getSession(false);
         User user = session == null ? null : (User) session.getAttribute("currentUser");
         if (user == null) {
+            SecurityAuditService.denied(request, null);
             response.sendRedirect(response.encodeRedirectURL(request.getContextPath() + "/login"));
             return null;
         }
@@ -67,6 +69,7 @@ public final class AuthGuard {
                     return user;
                 }
             }
+            SecurityAuditService.denied(request, user);
             response.setStatus(HttpServletResponse.SC_FORBIDDEN);
             request.setAttribute("deniedPath", request.getRequestURI().substring(request.getContextPath().length()));
             request.setAttribute("deniedRole", role);

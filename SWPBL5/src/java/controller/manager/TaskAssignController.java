@@ -18,6 +18,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeSet;
 import model.User;
+import service.SecurityAuditService;
 
 @WebServlet("/manager/task-assign")
 public class TaskAssignController extends HttpServlet {
@@ -81,6 +82,7 @@ public class TaskAssignController extends HttpServlet {
         try {
             Integer creatorId = StaffDAO.staffIdOfUser(user.getUserId());
             if (creatorId == null) {
+                SecurityAuditService.denied(request, user);
                 response.sendError(HttpServletResponse.SC_FORBIDDEN);
                 return;
             }
@@ -151,7 +153,6 @@ public class TaskAssignController extends HttpServlet {
             throw new ServletException(e);
         }
     }
-
     private static String trim(String s) {
         return s == null ? "" : s.trim();
     }

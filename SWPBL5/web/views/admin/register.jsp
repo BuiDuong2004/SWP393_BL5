@@ -9,8 +9,21 @@
 </jsp:include>
 
 <div class="container">
-    <div class="row justify-content-center">
-        <div class="col-11 col-md-8 col-lg-6">
+    <div class="row align-items-center justify-content-center g-4 py-4">
+        <div class="col-11 col-md-8 col-lg-5">
+            <aside class="dscc-auth-contact h-100">
+                <div class="auth-contact-orb"><i class="bi bi-people-fill"></i></div>
+                <span class="auth-contact-eyebrow">KẾT NỐI CÙNG DSCC</span>
+                <h2 class="fw-bold mt-2">Đồng hành cùng<br>người thân yêu.</h2>
+                <p class="text-white-50">Tạo tài khoản Family để theo dõi và kết nối với trung tâm chăm sóc.</p>
+                <div class="auth-contact-info">
+                    <div><span class="auth-contact-icon"><i class="bi bi-chat-dots-fill"></i></span><span><small>Zalo / Điện thoại</small><strong>0972 757 184</strong></span></div>
+                    <div><span class="auth-contact-icon"><i class="bi bi-envelope-fill"></i></span><span><small>Email Admin</small><strong>duongbdh2004vk@gmail.com</strong></span></div>
+                </div>
+                <div class="auth-contact-note"><i class="bi bi-info-circle me-2"></i>Tài khoản Family được Admin duyệt trước khi sử dụng.</div>
+            </aside>
+        </div>
+        <div class="col-11 col-md-8 col-lg-7">
             <div class="dscc-auth-card">
                 <div class="dscc-auth-banner">
                     <div class="dscc-auth-logo">

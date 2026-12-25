@@ -13,6 +13,9 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.*;
 import java.io.IOException;
+import model.User;
+import service.SecurityAuditService;
+import common.SessionRegistry;
 
 @WebServlet(name = "LogoutController", urlPatterns = {"/logout"})
 public class LogoutController extends HttpServlet {
@@ -32,6 +35,12 @@ public class LogoutController extends HttpServlet {
             throws IOException {
         HttpSession session = request.getSession(false);
         if (session != null) {
+            Object value = session.getAttribute("currentUser");
+            if (value instanceof User) {
+                User user = (User) value;
+                SessionRegistry.unregister(user.getUserId(), session);
+                SecurityAuditService.event(request, user, "LOGOUT", "SESSION", null, null);
+            }
             session.invalidate(); // Xóa sạch session
         }
         response.sendRedirect(response.encodeRedirectURL(request.getContextPath() + "/login?logout=1"));

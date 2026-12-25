@@ -15,6 +15,7 @@ import java.sql.*;
 import java.time.*;
 import java.util.*;
 import static service.ActivityManagementService.*;
+import service.SecurityAuditService;
 
 @WebServlet(name="ActivityManagementController",urlPatterns={"/manager/activities","/care/activities","/doctor/activities","/care/family-activities","/manager/incidents","/doctor/incidents","/care/incidents","/flow5/notifications","/flow5/file"})
 @MultipartConfig(maxFileSize=5242880,maxRequestSize=6291456,fileSizeThreshold=262144)
@@ -27,9 +28,10 @@ public final class ActivityManagementController extends HttpServlet {
         switch(path){case "/manager/activities":case "/manager/incidents":return s.is("MANAGER");case "/care/activities":return s.is("CAREGIVER");case "/doctor/activities":case "/doctor/incidents":return s.is("DOCTOR");case "/care/family-activities":return s.is("FAMILY");case "/care/incidents":return s.is("FAMILY","NURSE","CAREGIVER");case "/flow5/file":case "/flow5/notifications":return s.is("MANAGER","CAREGIVER","DOCTOR","NURSE","FAMILY");default:return false;}
     }
     private User sessionUser(HttpServletRequest req,HttpServletResponse resp)throws IOException{
-        HttpSession ses=req.getSession(false);User u=ses==null?null:(User)ses.getAttribute("currentUser");if(u==null){resp.sendRedirect(req.getContextPath()+"/login");return null;}return u;
+        HttpSession ses=req.getSession(false);User u=ses==null?null:(User)ses.getAttribute("currentUser");if(u==null){SecurityAuditService.denied(req,null);resp.sendRedirect(req.getContextPath()+"/login");return null;}return u;
     }
     private void accessDenied(HttpServletRequest req,HttpServletResponse resp)throws ServletException,IOException{
+        SecurityAuditService.denied(req, (User) (req.getSession(false) == null ? null : req.getSession(false).getAttribute("currentUser")));
         resp.setStatus(HttpServletResponse.SC_FORBIDDEN);req.setAttribute("deniedPath",req.getServletPath());
         HttpSession ses=req.getSession(false);User u=ses==null?null:(User)ses.getAttribute("currentUser");
         if(u!=null)req.setAttribute("deniedRole",u.getRoleName());req.getRequestDispatcher("/views/common/access-denied.jsp").forward(req,resp);
@@ -91,7 +93,7 @@ public final class ActivityManagementController extends HttpServlet {
             if(s.is("MANAGER")&&mode.equals("review"))menu="manager-f5-review";
             if(s.is("CAREGIVER")&&mode.equals("assigned"))menu="caregiver-f5-assigned";
             render(req,resp,"plan","Chi tiết kế hoạch tháng",menu);
-        }catch(SecurityException e){resp.sendError(403,"Không có quyền truy cập.");}catch(IllegalArgumentException|java.time.DateTimeException e){resp.sendError(400,e.getMessage());}catch(SQLException|ClassNotFoundException e){getServletContext().log("Flow 5 GET failed",e);resp.sendError(500,"Không truy cập được dữ liệu Luồng 5. Kiểm tra PostgreSQL và migration.");}
+        }catch(SecurityException e){accessDenied(req,resp);}catch(IllegalArgumentException|java.time.DateTimeException e){resp.sendError(400,e.getMessage());}catch(SQLException|ClassNotFoundException e){getServletContext().log("Flow 5 GET failed",e);resp.sendError(500,"Không truy cập được dữ liệu Luồng 5. Kiểm tra PostgreSQL và migration.");}
     }
     private void flash(HttpServletRequest r,String msg){r.getSession().setAttribute("flow5Flash",msg);}
     @Override protected void doPost(HttpServletRequest req,HttpServletResponse resp)throws IOException,ServletException{
@@ -130,8 +132,8 @@ public final class ActivityManagementController extends HttpServlet {
                     default:throw new IllegalArgumentException("Thao tác không hợp lệ.");
                 }
                 c.commit();pendingCloudObject=null;flash(req,"Đã lưu thành công.");
-            }catch(Exception e){c.rollback();if(pendingCloudObject!=null)try{GoogleDriveSyncStorage.delete(pendingCloudObject);}catch(IOException ignored){}if(e instanceof SecurityException){resp.sendError(403,"Không có quyền thực hiện thao tác.");return;}if(e instanceof IllegalArgumentException||e instanceof java.time.DateTimeException)flash(req,"Không lưu: "+e.getMessage());else if(e instanceof SQLException&&"23505".equals(((SQLException)e).getSQLState()))flash(req,"Không lưu: dữ liệu trùng (tháng, hóa đơn hoặc đăng ký).");else{getServletContext().log("Flow5 mutation failed",e);flash(req,"Không lưu được. Kiểm tra dữ liệu, tệp và migration.");}}
-        }catch(SecurityException e){resp.sendError(403,"Không có quyền truy cập.");return;}catch(IllegalArgumentException|java.time.DateTimeException e){flash(req,"Không lưu: "+e.getMessage());}catch(SQLException|ClassNotFoundException e){getServletContext().log("Flow5 POST failed",e);resp.sendError(500,"Không kết nối được database.");return;}
+            }catch(Exception e){c.rollback();if(pendingCloudObject!=null)try{GoogleDriveSyncStorage.delete(pendingCloudObject);}catch(IOException ignored){}if(e instanceof SecurityException){accessDenied(req,resp);return;}if(e instanceof IllegalArgumentException||e instanceof java.time.DateTimeException)flash(req,"Không lưu: "+e.getMessage());else if(e instanceof SQLException&&"23505".equals(((SQLException)e).getSQLState()))flash(req,"Không lưu: dữ liệu trùng (tháng, hóa đơn hoặc đăng ký).");else{getServletContext().log("Flow5 mutation failed",e);flash(req,"Không lưu được. Kiểm tra dữ liệu, tệp và migration.");}}
+        }catch(SecurityException e){accessDenied(req,resp);return;}catch(IllegalArgumentException|java.time.DateTimeException e){flash(req,"Không lưu: "+e.getMessage());}catch(SQLException|ClassNotFoundException e){getServletContext().log("Flow5 POST failed",e);resp.sendError(500,"Không kết nối được database.");return;}
         resp.sendRedirect(resp.encodeRedirectURL(redirect));
     }
 }
