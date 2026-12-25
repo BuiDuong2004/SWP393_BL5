@@ -19,6 +19,7 @@ import service.AdmissionFamilyService;
 @WebServlet(name = "FamilyPortalController", urlPatterns = {"/care/family-portal"})
 public class FamilyPortalController extends HttpServlet {
 
+    private static final String CSRF_TOKEN_ATTR = "familyPortalToken";
     private final AdmissionFamilyService service = new AdmissionFamilyService();
 
     @Override
@@ -28,6 +29,7 @@ public class FamilyPortalController extends HttpServlet {
         if (currentUser == null) {
             return;
         }
+        AuthGuard.ensureCsrfToken(request, CSRF_TOKEN_ATTR);
 
         try {
             List<Patient> linkedPatients = service.getLinkedPatientsForFamily(currentUser.getUserId());
@@ -60,6 +62,9 @@ public class FamilyPortalController extends HttpServlet {
             return;
         }
         request.setCharacterEncoding("UTF-8");
+        if (!AuthGuard.verifyCsrfToken(request, response, CSRF_TOKEN_ATTR)) {
+            return;
+        }
         String action = request.getParameter("action");
         String patientIdParam = request.getParameter("patientId");
 

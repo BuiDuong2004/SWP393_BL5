@@ -42,12 +42,7 @@
             </div>
         </div>
 
-        <c:if test="${not empty error}">
-            <div class="alert alert-danger d-flex align-items-center mb-4" role="alert">
-                <i class="bi bi-exclamation-triangle-fill me-2 fs-5"></i>
-                <div><c:out value="${error}" /></div>
-            </div>
-        </c:if>
+        <jsp:include page="/views/common/error-alerts.jsp" />
 
         <div class="row g-4 align-items-start">
             <div class="col-xl-8 col-lg-7">
@@ -55,6 +50,7 @@
                     <div class="p-4">
                         <form action="${pageContext.request.contextPath}/care/admission-request" method="post"
                               enctype="multipart/form-data" id="admissionRequestForm">
+                            <input type="hidden" name="csrfToken" value="${csrfToken}">
                             <input type="hidden" name="requestType" value="ADMISSION">
 
                             <div class="dscc-form-section mb-4">
@@ -197,9 +193,16 @@
                                     </div>
 
                                     <div class="col-md-6">
-                                        <label for="medicalFile" class="form-label fw-semibold">
-                                            Upload hồ sơ bệnh án đính kèm (File .docx)
-                                        </label>
+                                        <div class="d-flex justify-content-between align-items-center flex-wrap gap-1 mb-2">
+                                            <label for="medicalFile" class="form-label fw-semibold mb-0">
+                                                Upload hồ sơ bệnh án đính kèm (.docx)
+                                            </label>
+                                            <a href="${pageContext.request.contextPath}/assets/templates/Mau_03_Ho_So_Kham_Benh.docx"
+                                               download="Mau_Benh_An.docx"
+                                               class="small fw-semibold text-primary text-decoration-none">
+                                                <i class="bi bi-download me-1"></i>Mẫu bệnh án
+                                            </a>
+                                        </div>
                                         <input type="file" name="medicalFile" id="medicalFile" class="form-control dscc-docx-autofill"
                                                data-check-url="${pageContext.request.contextPath}/care/check-exam-file"
                                                accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document">

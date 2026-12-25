@@ -18,6 +18,7 @@ import service.AdmissionFamilyService;
 @WebServlet(name = "AdmissionDecisionController", urlPatterns = {"/manager/admission"})
 public class AdmissionDecisionController extends HttpServlet {
 
+    private static final String CSRF_TOKEN_ATTR = "admissionDecisionToken";
     private final AdmissionFamilyService service = new AdmissionFamilyService();
 
     @Override
@@ -27,6 +28,7 @@ public class AdmissionDecisionController extends HttpServlet {
         if (currentUser == null) {
             return;
         }
+        AuthGuard.ensureCsrfToken(request, CSRF_TOKEN_ATTR);
 
         String filterStatus = request.getParameter("filterStatus");
         request.setAttribute("filterStatus", filterStatus);
@@ -50,6 +52,9 @@ public class AdmissionDecisionController extends HttpServlet {
             return;
         }
         request.setCharacterEncoding("UTF-8");
+        if (!AuthGuard.verifyCsrfToken(request, response, CSRF_TOKEN_ATTR)) {
+            return;
+        }
 
         try {
             int requestId = Integer.parseInt(request.getParameter("requestId"));
@@ -59,16 +64,8 @@ public class AdmissionDecisionController extends HttpServlet {
                 int newPatientId = service.approveAdmission(
                         requestId,
                         currentUser.getUserId(),
-                        request.getParameter("cognitiveLevel"),
-                        request.getParameter("mmseScore"),
-                        request.getParameter("mobilityLevel"),
-                        request.getParameter("selfCareLevel"),
-                        request.getParameter("wanderingRisk"),
-                        request.getParameter("fallRisk"),
                         request.getParameter("relationship"),
-                        parseOptionalInt(request.getParameter("bedId")),
-                        parseOptionalInt(request.getParameter("doctorStaffId")),
-                        parseOptionalInt(request.getParameter("caregiverStaffId")),
+                        AuthGuard.parseOptionalInt(request.getParameter("bedId")),
                         request.getParameter("capacityNote"),
                         request.getParameter("responseMessage")
                 );
@@ -92,17 +89,6 @@ public class AdmissionDecisionController extends HttpServlet {
         } catch (SQLException | ClassNotFoundException e) {
             getServletContext().log("Process admission decision failed", e);
             response.sendRedirect(response.encodeRedirectURL(request.getContextPath() + "/manager/admission?msg=dberr"));
-        }
-    }
-
-    private static Integer parseOptionalInt(String raw) {
-        if (raw == null || raw.trim().isEmpty()) {
-            return null;
-        }
-        try {
-            return Integer.parseInt(raw.trim());
-        } catch (NumberFormatException e) {
-            return null;
         }
     }
 }

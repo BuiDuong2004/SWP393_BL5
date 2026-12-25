@@ -42,18 +42,14 @@
             </div>
         </div>
 
-        <c:if test="${not empty error}">
-            <div class="alert alert-danger d-flex align-items-center mb-4" role="alert">
-                <i class="bi bi-exclamation-triangle-fill me-2 fs-5"></i>
-                <div><c:out value="${error}" /></div>
-            </div>
-        </c:if>
+        <jsp:include page="/views/common/error-alerts.jsp" />
 
         <div class="row g-4 align-items-start">
             <div class="col-xl-8 col-lg-7">
                 <div class="card-medical shadow-sm">
                     <div class="p-4">
                         <form action="${pageContext.request.contextPath}/care/care-request" method="post" id="careRequestForm">
+                            <input type="hidden" name="csrfToken" value="${csrfToken}">
                             <div class="dscc-form-section mb-4">
                                 <div class="d-flex align-items-center gap-2 fw-semibold text-primary mb-3">
                                     <span class="dscc-step-num">1</span>

@@ -21,6 +21,9 @@ public class ExamFileCheckController extends HttpServlet {
         if (AuthGuard.requireRole(request, response, "FAMILY") == null) {
             return;
         }
+        if (!AuthGuard.verifyCsrfToken(request, response, FamilyRequestController.CSRF_TOKEN_ATTR)) {
+            return;
+        }
         response.setContentType("application/json;charset=UTF-8");
         String json;
         try {

@@ -23,7 +23,6 @@ import model.Notification;
 import model.OptionItem;
 import model.Patient;
 import model.PatientFamily;
-import dao.ExamFormDAO;
 
 public class AdmissionFamilyService {
 
@@ -32,14 +31,6 @@ public class AdmissionFamilyService {
     private static final Set<String> VALID_GENDERS = new HashSet<>(Arrays.asList("M", "F", "O"));
     private static final Set<String> VALID_QUEUE_STATUSES = new HashSet<>(
             Arrays.asList("RECEIVED", "ASSESSING", "IN_PROGRESS", "RESOLVED", "CLOSED"));
-    private static final Set<String> VALID_COGNITIVE = new HashSet<>(
-            Arrays.asList("MILD", "MODERATE", "SEVERE"));
-    private static final Set<String> VALID_MOBILITY = new HashSet<>(
-            Arrays.asList("INDEPENDENT", "ASSISTED", "WHEELCHAIR", "BEDRIDDEN"));
-    private static final Set<String> VALID_SELF_CARE = new HashSet<>(
-            Arrays.asList("INDEPENDENT", "PARTIAL", "FULL_ASSISTANCE"));
-    private static final Set<String> VALID_RISK = new HashSet<>(
-            Arrays.asList("LOW", "MEDIUM", "HIGH"));
     private static final Set<String> VALID_ADMISSION_STATUS = new HashSet<>(
             Arrays.asList("ADMITTED", "DISCHARGED", "DECEASED"));
     private static final Set<String> VALID_NOTIFY_LEVEL = new HashSet<>(
@@ -58,6 +49,21 @@ public class AdmissionFamilyService {
     private final PatientDAO patientDAO = new PatientDAO();
     private final CapacityDAO capacityDAO = new CapacityDAO();
     private final BedReservationDAO bedReservationDAO = new BedReservationDAO();
+
+    private static final Object[] ID_CARD_LOCKS = createLockStripes(64);
+
+    private static Object[] createLockStripes(int count) {
+        Object[] locks = new Object[count];
+        for (int i = 0; i < count; i++) {
+            locks[i] = new Object();
+        }
+        return locks;
+    }
+
+    private static Object idCardLock(String idCardNo) {
+        String clean = idCardNo == null ? "" : idCardNo.replaceAll("\\s+", "");
+        return ID_CARD_LOCKS[Math.floorMod(clean.hashCode(), ID_CARD_LOCKS.length)];
+    }
     private final NotificationDAO notificationDAO = new NotificationDAO();
     private final ExamFormDAO examDAO = new ExamFormDAO();
 
@@ -79,48 +85,28 @@ public class AdmissionFamilyService {
                                    String roomPreference, String title, String content, Part pdfPart)
             throws SQLException, ClassNotFoundException, IOException {
         if (!VALID_REQUEST_TYPES.contains(requestType)) {
-
             throw new IllegalArgumentException("Loại yêu cầu không hợp lệ.");
         }
-        String cleanTitle = requireTextWithMax(title, "Vui lòng nhập tiêu đề yêu cầu.", 200, "Tiêu đề yêu cầu tối đa 200 ký tự.");
-        String cleanContent = requireText(content, "Vui lòng nhập nội dung chi tiết.");
 
         FamilyRequest req = new FamilyRequest();
-        req.setRequestType(requestType);
-        req.setFamilyUserId(familyUserId);
-        req.setTitle(cleanTitle);
-        req.setContent(cleanContent);
-
-        Map<String, String> exam = null; // dữ liệu Mẫu 03 đọc từ file Word
+        MedicalFileStorage.ValidatedDocx uploadedDocx = populateAndReadDocx(
+                req, familyUserId, requestType, patientId, patientName, patientDobStr, patientGender,
+                idCardNo, address, desiredAdmitDateStr, stayType, expectedDepartureDateStr,
+                roomPreference, title, content, pdfPart);
+        int newId;
         if ("ADMISSION".equals(requestType)) {
-            req.setPatientName(requireTextWithMax(patientName, "Vui lòng nhập họ tên người cần tiếp nhận.", 100, "Họ tên bệnh nhân tối đa 100 ký tự."));
-            req.setPatientDob(parseBirthDate(patientDobStr, "Vui lòng chọn ngày sinh hợp lệ (năm 4 chữ số, không vượt quá hôm nay)."));
-            if (!VALID_GENDERS.contains(patientGender)) {
-                throw new IllegalArgumentException("Vui lòng chọn giới tính hợp lệ.");
+            synchronized (idCardLock(req.getIdCardNo())) {
+                newId = bedReservationDAO.createWithReservation(req, requestDAO);
             }
-            req.setPatientGender(patientGender);
-            String cleanIdCard = validateIdCard(idCardNo);
-            String cleanAddress = validateAddress(address);
-            Date admitDate = parseRequiredFutureOrCurrentDate(desiredAdmitDateStr,
-                    "Vui lòng chọn ngày dự kiến vào viện hợp lệ (từ hôm nay đến năm 2099).");
-            req.setDesiredAdmitDate(admitDate);
-            req.setContent(buildStayContent(stayType, admitDate, expectedDepartureDateStr,
-                    roomPreference, cleanIdCard, cleanAddress, cleanContent));
-            req.setPatientId(null);
-            exam = MedicalFileStorage.validateDocxPart(pdfPart); // null nếu không có file
         } else {
-            req.setPatientId(validateCareRequestPatient(familyUserId, requestType, patientId));
+            newId = requestDAO.insert(req);
         }
-        int newId = "ADMISSION".equals(requestType)
-                ? bedReservationDAO.createWithReservation(req, requestDAO)
-                : requestDAO.insert(req);
-        if ("ADMISSION".equals(requestType) && pdfPart != null && pdfPart.getSize() > 0 && newId > 0) {
+        if ("ADMISSION".equals(requestType) && uploadedDocx != null && newId > 0) {
             try {
-                MedicalFileStorage.saveDocx(newId, pdfPart);
-                if (exam != null) {
-                    examDAO.save(newId, MedicalFileStorage.getOriginalFilename(newId), exam);
-                }
+                MedicalFileStorage.saveDocxBytes(newId, uploadedDocx);
+                examDAO.save(newId, uploadedDocx.getOriginalFilename(), uploadedDocx.getParsedFields());
             } catch (IOException | SQLException | ClassNotFoundException ex) {
+                MedicalFileStorage.restoreDocx(newId, null);
                 try {
                     requestDAO.cancelByFamily(newId, familyUserId);
                 } catch (SQLException | ClassNotFoundException cleanupError) {
@@ -149,47 +135,73 @@ public class AdmissionFamilyService {
         if ("ADMISSION".equals(existing.getRequestType())) {
             effectiveType = "ADMISSION";
         }
-        String cleanTitle = requireTextWithMax(title, "Vui lòng nhập tiêu đề yêu cầu.", 200, "Tiêu đề yêu cầu tối đa 200 ký tự.");
-        String cleanContent = requireText(content, "Vui lòng nhập nội dung chi tiết.");
 
         FamilyRequest updated = new FamilyRequest();
         updated.setId(requestId);
-        updated.setFamilyUserId(familyUserId);
-        updated.setRequestType(effectiveType);
-        updated.setTitle(cleanTitle);
-        updated.setContent(cleanContent);
-
-        Map<String, String> exam = null; // dữ liệu Mẫu 03 đọc từ file Word (null nếu không chọn file mới)
+        MedicalFileStorage.ValidatedDocx uploadedDocx = populateAndReadDocx(
+                updated, familyUserId, effectiveType, patientId, patientName, patientDobStr, patientGender,
+                idCardNo, address, desiredAdmitDateStr, stayType, expectedDepartureDateStr,
+                roomPreference, title, content, pdfPart);
         if ("ADMISSION".equals(effectiveType)) {
-            updated.setPatientName(requireTextWithMax(patientName, "Vui lòng nhập họ tên người cần tiếp nhận.", 100, "Họ tên bệnh nhân tối đa 100 ký tự."));
-            updated.setPatientDob(parseBirthDate(patientDobStr, "Vui lòng chọn ngày sinh hợp lệ (từ 01/01/1900 đến hôm nay)."));
-            if (!VALID_GENDERS.contains(patientGender)) {
-                throw new IllegalArgumentException("Vui lòng chọn giới tính hợp lệ.");
+            synchronized (idCardLock(updated.getIdCardNo())) {
+                if (uploadedDocx == null) {
+                    bedReservationDAO.updateWithReservation(updated, requestDAO);
+                } else {
+                    // Giữ cùng transaction với updateWithReservation; chụp bản .docx cũ để khôi phục nếu commit lỗi.
+                    final MedicalFileStorage.ValidatedDocx docxToSave = uploadedDocx;
+                    final MedicalFileStorage.DocxBackup backup = MedicalFileStorage.snapshotDocx(requestId);
+                    final boolean[] wroteNewDocx = {false};
+                    try {
+                        bedReservationDAO.updateWithReservation(updated, requestDAO, conn -> {
+                            examDAO.save(conn, requestId, docxToSave.getOriginalFilename(), docxToSave.getParsedFields());
+                            wroteNewDocx[0] = true;
+                            MedicalFileStorage.saveDocxBytes(requestId, docxToSave);
+                        });
+                    } catch (SQLException | ClassNotFoundException | IOException | RuntimeException ex) {
+                        if (wroteNewDocx[0]) {
+                            MedicalFileStorage.restoreDocx(requestId, backup);
+                        }
+                        throw ex;
+                    }
+                }
             }
-            updated.setPatientGender(patientGender);
-            String cleanIdCard = validateIdCard(idCardNo);
-            String cleanAddress = validateAddress(address);
-            Date admitDate = parseRequiredFutureOrCurrentDate(desiredAdmitDateStr,
-                    "Vui lòng chọn ngày dự kiến vào viện hợp lệ (từ hôm nay đến năm 2099).");
-            updated.setDesiredAdmitDate(admitDate);
-            updated.setContent(buildStayContent(stayType, admitDate, expectedDepartureDateStr,
-                    roomPreference, cleanIdCard, cleanAddress, cleanContent));
-            updated.setPatientId(null);
-            exam = MedicalFileStorage.validateDocxPart(pdfPart);
-        } else {
-            updated.setPatientId(validateCareRequestPatient(familyUserId, effectiveType, patientId));
-        }
-        if ("ADMISSION".equals(effectiveType)) {
-            bedReservationDAO.updateWithReservation(updated, requestDAO);
         } else if (!requestDAO.updateByFamily(updated)) {
             throw new IllegalStateException("Không thể cập nhật yêu cầu ở trạng thái hiện tại.");
         }
-        if ("ADMISSION".equals(effectiveType) && pdfPart != null && pdfPart.getSize() > 0) {
-            MedicalFileStorage.saveDocx(requestId, pdfPart);
-            if (exam != null) {
-                examDAO.save(requestId, MedicalFileStorage.getOriginalFilename(requestId), exam);
-            }
+    }
+
+    private MedicalFileStorage.ValidatedDocx populateAndReadDocx(
+            FamilyRequest target, int familyUserId, String requestType, Integer patientId,
+            String patientName, String patientDobStr, String patientGender,
+            String idCardNo, String address, String desiredAdmitDateStr,
+            String stayType, String expectedDepartureDateStr, String roomPreference,
+            String title, String content, Part pdfPart)
+            throws SQLException, ClassNotFoundException, IOException {
+        String cleanTitle = requireTextWithMax(title, "Vui lòng nhập tiêu đề yêu cầu.", 200, "Tiêu đề yêu cầu tối đa 200 ký tự.");
+        String cleanContent = requireText(content, "Vui lòng nhập nội dung chi tiết.");
+        target.setFamilyUserId(familyUserId);
+        target.setRequestType(requestType);
+        target.setTitle(cleanTitle);
+        target.setContent(cleanContent);
+        if (!"ADMISSION".equals(requestType)) {
+            target.setPatientId(validateCareRequestPatient(familyUserId, requestType, patientId));
+            return null;
         }
+        target.setPatientName(requireTextWithMax(patientName, "Vui lòng nhập họ tên người cần tiếp nhận.", 100, "Họ tên bệnh nhân tối đa 100 ký tự."));
+        target.setPatientDob(parseBirthDate(patientDobStr, "Vui lòng chọn ngày sinh hợp lệ (từ 01/01/1900 đến hôm nay)."));
+        if (!VALID_GENDERS.contains(patientGender)) {
+            throw new IllegalArgumentException("Vui lòng chọn giới tính hợp lệ.");
+        }
+        target.setPatientGender(patientGender);
+        String cleanIdCard = validateIdCard(idCardNo);
+        String cleanAddress = validateAddress(address);
+        Date admitDate = parseRequiredFutureOrCurrentDate(desiredAdmitDateStr,
+                "Vui lòng chọn ngày dự kiến vào viện hợp lệ (từ hôm nay đến năm 2099).");
+        target.setDesiredAdmitDate(admitDate);
+        target.setContent(buildStayContent(stayType, admitDate, expectedDepartureDateStr,
+                roomPreference, cleanIdCard, cleanAddress, cleanContent));
+        target.setPatientId(null);
+        return MedicalFileStorage.readAndValidateDocx(pdfPart);
     }
 
     private static String validateIdCard(String raw) {
@@ -218,7 +230,7 @@ public class AdmissionFamilyService {
         StringBuilder header = new StringBuilder("Hình thức lưu trú: ")
                 .append(shortTerm ? "Ngắn ngày" : "Lâu dài");
 
-        boolean hasDep = departureDateStr != null && !departureDateStr.trim().isEmpty();
+        boolean hasDep = shortTerm && departureDateStr != null && !departureDateStr.trim().isEmpty();
         if (shortTerm && !hasDep) {
             throw new IllegalArgumentException("Khi chọn gửi ngắn ngày, vui lòng nhập ngày dự kiến đón về / rời viện.");
         }
@@ -542,23 +554,13 @@ public class AdmissionFamilyService {
         return !doc.isEmpty() ? doc : staff;
     }
 
-    public int approveAdmission(int requestId, int managerUserId,
-            String cognitiveLevel, String mmseScoreStr, String mobilityLevel, String selfCareLevel,
-            String wanderingRisk, String fallRisk, String relationship,
-            Integer bedId, Integer doctorStaffId, Integer caregiverStaffId,
-            String capacityNote, String responseMessage) throws SQLException, ClassNotFoundException {
+    public int approveAdmission(int requestId, int managerUserId, String relationship,
+            Integer bedId, String capacityNote, String responseMessage)
+            throws SQLException, ClassNotFoundException {
         FamilyRequest req = requestDAO.findById(requestId);
         if (req == null || !"ADMISSION".equals(req.getRequestType())) {
             throw new IllegalArgumentException("Yêu cầu tiếp nhận không tồn tại.");
         }
-        String effectiveCog = VALID_COGNITIVE.contains(cognitiveLevel) ? cognitiveLevel : req.getCognitiveLevel();
-        Integer effectiveMmse = (mmseScoreStr != null && !mmseScoreStr.trim().isEmpty())
-                ? parseOptionalMmse(mmseScoreStr) : req.getMmseScore();
-        String effectiveMob = VALID_MOBILITY.contains(mobilityLevel) ? mobilityLevel : req.getMobilityLevel();
-        String effectiveSc = VALID_SELF_CARE.contains(selfCareLevel) ? selfCareLevel : req.getSelfCareLevel();
-        String effectiveWr = VALID_RISK.contains(wanderingRisk) ? wanderingRisk : req.getWanderingRisk();
-        String effectiveFr = VALID_RISK.contains(fallRisk) ? fallRisk : req.getFallRisk();
-
         String cleanResp = requireText(responseMessage, "Vui lòng nhập thông báo xác nhận gửi gia đình.");
         String cleanRel = (relationship == null || relationship.trim().isEmpty()) ? "Người thân" : relationship.trim();
         if (cleanRel.length() > 50) {
@@ -566,10 +568,11 @@ public class AdmissionFamilyService {
         }
         Integer managerStaffId = capacityDAO.findStaffIdByUserId(managerUserId);
 
-        return capacityDAO.acceptAdmissionTransactional(
-                req, managerStaffId, effectiveCog, effectiveMmse, effectiveMob, effectiveSc, effectiveWr, effectiveFr,
-                cleanRel, bedId, doctorStaffId, caregiverStaffId, capacityNote, cleanResp
-        );
+        synchronized (idCardLock(req.getIdCardNo())) {
+            return capacityDAO.acceptAdmissionTransactional(
+                    req, managerStaffId, cleanRel, bedId, capacityNote, cleanResp
+            );
+        }
     }
 
     public void rejectAdmissionOrRequest(int requestId, int managerUserId, String capacityNote, String reason)
@@ -606,14 +609,23 @@ public class AdmissionFamilyService {
         if (p == null) {
             throw new IllegalArgumentException("Không tìm thấy hồ sơ bệnh nhân.");
         }
+        String currentStatus = p.getAdmissionStatus();
+        String requestedStatus = VALID_ADMISSION_STATUS.contains(admissionStatus) ? admissionStatus : currentStatus;
+        if (("DISCHARGED".equals(currentStatus) || "DECEASED".equals(currentStatus))
+                && !currentStatus.equals(requestedStatus)) {
+            throw new IllegalArgumentException("Bệnh nhân đã xuất viện hoặc đã mất, không thể thay đổi trạng thái lưu trú nữa.");
+        }
         p.setFullName(requireTextWithMax(fullName, "Họ tên bệnh nhân không được để trống.", 100, "Họ tên bệnh nhân tối đa 100 ký tự."));
         p.setDateOfBirth(parseBirthDate(dobStr, "Ngày sinh không hợp lệ (từ 01/01/1900, bệnh nhân từ 18 tuổi trở lên)."));
         p.setGender(VALID_GENDERS.contains(gender) ? gender : "O");
-        p.setIdCardNo(validateIdCard(idCardNo));
+        String cleanCccd = validateIdCard(idCardNo);
+        p.setIdCardNo(cleanCccd);
         p.setAddress(validateAddress(address));
-        p.setAdmissionStatus(VALID_ADMISSION_STATUS.contains(admissionStatus) ? admissionStatus : p.getAdmissionStatus());
+        p.setAdmissionStatus(requestedStatus);
 
-        patientDAO.updateProfile(p);
+        synchronized (idCardLock(cleanCccd)) {
+            patientDAO.updateProfile(p);
+        }
     }
 
     public List<PatientFamily> getPatientFamilies(int patientId) throws SQLException, ClassNotFoundException {
@@ -706,14 +718,6 @@ public class AdmissionFamilyService {
         return capacityDAO.findStaffOptionsByRoles("DOCTOR");
     }
 
-    public List<OptionItem> getCaregiverOptions() throws SQLException, ClassNotFoundException {
-        return capacityDAO.findStaffOptionsByRoles("CAREGIVER");
-    }
-
-    public List<OptionItem> getAllClinicalStaffOptions() throws SQLException, ClassNotFoundException {
-        return capacityDAO.findStaffOptionsByRoles("DOCTOR", "NURSE", "CAREGIVER");
-    }
-
     public List<OptionItem> getCareStaffOptions() throws SQLException, ClassNotFoundException {
         return capacityDAO.findStaffOptionsByRoles("NURSE", "CAREGIVER");
     }
@@ -800,20 +804,5 @@ public class AdmissionFamilyService {
             throw new IllegalArgumentException(message);
         }
         return Date.valueOf(local);
-    }
-
-    private static Integer parseOptionalMmse(String val) {
-        if (val == null || val.trim().isEmpty()) {
-            return null;
-        }
-        try {
-            int score = Integer.parseInt(val.trim());
-            if (score < 0 || score > 30) {
-                throw new IllegalArgumentException("Điểm MMSE phải nằm trong khoảng từ 0 đến 30.");
-            }
-            return score;
-        } catch (NumberFormatException e) {
-            throw new IllegalArgumentException("Điểm MMSE phải là số nguyên từ 0 đến 30.");
-        }
     }
 }

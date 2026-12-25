@@ -101,6 +101,71 @@ public class PatientDAO {
         return list;
     }
 
+    /**
+     * Đảm bảo số CCCD chưa thuộc bệnh nhân đang nội trú / đã mất hoặc một đơn xin tiếp nhận đang mở khác.
+     */
+    public static void ensureIdCardAvailable(Connection conn, String idCardNo,
+            Integer excludePatientId, Integer excludeRequestId) throws SQLException {
+        if (idCardNo == null || idCardNo.trim().isEmpty()) {
+            return;
+        }
+        String cleanCccd = idCardNo.replaceAll("\\s+", "");
+
+        String patientSql = "SELECT id, patient_code, full_name, admission_status "
+                + "FROM patient WHERE REPLACE(id_card_no, ' ', '') = ? "
+                + "AND admission_status IN ('ADMITTED', 'DECEASED') "
+                + (excludePatientId != null ? "AND id <> ? " : "")
+                + "ORDER BY id DESC LIMIT 1";
+        try (PreparedStatement ps = conn.prepareStatement(patientSql)) {
+            ps.setString(1, cleanCccd);
+            if (excludePatientId != null) {
+                ps.setInt(2, excludePatientId);
+            }
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    String status = rs.getString("admission_status");
+                    String code = rs.getString("patient_code");
+                    String name = rs.getString("full_name");
+                    if ("DECEASED".equals(status)) {
+                        throw new IllegalArgumentException(
+                                "Số CCCD này trùng với hồ sơ bệnh nhân đã mất trong hệ thống ("
+                                + code + " - " + name + ").");
+                    }
+                    throw new IllegalArgumentException(
+                            "Số CCCD này đang thuộc hồ sơ bệnh nhân đang nội trú ("
+                            + code + " - " + name + ").");
+                }
+            }
+        }
+
+        String reqSql = "SELECT id, patient_name, content FROM family_request "
+                + "WHERE request_type = 'ADMISSION' "
+                + "AND status IN ('SUBMITTED', 'RECEIVED', 'ASSESSING', 'IN_PROGRESS') "
+                + (excludeRequestId != null ? "AND id <> ? " : "")
+                + "ORDER BY id DESC";
+        try (PreparedStatement ps = conn.prepareStatement(reqSql)) {
+            if (excludeRequestId != null) {
+                ps.setInt(1, excludeRequestId);
+            }
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    model.FamilyRequest probe = new model.FamilyRequest();
+                    probe.setContent(rs.getString("content"));
+                    String existingCccd = probe.getIdCardNo();
+                    if (existingCccd != null && cleanCccd.equals(existingCccd.replaceAll("\\s+", ""))) {
+                        int existingId = rs.getInt("id");
+                        String patientName = rs.getString("patient_name");
+                        throw new IllegalArgumentException(
+                                "Số CCCD này đang có yêu cầu xin tiếp nhận #" + existingId
+                                + (patientName != null && !patientName.trim().isEmpty()
+                                        ? " (" + patientName.trim() + ")" : "")
+                                + " đang chờ xử lý.");
+                    }
+                }
+            }
+        }
+    }
+
     public boolean updateProfile(Patient p) throws SQLException, ClassNotFoundException {
         String updatePatientSql = "UPDATE patient SET full_name = ?, date_of_birth = ?, gender = ?, "
                 + "id_card_no = ?, address = ?, admission_status = ?, "
@@ -121,6 +186,21 @@ public class PatientDAO {
             boolean oldAutoCommit = conn.getAutoCommit();
             conn.setAutoCommit(false);
             try {
+                String currentIdCard = null;
+                try (PreparedStatement psCur = conn.prepareStatement("SELECT id_card_no FROM patient WHERE id = ? FOR UPDATE")) {
+                    psCur.setInt(1, p.getId());
+                    try (ResultSet rsCur = psCur.executeQuery()) {
+                        if (rsCur.next()) {
+                            currentIdCard = rsCur.getString("id_card_no");
+                        }
+                    }
+                }
+                String newIdCard = p.getIdCardNo() == null ? "" : p.getIdCardNo().replaceAll("\\s+", "");
+                String oldNormalized = currentIdCard == null ? "" : currentIdCard.replaceAll("\\s+", "");
+                if (!newIdCard.isEmpty() && !newIdCard.equals(oldNormalized)) {
+                    ensureIdCardAvailable(conn, newIdCard, p.getId(), null);
+                }
+
                 boolean updated;
                 try (PreparedStatement ps = conn.prepareStatement(updatePatientSql)) {
                     ps.setString(1, p.getFullName());
@@ -216,11 +296,69 @@ public class PatientDAO {
     }
 
     public boolean unlinkFamily(int linkId, int patientId) throws SQLException, ClassNotFoundException {
-        String sql = "DELETE FROM patient_family WHERE id = ? AND patient_id = ?";
-        try (Connection conn = DBContext.getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setInt(1, linkId);
-            ps.setInt(2, patientId);
-            return ps.executeUpdate() > 0;
+        try (Connection conn = DBContext.getConnection()) {
+            boolean oldAutoCommit = conn.getAutoCommit();
+            conn.setTransactionIsolation(Connection.TRANSACTION_READ_COMMITTED);
+            conn.setAutoCommit(false);
+            try {
+                int totalLinks = 0;
+                boolean targetFound = false;
+                boolean targetPrimary = false;
+                int anyRemainingPrimaryCount = 0;
+                Integer fallbackLinkId = null;
+
+                String lockSql = "SELECT id, is_primary FROM patient_family WHERE patient_id = ? ORDER BY id ASC FOR UPDATE";
+                try (PreparedStatement ps = conn.prepareStatement(lockSql)) {
+                    ps.setInt(1, patientId);
+                    try (ResultSet rs = ps.executeQuery()) {
+                        while (rs.next()) {
+                            totalLinks++;
+                            int id = rs.getInt("id");
+                            boolean primary = rs.getBoolean("is_primary");
+                            if (id == linkId) {
+                                targetFound = true;
+                                targetPrimary = primary;
+                            } else {
+                                if (fallbackLinkId == null) {
+                                    fallbackLinkId = id;
+                                }
+                                if (primary) {
+                                    anyRemainingPrimaryCount++;
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if (!targetFound) {
+                    throw new IllegalArgumentException("Không tìm thấy liên kết Family cần gỡ.");
+                }
+                if (totalLinks <= 1) {
+                    throw new IllegalArgumentException("Không thể gỡ tài khoản Family liên kết cuối cùng của bệnh nhân.");
+                }
+
+                boolean deleted;
+                try (PreparedStatement ps = conn.prepareStatement("DELETE FROM patient_family WHERE id = ? AND patient_id = ?")) {
+                    ps.setInt(1, linkId);
+                    ps.setInt(2, patientId);
+                    deleted = ps.executeUpdate() > 0;
+                }
+
+                if (deleted && targetPrimary && anyRemainingPrimaryCount == 0 && fallbackLinkId != null) {
+                    try (PreparedStatement psPromote = conn.prepareStatement("UPDATE patient_family SET is_primary = 1 WHERE id = ?")) {
+                        psPromote.setInt(1, fallbackLinkId);
+                        psPromote.executeUpdate();
+                    }
+                }
+
+                conn.commit();
+                return deleted;
+            } catch (SQLException | RuntimeException ex) {
+                conn.rollback();
+                throw ex;
+            } finally {
+                conn.setAutoCommit(oldAutoCommit);
+            }
         }
     }
 

@@ -147,10 +147,10 @@ public final class ExamFormParser {
             bad("gioi_tinh", "chỉ nhận Nam hoặc Nữ");
         }
 
-        // CCCD/CMND: đúng 9 chữ số (CMND cũ) hoặc 12 chữ số (CCCD)
+        // CCCD: đúng 12 chữ số (đồng bộ với form đăng ký và DB)
         String cccd = m.get("cccd").trim();
-        if (!cccd.isEmpty() && !cccd.matches("\\d{9}|\\d{12}")) {
-            bad("cccd", "phải gồm 9 hoặc 12 chữ số");
+        if (!cccd.isEmpty() && !cccd.matches("\\d{12}")) {
+            bad("cccd", "phải gồm đúng 12 chữ số");
         }
 
         // Các số đo: phải là số và nằm trong khoảng hợp lý (min, max)

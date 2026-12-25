@@ -16,12 +16,7 @@
             <h4 class="fw-bold text-primary mb-0">CỔNG FAMILY &mdash; TÌNH TRẠNG NGƯỜI THÂN</h4>
         </div>
 
-        <c:if test="${not empty error}">
-            <div class="alert alert-danger d-flex align-items-center mb-4">
-                <i class="bi bi-exclamation-triangle-fill me-2"></i>
-                <div><c:out value="${error}" /></div>
-            </div>
-        </c:if>
+        <jsp:include page="/views/common/error-alerts.jsp" />
 
         <!-- Chọn người thân nếu có nhiều hồ sơ liên kết -->
         <c:if test="${not empty linkedPatients}">
@@ -211,6 +206,7 @@
                         </span>
                         <c:if test="${unreadCount > 0}">
                             <form action="${pageContext.request.contextPath}/care/family-portal" method="post" class="m-0">
+                                <input type="hidden" name="csrfToken" value="${csrfToken}">
                                 <input type="hidden" name="action" value="readAll">
                                 <input type="hidden" name="patientId" value="${selectedPatient != null ? selectedPatient.id : ''}">
                                 <button type="submit" class="btn btn-sm btn-outline-primary">Đọc tất cả</button>
@@ -243,6 +239,7 @@
                                             </c:if>
                                             <c:if test="${not nt.read}">
                                                 <form action="${pageContext.request.contextPath}/care/family-portal" method="post" class="m-0">
+                                                    <input type="hidden" name="csrfToken" value="${csrfToken}">
                                                     <input type="hidden" name="action" value="readOne">
                                                     <input type="hidden" name="notifId" value="${nt.id}">
                                                     <input type="hidden" name="patientId" value="${selectedPatient != null ? selectedPatient.id : ''}">

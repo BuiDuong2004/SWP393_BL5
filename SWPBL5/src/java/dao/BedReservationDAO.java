@@ -1,6 +1,7 @@
 package dao;
 
 import common.DBContext;
+import java.io.IOException;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -10,6 +11,11 @@ import model.FamilyRequest;
 /** Holds one real bed for each pending admission request. */
 public class BedReservationDAO {
 
+    @FunctionalInterface
+    public interface TransactionPostAction {
+        void run(Connection conn) throws SQLException, ClassNotFoundException, IOException;
+    }
+
     public int createWithReservation(FamilyRequest request, FamilyRequestDAO requestDAO)
             throws SQLException, ClassNotFoundException {
         try (Connection conn = DBContext.getConnection()) {
@@ -18,6 +24,9 @@ public class BedReservationDAO {
             try {
                 Integer bedId = chooseAvailableBed(conn, request);
                 if (bedId == null) throw noMatchingBed(request);
+                if ("ADMISSION".equals(request.getRequestType())) {
+                    PatientDAO.ensureIdCardAvailable(conn, request.getIdCardNo(), null, null);
+                }
                 int requestId = requestDAO.insert(conn, request);
                 if (requestId <= 0) throw new SQLException("Không tạo được yêu cầu tiếp nhận.");
                 hold(conn, requestId, bedId);
@@ -32,6 +41,16 @@ public class BedReservationDAO {
 
     public void updateWithReservation(FamilyRequest request, FamilyRequestDAO requestDAO)
             throws SQLException, ClassNotFoundException {
+        try {
+            updateWithReservation(request, requestDAO, null);
+        } catch (IOException ex) {
+            throw new IllegalStateException("Lỗi xử lý tệp đính kèm.", ex);
+        }
+    }
+
+    public void updateWithReservation(FamilyRequest request, FamilyRequestDAO requestDAO,
+            TransactionPostAction beforeCommit)
+            throws SQLException, ClassNotFoundException, IOException {
         try (Connection conn = DBContext.getConnection()) {
             conn.setTransactionIsolation(Connection.TRANSACTION_READ_COMMITTED);
             conn.setAutoCommit(false);
@@ -66,11 +85,17 @@ public class BedReservationDAO {
                     if (bedId == null) throw noMatchingBed(request);
                     hold(conn, request.getId(), bedId);
                 }
+                if ("ADMISSION".equals(request.getRequestType())) {
+                    PatientDAO.ensureIdCardAvailable(conn, request.getIdCardNo(), null, request.getId());
+                }
                 if (!requestDAO.updateByFamily(conn, request)) {
                     throw new IllegalStateException("Không thể cập nhật yêu cầu ở trạng thái hiện tại.");
                 }
+                if (beforeCommit != null) {
+                    beforeCommit.run(conn);
+                }
                 conn.commit();
-            } catch (SQLException | RuntimeException ex) {
+            } catch (SQLException | IOException | RuntimeException ex) {
                 conn.rollback();
                 throw ex;
             }

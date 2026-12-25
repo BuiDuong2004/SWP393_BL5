@@ -17,6 +17,7 @@ import service.AdmissionFamilyService;
 @WebServlet(name = "ManagerRequestQueueController", urlPatterns = {"/manager/care-requests"})
 public class ManagerRequestQueueController extends HttpServlet {
 
+    private static final String CSRF_TOKEN_ATTR = "managerRequestQueueToken";
     private final AdmissionFamilyService service = new AdmissionFamilyService();
 
     @Override
@@ -26,6 +27,7 @@ public class ManagerRequestQueueController extends HttpServlet {
         if (currentUser == null) {
             return;
         }
+        AuthGuard.ensureCsrfToken(request, CSRF_TOKEN_ATTR);
 
         String filterType = request.getParameter("filterType");
         if ("ADMISSION".equals(filterType)) {
@@ -61,6 +63,9 @@ public class ManagerRequestQueueController extends HttpServlet {
             return;
         }
         request.setCharacterEncoding("UTF-8");
+        if (!AuthGuard.verifyCsrfToken(request, response, CSRF_TOKEN_ATTR)) {
+            return;
+        }
 
         try {
             int requestId = Integer.parseInt(request.getParameter("requestId"));
@@ -75,8 +80,8 @@ public class ManagerRequestQueueController extends HttpServlet {
                 );
                 response.sendRedirect(response.encodeRedirectURL(request.getContextPath() + "/manager/care-requests?msg=rejected"));
             } else {
-                Integer doctorId = parseOptionalInt(request.getParameter("doctorId"));
-                Integer staffId = parseOptionalInt(request.getParameter("assignedStaffId"));
+                Integer doctorId = AuthGuard.parseOptionalInt(request.getParameter("doctorId"));
+                Integer staffId = AuthGuard.parseOptionalInt(request.getParameter("assignedStaffId"));
                 String nextStatus = request.getParameter("nextStatus");
                 service.managerReceiveAndAssign(
                         requestId,
@@ -95,17 +100,6 @@ public class ManagerRequestQueueController extends HttpServlet {
         } catch (SQLException | ClassNotFoundException e) {
             getServletContext().log("Update manager request queue failed", e);
             response.sendRedirect(response.encodeRedirectURL(request.getContextPath() + "/manager/care-requests?msg=dberr"));
-        }
-    }
-
-    private static Integer parseOptionalInt(String raw) {
-        if (raw == null || raw.trim().isEmpty()) {
-            return null;
-        }
-        try {
-            return Integer.parseInt(raw.trim());
-        } catch (NumberFormatException e) {
-            return null;
         }
     }
 }
