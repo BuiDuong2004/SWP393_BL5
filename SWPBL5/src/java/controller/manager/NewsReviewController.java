@@ -16,6 +16,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import model.User;
+import service.SecurityAuditService;
 
 @WebServlet(name = "NewsReviewController", urlPatterns = {"/manager/news"})
 public class NewsReviewController extends HttpServlet {
@@ -26,7 +27,7 @@ public class NewsReviewController extends HttpServlet {
     protected void doGet(HttpServletRequest request, HttpServletResponse response) throws ServletException, IOException {
         User manager = AuthGuard.requireRole(request, response, "MANAGER");
         if (manager == null) return;
-        if (!"ACTIVE".equalsIgnoreCase(manager.getStatus())) { response.sendError(HttpServletResponse.SC_FORBIDDEN); return; }
+        if (!"ACTIVE".equalsIgnoreCase(manager.getStatus())) { SecurityAuditService.denied(request, manager); response.sendError(HttpServletResponse.SC_FORBIDDEN); return; }
         HttpSession session = request.getSession();
         synchronized (session) {
             if (session.getAttribute("newsReviewToken") == null) session.setAttribute("newsReviewToken", UUID.randomUUID().toString());
@@ -81,11 +82,11 @@ public class NewsReviewController extends HttpServlet {
     }
 
     @Override
-    protected void doPost(HttpServletRequest request, HttpServletResponse response) throws IOException {
+    protected void doPost(HttpServletRequest request, HttpServletResponse response) throws ServletException, IOException {
         request.setCharacterEncoding("UTF-8");
         User manager = AuthGuard.requireRole(request, response, "MANAGER");
         if (manager == null) return;
-        if (!"ACTIVE".equalsIgnoreCase(manager.getStatus())) { response.sendError(HttpServletResponse.SC_FORBIDDEN); return; }
+        if (!"ACTIVE".equalsIgnoreCase(manager.getStatus())) { SecurityAuditService.denied(request, manager); response.sendError(HttpServletResponse.SC_FORBIDDEN); return; }
         HttpSession session = request.getSession(false);
         String token = session == null ? null : (String) session.getAttribute("newsReviewToken");
         if (token == null || !token.equals(request.getParameter("csrfToken"))) {

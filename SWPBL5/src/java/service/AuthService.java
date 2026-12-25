@@ -41,6 +41,19 @@ public class AuthService {
         return user;
     }
 
+    /** Used only to associate a rejected login attempt with an existing account in the audit table. */
+    public Integer findUserIdForAudit(String email) throws SQLException, ClassNotFoundException {
+        return userDAO.findUserIdByEmail(email);
+    }
+
+    public String getAccountStatusForAudit(int userId) throws SQLException, ClassNotFoundException {
+        return userDAO.findStatusByUserId(userId);
+    }
+
+    public Integer getAccountRoleIdForAudit(int userId) throws SQLException, ClassNotFoundException {
+        return userDAO.findRoleIdByUserId(userId);
+    }
+
     // Nghiệp vụ Register: Kiểm tra trùng lặp trước khi lưu
     public void register(User user) throws Exception {
         if (user.getRoleId() != 6) {
@@ -175,6 +188,20 @@ public class AuthService {
             return false;
         }
         return userDAO.updateUserStatus(userId, status);
+    }
+
+    public boolean manageAccountStatus(int userId, String newStatus) throws SQLException, ClassNotFoundException {
+        if ("LOCKED".equals(newStatus)) return userDAO.updateManageableAccountStatus(userId, "ACTIVE", "LOCKED");
+        if ("ACTIVE".equals(newStatus)) return userDAO.updateManageableAccountStatus(userId, "LOCKED", "ACTIVE");
+        return false;
+    }
+
+    public boolean activatePendingAccount(int userId) throws SQLException, ClassNotFoundException {
+        return userDAO.activatePendingAccount(userId);
+    }
+
+    public boolean isManageableAccount(int userId) throws SQLException, ClassNotFoundException {
+        return userDAO.isManageableAccount(userId);
     }
 
     public boolean updateAccountRole(int userId, int roleId) {

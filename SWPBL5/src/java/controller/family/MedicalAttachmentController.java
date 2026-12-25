@@ -14,6 +14,7 @@ import java.sql.SQLException;
 import model.FamilyRequest;
 import model.User;
 import service.AdmissionFamilyService;
+import service.SecurityAuditService;
 
 /**
  * Phục vụ xem/tải file bệnh án PDF (< 10MB) đã đính kèm trong family_request.
@@ -47,6 +48,7 @@ public class MedicalAttachmentController extends HttpServlet {
             }
             if ("FAMILY".equalsIgnoreCase(currentUser.getRoleName())
                     && fr.getFamilyUserId() != currentUser.getUserId()) {
+                SecurityAuditService.denied(request, currentUser);
                 response.sendError(HttpServletResponse.SC_FORBIDDEN);
                 return;
             }

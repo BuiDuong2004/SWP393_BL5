@@ -15,6 +15,7 @@ import model.User;
 import model.Patient;
 import service.CarePlanService;
 import common.AuthGuard;
+import service.SecurityAuditService;
 
 @WebServlet("/doctor/care-plans")
 public class CarePlanController extends HttpServlet {
@@ -75,6 +76,7 @@ public class CarePlanController extends HttpServlet {
         try {
             Integer staffId = StaffDAO.staffIdOfUser(user.getUserId());
             service.create(staffId == null ? 0 : staffId, patientId, request.getParameter("description"));
+            SecurityAuditService.event(request, user, "CREATE_CARE_PLAN", "PATIENT", String.valueOf(patientId), null);
             session.setAttribute("doctorCarePlanSuccess", "Đã lưu kế hoạch chăm sóc.");
         } catch (IllegalArgumentException ex) {
             session.setAttribute("doctorCarePlanError", ex.getMessage());

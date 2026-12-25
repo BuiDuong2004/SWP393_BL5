@@ -11,6 +11,7 @@ import java.util.Map;
 import java.util.UUID;
 import model.User;
 import service.FacilityService;
+import service.SecurityAuditService;
 
 /**
  * Controller cấu hình phòng và giường theo tiêu chuẩn y tế dành riêng cho ADMIN (/admin/facility).
@@ -84,20 +85,25 @@ public class AdminFacilityController extends HttpServlet {
             String success;
             switch (action) {
                 case "saveRoom":
+                    int roomId = integer(request, "id", 0);
                     String floor = text(request, "floorNo");
                     String roomType = text(request, "roomType");
                     if (roomType.isEmpty()) roomType = "PATIENT_ROOM";
-                    service.saveRoom(integer(request, "id", 0), text(request, "roomCode"), text(request, "name"),
+                    service.saveRoom(roomId, text(request, "roomCode"), text(request, "name"),
                             roomType, floor.isEmpty() ? null : parse(floor),
                             integer(request, "capacity", 0), text(request, "status"));
+                    SecurityAuditService.event(request, user, "UPDATE_FACILITY", "ROOM", roomId > 0 ? String.valueOf(roomId) : "new", null);
                     success = "Đã lưu cấu hình phòng chăm sóc.";
                     break;
                 case "saveBed":
-                    service.saveBed(integer(request, "id", 0), integer(request, "roomId", 0),
+                    int bedId = integer(request, "id", 0);
+                    service.saveBed(bedId, integer(request, "roomId", 0),
                             text(request, "bedNumber"), text(request, "status"));
+                    SecurityAuditService.event(request, user, "UPDATE_FACILITY", "BED", bedId > 0 ? String.valueOf(bedId) : "new", null);
                     success = "Đã lưu cấu hình giường.";
                     break;
                 default:
+                    SecurityAuditService.denied(request, user);
                     response.sendError(HttpServletResponse.SC_FORBIDDEN, "Admin chỉ thực hiện cấu hình phòng và giường.");
                     return;
             }
@@ -145,6 +151,7 @@ public class AdminFacilityController extends HttpServlet {
             return null;
         }
         if (!"ADMIN".equalsIgnoreCase(user.getRoleName()) || !"ACTIVE".equalsIgnoreCase(user.getStatus())) {
+            SecurityAuditService.denied(request, user);
             response.sendError(HttpServletResponse.SC_FORBIDDEN, "Chỉ Admin đang hoạt động mới được cấu hình phòng và giường.");
             return null;
         }

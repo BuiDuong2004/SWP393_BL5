@@ -2,6 +2,7 @@ package controller.manager;
 
 import common.AuthGuard;
 import common.UserDocumentStorage;
+import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
@@ -18,7 +19,7 @@ public class ManagerStaffDocumentController extends HttpServlet {
     private final ManagerDashboardService service = new ManagerDashboardService();
 
     @Override
-    protected void doGet(HttpServletRequest request, HttpServletResponse response) throws IOException {
+    protected void doGet(HttpServletRequest request, HttpServletResponse response) throws ServletException, IOException {
         User manager = AuthGuard.requireRole(request, response, "MANAGER");
         if (manager == null) return;
         try {

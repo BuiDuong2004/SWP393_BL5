@@ -35,6 +35,10 @@
         </div>
 
         <c:if test="${param.msg == 'created'}"><div class="alert alert-success"><i class="bi bi-check-circle me-2"></i>Tạo tài khoản nhân sự thành công. Tài khoản đã hoạt động.</div></c:if>
+        <c:if test="${message == 'locked'}"><div class="alert alert-success" role="status">Tài khoản đã bị khóa và các phiên hiện tại đã bị thu hồi.</div></c:if>
+        <c:if test="${message == 'unlocked'}"><div class="alert alert-success" role="status">Tài khoản đã được mở khóa. Người dùng cần đăng nhập lại.</div></c:if>
+        <c:if test="${message == 'loggedout'}"><div class="alert alert-success" role="status">Đã đăng xuất các phiên của tài khoản.</div></c:if>
+        <c:if test="${message == 'invalid'}"><div class="alert alert-warning" role="alert">Không thể thực hiện thao tác. Hãy kiểm tra trạng thái tài khoản và quyền thao tác.</div></c:if>
         <c:if test="${param.msg == 'updated'}">
             <div class="alert alert-success alert-dismissible fade show d-flex align-items-center mb-4" role="alert">
                 <i class="bi bi-check-circle-fill me-2 fs-5"></i>
@@ -45,7 +49,7 @@
         <c:if test="${param.msg == 'unchanged'}">
             <div class="alert alert-warning alert-dismissible fade show d-flex align-items-center mb-4" role="alert">
                 <i class="bi bi-shield-exclamation me-2 fs-5"></i>
-                <div>Không có thay đổi được lưu. Tài khoản Admin được bảo vệ; không thể cấp vai trò Admin cho tài khoản khác.</div>
+                <div>Không có thay đổi được lưu. Hãy kiểm tra trạng thái tài khoản và quyền thực hiện thao tác.</div>
                 <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng"></button>
             </div>
         </c:if>
@@ -210,6 +214,7 @@
                                                     </c:when>
                                                     <c:otherwise>
                                                         <form id="roleForm-${u.userId}" action="${pageContext.request.contextPath}/admin/users" method="post">
+                                                            <input type="hidden" name="csrfToken" value="${adminUserActionToken}">
                                                             <input type="hidden" name="userId" value="${u.userId}">
                                                             <input type="hidden" name="action" value="role">
                                                             <select name="roleId" class="form-select form-select-sm" aria-label="Vai trò tài khoản"
@@ -251,21 +256,23 @@
                                                     <c:otherwise>
                                                         <div class="d-inline-flex gap-1">
                                                             <form action="${pageContext.request.contextPath}/admin/users" method="post" class="m-0">
+                                                                <input type="hidden" name="csrfToken" value="${adminUserActionToken}">
                                                                 <input type="hidden" name="userId" value="${u.userId}">
                                                                 <button type="submit" name="action" value="activate" class="btn btn-sm btn-bm-teal"
-                                                                        ${u.status == 'ACTIVE' ? 'disabled' : ''}
-                                                                        title="${u.status == 'ACTIVE' ? 'Tài khoản đang hoạt động' : 'Duyệt hoặc mở khóa tài khoản'}">
-                                                                    <i class="bi bi-check2-circle me-1"></i>Duyệt / Mở
+                                                                        ${u.status != 'PENDING' ? 'disabled' : ''}
+                                                                        title="${u.status == 'PENDING' ? 'Duyệt tài khoản' : 'Chỉ tài khoản đang chờ duyệt'}">
+                                                                    <i class="bi bi-check2-circle me-1"></i>Duyệt
                                                                 </button>
                                                             </form>
-                                                            <form action="${pageContext.request.contextPath}/admin/users" method="post" class="m-0">
-                                                                <input type="hidden" name="userId" value="${u.userId}">
-                                                                <button type="submit" name="action" value="lock" class="btn btn-sm btn-outline-danger"
-                                                                        ${u.status == 'LOCKED' ? 'disabled' : ''}
-                                                                        title="${u.status == 'LOCKED' ? 'Tài khoản đã bị khóa' : 'Khóa tài khoản'}">
-                                                                    <i class="bi bi-lock me-1"></i>Khóa
-                                                                </button>
-                                                            </form>
+                                                            <c:if test="${u.status == 'ACTIVE'}">
+                                                                <form action="${pageContext.request.contextPath}/admin/users" method="post" class="m-0" onsubmit="return confirm('Khóa tài khoản này và đăng xuất mọi phiên đang hoạt động?')">
+                                                                    <input type="hidden" name="csrfToken" value="${adminUserActionToken}"><input type="hidden" name="userId" value="${u.userId}">
+                                                                    <button type="submit" name="action" value="lock" class="btn btn-sm btn-outline-danger"><i class="bi bi-lock me-1"></i>Khóa</button>
+                                                                </form>
+                                                            </c:if>
+                                                            <c:if test="${u.status == 'LOCKED'}">
+                                                                <form action="${pageContext.request.contextPath}/admin/users" method="post" class="m-0"><input type="hidden" name="csrfToken" value="${adminUserActionToken}"><input type="hidden" name="userId" value="${u.userId}"><button type="submit" name="action" value="unlock" class="btn btn-sm btn-outline-success"><i class="bi bi-unlock me-1"></i>Mở khóa</button></form>
+                                                            </c:if>
                                                         </div>
                                                     </c:otherwise>
                                                 </c:choose>

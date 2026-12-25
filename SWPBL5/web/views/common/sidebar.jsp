@@ -32,6 +32,13 @@
                                 <span>Cấu hình phòng &amp; giường</span>
                             </a>
                         </li>
+                        <li>
+                            <a href="${pageContext.request.contextPath}/admin/security-audit"
+                               class="dscc-sidebar-link ${param.activeMenu == 'admin-security-audit' ? 'active' : ''}">
+                                <i class="bi bi-shield-check"></i>
+                                <span>Security &amp; Audit</span>
+                            </a>
+                        </li>
                     </ul>
                 </c:when>
 
@@ -144,6 +151,13 @@
                                 <span>Kế hoạch chăm sóc</span>
                             </a>
                         </li>
+                        <li>
+                             <a href="${pageContext.request.contextPath}/manager/task-assign"
+                                class="dscc-sidebar-link ${param.activeMenu == 'manager-task-assign' ? 'active' : ''}">
+                                 <i class="bi bi-list-task"></i>
+                                 <span>Phân công nhiệm vụ</span>
+                              </a>
+                         </li>
                         <li>
                             <a href="${pageContext.request.contextPath}/doctor/activities"
                                class="dscc-sidebar-link ${param.activeMenu == 'doctor-activities' ? 'active' : ''}">

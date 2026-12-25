@@ -13,6 +13,7 @@ import java.sql.SQLException;
 import java.util.Collections;
 import java.util.Map;
 import model.User;
+import service.SecurityAuditService;
 
 @WebServlet(name = "PublicNewsController", urlPatterns = {"/news", "/news/image"})
 public class PublicNewsController extends HttpServlet {
@@ -55,7 +56,7 @@ public class PublicNewsController extends HttpServlet {
             User user = session == null ? null : (User) session.getAttribute("currentUser");
             boolean owner = user != null && user.getUserId() == ((Number) image.get("authorId")).intValue();
             boolean manager = user != null && "MANAGER".equalsIgnoreCase(user.getRoleName());
-            if (!published && !owner && !manager) { response.sendError(HttpServletResponse.SC_FORBIDDEN); return; }
+            if (!published && !owner && !manager) { SecurityAuditService.denied(request, user); response.sendError(HttpServletResponse.SC_FORBIDDEN); return; }
             response.setContentType(String.valueOf(image.get("imageContentType")));
             response.setHeader("X-Content-Type-Options", "nosniff");
             response.setHeader("Content-Disposition", "inline");

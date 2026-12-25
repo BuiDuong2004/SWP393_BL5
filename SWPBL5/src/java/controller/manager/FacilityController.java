@@ -11,6 +11,7 @@ import java.util.Map;
 import java.util.UUID;
 import model.User;
 import service.FacilityService;
+import service.SecurityAuditService;
 
 /**
  * Controller xử lý toàn bộ luồng Quản lý phòng & giường cho vai trò MANAGER (/manager/facility).
@@ -98,21 +99,29 @@ public class FacilityController extends HttpServlet {
             // 3. Phân luồng xử lý nghiệp vụ: Manager chỉ được bố trí, đổi phòng/giường và giải phóng (không sửa/thêm phòng giường)
             String action = text(request, "action");
             if ("saveRoom".equals(action) || "saveBed".equals(action)) {
+                SecurityAuditService.denied(request, user);
                 response.sendError(HttpServletResponse.SC_FORBIDDEN, "Chỉ Admin mới có quyền thêm hoặc chỉnh sửa phòng, giường.");
                 return;
             }
             String success;
             switch (action) {
                 case "assign": // Bố trí bệnh nhân nội trú vào giường trống
-                    service.assign(integer(request, "patientId", 0), integer(request, "bedId", 0), user.getUserId(), text(request, "note"));
+                    int bedId = integer(request, "bedId", 0);
+                    service.assign(integer(request, "patientId", 0), bedId, user.getUserId(), text(request, "note"));
+                    SecurityAuditService.event(request, user, "ASSIGN_BED", "BED", String.valueOf(bedId), null);
                     success = "Đã bố trí bệnh nhân vào giường.";
                     break;
                 case "transfer": // Đổi phòng / giường cho bệnh nhân theo yêu cầu trong cùng transaction
-                    service.transfer(integer(request, "assignmentId", 0), integer(request, "targetBedId", 0), user.getUserId(), text(request, "note"));
+                    int assignmentId = integer(request, "assignmentId", 0);
+                    int targetBedId = integer(request, "targetBedId", 0);
+                    service.transfer(assignmentId, targetBedId, user.getUserId(), text(request, "note"));
+                    SecurityAuditService.event(request, user, "ASSIGN_BED", "BED_ASSIGNMENT", String.valueOf(assignmentId), "target_bed_id=" + targetBedId);
                     success = "Đã đổi phòng / giường và lưu lịch sử phân công.";
                     break;
                 case "release": // Giải phóng giường đang sử dụng và đóng phân công hiện tại
-                    service.release(integer(request, "assignmentId", 0), user.getUserId());
+                    int releasedAssignmentId = integer(request, "assignmentId", 0);
+                    service.release(releasedAssignmentId, user.getUserId());
+                    SecurityAuditService.event(request, user, "RELEASE_BED", "BED_ASSIGNMENT", String.valueOf(releasedAssignmentId), null);
                     success = "Đã giải phóng giường và lưu lịch sử phân công.";
                     break;
                 default:
@@ -178,6 +187,7 @@ public class FacilityController extends HttpServlet {
             return null;
         }
         if (!"MANAGER".equalsIgnoreCase(user.getRoleName()) || !"ACTIVE".equalsIgnoreCase(user.getStatus())) {
+            SecurityAuditService.denied(request, user);
             response.sendError(HttpServletResponse.SC_FORBIDDEN, "Chỉ Manager đang hoạt động được quản lý phòng và giường.");
             return null;
         }

@@ -1,0 +1,32 @@
+.security-audit-page { background: #f4f8f5; }
+.security-audit-hero {
+    position: relative;
+    overflow: hidden;
+    padding: clamp(1.4rem, 3vw, 2.2rem);
+    border: 0;
+    border-radius: 1.15rem;
+    color: #fff;
+    background: radial-gradient(circle at 88% 5%, rgba(94, 205, 151, .35), transparent 28%), linear-gradient(115deg, #075538, #0c8050);
+    box-shadow: 0 1rem 2.5rem rgba(6, 79, 49, .14);
+}
+.security-audit-hero p { max-width: 54rem; color: rgba(255,255,255,.75); }
+.security-audit-hero .hero-mark { display: grid; flex: 0 0 3rem; width: 3rem; height: 3rem; place-items: center; border: 1px solid rgba(255,255,255,.25); border-radius: .9rem; background: rgba(255,255,255,.12); font-size: 1.35rem; }
+.audit-stat-card { height: 100%; padding: 1.1rem 1.2rem; border: 1px solid #e4eee7; border-radius: .95rem; background: #fff; box-shadow: 0 .4rem 1.2rem rgba(20, 60, 38, .045); }
+.audit-stat-card .stat-icon { display: grid; width: 2.5rem; height: 2.5rem; place-items: center; border-radius: .75rem; font-size: 1.1rem; }
+.audit-filter-card, .audit-section { border: 1px solid #e5eee8 !important; border-radius: 1rem; box-shadow: 0 .55rem 1.5rem rgba(20, 60, 38, .05) !important; }
+.audit-section .card-header { padding: 1rem 1.2rem; border-bottom: 1px solid #edf2ee; border-radius: 1rem 1rem 0 0 !important; }
+.audit-section .table { --bs-table-hover-bg: #f4faf6; }
+.audit-section .table > :not(caption) > * > * { padding: .8rem .85rem; }
+.audit-section thead th { color: #637368; background: #f8fbf9; font-size: .72rem; font-weight: 700; letter-spacing: .055em; text-transform: uppercase; white-space: nowrap; }
+.audit-section tbody td { font-size: .86rem; vertical-align: middle; }
+.audit-section .table-footer { border-top: 1px solid #edf2ee; border-radius: 0 0 1rem 1rem; }
+.audit-time { min-width: 9.4rem; color: #324a3b; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.audit-event { display: inline-flex; align-items: center; gap: .4rem; padding: .35rem .55rem; border-radius: 999px; color: #0b6840; background: #e9f7ee; font-size: .73rem; font-weight: 700; white-space: nowrap; }
+.audit-event.is-lock { color: #a84324; background: #fff0e9; }
+.audit-event.is-denied { color: #8b5b00; background: #fff6da; }
+.audit-detail-row td { color: #66766b; background: #fbfdfb; }
+.audit-empty { padding: 2.1rem 1rem !important; color: #718075; text-align: center; }
+@media (max-width: 767.98px) {
+    .security-audit-page { padding: 1rem !important; }
+    .audit-section .card-header { align-items: flex-start !important; gap: .5rem; }
+}

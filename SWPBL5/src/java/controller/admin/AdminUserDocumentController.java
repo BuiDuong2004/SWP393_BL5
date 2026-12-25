@@ -13,6 +13,7 @@ import java.nio.charset.StandardCharsets;
 import model.User;
 import model.UserDocument;
 import service.AuthService;
+import service.SecurityAuditService;
 
 @WebServlet(name = "AdminUserDocumentController", urlPatterns = {"/admin/user-document"})
 public class AdminUserDocumentController extends HttpServlet {
@@ -23,7 +24,8 @@ public class AdminUserDocumentController extends HttpServlet {
         HttpSession session = request.getSession(false);
         User currentUser = session == null ? null : (User) session.getAttribute("currentUser");
         if (currentUser == null) {
-            response.sendError(HttpServletResponse.SC_FORBIDDEN);
+            SecurityAuditService.denied(request, null);
+            response.sendRedirect(response.encodeRedirectURL(request.getContextPath() + "/login"));
             return;
         }
         try {
@@ -31,7 +33,10 @@ public class AdminUserDocumentController extends HttpServlet {
             UserDocument document = authService.getUserDocument(documentId);
             if (document == null) { response.sendError(HttpServletResponse.SC_NOT_FOUND); return; }
             if (!"ADMIN".equalsIgnoreCase(currentUser.getRoleName()) && currentUser.getUserId() != document.getUserId()) {
-                response.sendError(HttpServletResponse.SC_FORBIDDEN);
+                SecurityAuditService.denied(request, currentUser);
+                response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+                request.setAttribute("deniedRole", currentUser.getRoleName());
+                request.getRequestDispatcher("/views/common/access-denied.jsp").forward(request, response);
                 return;
             }
             String filename = URLEncoder.encode(document.getOriginalFilename(), StandardCharsets.UTF_8.name()).replace("+", "%20");

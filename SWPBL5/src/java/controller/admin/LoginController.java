@@ -16,6 +16,8 @@ import java.io.IOException;
 import java.sql.SQLException;
 import model.User;
 import service.AuthService;
+import service.SecurityAuditService;
+import common.SessionRegistry;
 
 @WebServlet(name = "LoginController", urlPatterns = {"/login"})
 public class LoginController extends HttpServlet {
@@ -36,6 +38,9 @@ public class LoginController extends HttpServlet {
         if ("1".equals(request.getParameter("reset"))) {
             request.setAttribute("success", "Mật khẩu đã được cập nhật. Bạn có thể đăng nhập bằng email và mật khẩu mới.");
         }
+        if ("1".equals(request.getParameter("locked"))) {
+            request.setAttribute("error", "Tài khoản đã bị khóa hoặc chưa được kích hoạt. Vui lòng liên hệ quản trị viên.");
+        }
         request.getRequestDispatcher("/views/admin/login.jsp").forward(request, response);
     }
 
@@ -48,11 +53,19 @@ public class LoginController extends HttpServlet {
 
         try {
             User loggedInUser = authService.login(email, pass);
+            SecurityAuditService.login(request, loggedInUser.getUserId(), loggedInUser.getEmail(), "SUCCESS", null);
             // Lưu vào Session
             HttpSession session = request.getSession();
             session.setAttribute("currentUser", loggedInUser);
+            SessionRegistry.register(loggedInUser.getUserId(), session);
             HomeController.redirectToWorkspace(loggedInUser, request, response);
         } catch (IllegalArgumentException e) {
+            Integer attemptedUserId = null;
+            try { attemptedUserId = authService.findUserIdForAudit(email); }
+            catch (SQLException | ClassNotFoundException auditLookupError) { getServletContext().log("Cannot resolve account for failed login audit", auditLookupError); }
+            String reason = email == null || email.trim().isEmpty() || pass == null || pass.isEmpty()
+                    ? "MISSING_CREDENTIALS" : "AUTH_REJECTED";
+            SecurityAuditService.login(request, attemptedUserId, email, "FAILED", reason);
             request.setAttribute("error", e.getMessage());
             request.getRequestDispatcher("/views/admin/login.jsp").forward(request, response);
         } catch (SQLException | ClassNotFoundException e) {

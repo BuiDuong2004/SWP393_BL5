@@ -12,6 +12,7 @@ import java.util.Map;
 import java.util.UUID;
 import model.User;
 import service.StaffScheduleService;
+import service.SecurityAuditService;
 
 /**
  * Controller lịch trực cá nhân, gửi nguyện vọng nghỉ và đổi ca cho Bác sĩ / Y tá / Chăm sóc viên (/staff/schedule).
@@ -109,6 +110,7 @@ public class StaffScheduleController extends HttpServlet {
         }
         String role = user.getRoleName() == null ? "" : user.getRoleName().toUpperCase();
         if (!Arrays.asList("DOCTOR", "NURSE", "CAREGIVER").contains(role) || !"ACTIVE".equalsIgnoreCase(user.getStatus())) {
+            SecurityAuditService.denied(request, user);
             response.sendError(HttpServletResponse.SC_FORBIDDEN, "Chỉ nhân viên y tế đang hoạt động được truy cập lịch trực.");
             return null;
         }

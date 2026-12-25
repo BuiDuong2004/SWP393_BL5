@@ -15,6 +15,7 @@ import java.util.Map;
 import java.util.UUID;
 import model.User;
 import service.NewsService;
+import service.SecurityAuditService;
 
 @WebServlet(name = "StaffNewsController", urlPatterns = {"/staff/news"})
 @MultipartConfig(fileSizeThreshold = 1024 * 1024, maxFileSize = 5 * 1024 * 1024, maxRequestSize = 6 * 1024 * 1024)
@@ -25,7 +26,7 @@ public class StaffNewsController extends HttpServlet {
     protected void doGet(HttpServletRequest request, HttpServletResponse response) throws ServletException, IOException {
         User user = AuthGuard.requireRole(request, response, "NURSE", "CAREGIVER");
         if (user == null) return;
-        if (!"ACTIVE".equalsIgnoreCase(user.getStatus())) { response.sendError(HttpServletResponse.SC_FORBIDDEN); return; }
+        if (!"ACTIVE".equalsIgnoreCase(user.getStatus())) { SecurityAuditService.denied(request, user); response.sendError(HttpServletResponse.SC_FORBIDDEN); return; }
         HttpSession session = request.getSession();
         synchronized (session) {
             if (session.getAttribute("staffNewsToken") == null) session.setAttribute("staffNewsToken", UUID.randomUUID().toString());
@@ -53,7 +54,7 @@ public class StaffNewsController extends HttpServlet {
         request.setCharacterEncoding("UTF-8");
         User user = AuthGuard.requireRole(request, response, "NURSE", "CAREGIVER");
         if (user == null) return;
-        if (!"ACTIVE".equalsIgnoreCase(user.getStatus())) { response.sendError(HttpServletResponse.SC_FORBIDDEN); return; }
+        if (!"ACTIVE".equalsIgnoreCase(user.getStatus())) { SecurityAuditService.denied(request, user); response.sendError(HttpServletResponse.SC_FORBIDDEN); return; }
         HttpSession session = request.getSession(false);
         String token = session == null ? null : (String) session.getAttribute("staffNewsToken");
         if (token == null || !token.equals(request.getParameter("csrfToken"))) {

@@ -9,6 +9,7 @@ import java.util.*;
 import model.Activity;
 import model.User;
 import service.ActivityService;
+import service.SecurityAuditService;
 
 @WebServlet(name="ActivityController",urlPatterns={"/manager/activities","/manager/activities/create","/manager/activities/edit","/manager/activities/cancel"})
 public class ActivityController extends HttpServlet {
@@ -20,7 +21,7 @@ public class ActivityController extends HttpServlet {
         HttpSession session=req.getSession(false);
         User u=session==null?null:(User)session.getAttribute("currentUser");
         if(u==null){resp.sendRedirect(req.getContextPath()+"/login");return null;}
-        if(!"MANAGER".equals(u.getRoleName()) || !service.isActiveManager(u.getUserId())){resp.sendError(403);return null;}
+        if(!"MANAGER".equals(u.getRoleName()) || !service.isActiveManager(u.getUserId())){SecurityAuditService.denied(req,u);resp.sendError(403);return null;}
         synchronized(session){if(session.getAttribute("activityCsrf")==null)session.setAttribute("activityCsrf",UUID.randomUUID().toString());}
         return u;
     }

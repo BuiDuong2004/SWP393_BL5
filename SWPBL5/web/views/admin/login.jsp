@@ -8,8 +8,21 @@
 </jsp:include>
 
 <div class="container">
-    <div class="row justify-content-center">
-        <div class="col-11 col-sm-9 col-md-7 col-lg-5 col-xl-4">
+    <div class="row align-items-center justify-content-center g-4 py-4">
+        <div class="col-11 col-sm-9 col-md-8 col-lg-5">
+            <aside class="dscc-auth-contact h-100">
+                <div class="auth-contact-orb"><i class="bi bi-heart-pulse-fill"></i></div>
+                <span class="auth-contact-eyebrow">DSCC CARE CENTER</span>
+                <h2 class="fw-bold mt-2">Chăm sóc tận tâm,<br>kết nối an tâm.</h2>
+                <p class="text-white-50">Cần hỗ trợ đăng nhập hoặc sử dụng hệ thống? Liên hệ đội ngũ quản lý.</p>
+                <div class="auth-contact-info">
+                    <div><span class="auth-contact-icon"><i class="bi bi-chat-dots-fill"></i></span><span><small>Zalo / Điện thoại</small><strong>0972 757 184</strong></span></div>
+                    <div><span class="auth-contact-icon"><i class="bi bi-envelope-fill"></i></span><span><small>Email Admin</small><strong>duongbdh2004vk@gmail.com</strong></span></div>
+                </div>
+                <div class="auth-contact-note"><i class="bi bi-shield-check me-2"></i>Thông tin tài khoản được bảo vệ an toàn.</div>
+            </aside>
+        </div>
+        <div class="col-11 col-sm-9 col-md-8 col-lg-5 col-xl-4">
             <div class="dscc-auth-card">
                 <div class="dscc-auth-banner">
                     <div class="dscc-auth-logo">

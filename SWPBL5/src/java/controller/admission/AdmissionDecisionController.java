@@ -10,6 +10,7 @@ import java.io.IOException;
 import java.sql.SQLException;
 import model.User;
 import service.AdmissionFamilyService;
+import service.SecurityAuditService;
 
 /**
  * B4 (Đánh giá & quyết định tiếp nhận - phần Manager):
@@ -69,6 +70,11 @@ public class AdmissionDecisionController extends HttpServlet {
                         request.getParameter("capacityNote"),
                         request.getParameter("responseMessage")
                 );
+                SecurityAuditService.event(request, currentUser, "APPROVE_ADMISSION", "ADMISSION_REQUEST",
+                        String.valueOf(requestId), "created_patient_id=" + newPatientId);
+                Integer assignedBed = parseOptionalInt(request.getParameter("bedId"));
+                if (assignedBed != null) SecurityAuditService.event(request, currentUser, "ASSIGN_BED", "BED", String.valueOf(assignedBed),
+                        "admission_request_id=" + requestId);
                 response.sendRedirect(response.encodeRedirectURL(
                         request.getContextPath() + "/manager/admission?msg=approved&patientId=" + newPatientId));
             } else if ("reject".equals(action)) {
@@ -78,6 +84,7 @@ public class AdmissionDecisionController extends HttpServlet {
                         request.getParameter("capacityNote"),
                         request.getParameter("responseMessage")
                 );
+                SecurityAuditService.event(request, currentUser, "REJECT_ADMISSION", "ADMISSION_REQUEST", String.valueOf(requestId), null);
                 response.sendRedirect(response.encodeRedirectURL(
                         request.getContextPath() + "/manager/admission?msg=rejected"));
             } else {

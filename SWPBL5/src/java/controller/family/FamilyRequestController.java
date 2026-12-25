@@ -15,6 +15,7 @@ import java.sql.SQLException;
 import java.time.LocalDate;
 import model.User;
 import service.AdmissionFamilyService;
+import service.SecurityAuditService;
 
 /**
  * B1 (Đăng ký bệnh nhân mới / đặt lịch khám: /care/admission-request, Gửi Care Request: /care/care-request)
@@ -98,6 +99,9 @@ public class FamilyRequestController extends HttpServlet {
                     desiredAdmitDate, stayType, expectedDepartureDate,
                     roomPreference, title, content, pdfPart
             );
+            SecurityAuditService.event(request, currentUser,
+                    isAdmission ? "SUBMIT_ADMISSION_REQUEST" : "CREATE_CARE_REQUEST",
+                    "FAMILY_REQUEST", String.valueOf(createdId), null);
             response.sendRedirect(response.encodeRedirectURL(
                     request.getContextPath() + "/care/care-requests?msg=submitted&reqId=" + createdId));
         } catch (IllegalArgumentException | IllegalStateException e) {

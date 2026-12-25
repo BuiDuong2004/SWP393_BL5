@@ -12,6 +12,12 @@
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
     <link href="${pageContext.request.contextPath}/assets/css/dscc-theme.css" rel="stylesheet">
+    <c:if test="${param.pageTitle == 'Security & Audit'}">
+        <link href="${pageContext.request.contextPath}/assets/css/security-audit.css" rel="stylesheet">
+    </c:if>
+    <c:if test="${param.bodyClass == 'dscc-auth-body dscc-login-body'}">
+        <link href="${pageContext.request.contextPath}/assets/css/auth-pages.css" rel="stylesheet">
+    </c:if>
     <c:if test="${param.bodyClass == 'dscc-public-home'}">
         <link href="${pageContext.request.contextPath}/assets/css/home-public.css" rel="stylesheet">
     </c:if>
@@ -37,6 +43,9 @@
                     <span class="dscc-brand-sub d-none d-sm-block">Hệ thống Quản lý Chăm sóc Sa sút Trí tuệ</span>
                 </span>
             </a>
+        </div>
+        <div class="dscc-header-contact d-none d-lg-block me-auto ms-4 small text-white-50 text-nowrap">
+            Liên hệ quản lý: <span class="text-white">Zalo 0972 757 184 · Gmail duongbdh2004vk@gmail.com</span>
         </div>
         <c:choose>
             <c:when test="${not empty sessionScope.currentUser}">

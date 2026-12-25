@@ -163,6 +163,56 @@ public class UserDAO {
         }
     }
 
+    public Integer findUserIdByEmail(String email) throws SQLException, ClassNotFoundException {
+        if (email == null || email.trim().isEmpty()) return null;
+        String sql = "SELECT user_id FROM users WHERE LOWER(email) = LOWER(?) LIMIT 1";
+        try (Connection conn = DBContext.getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, email.trim());
+            try (ResultSet rs = ps.executeQuery()) { return rs.next() ? rs.getInt(1) : null; }
+        }
+    }
+
+    public String findStatusByUserId(int userId) throws SQLException, ClassNotFoundException {
+        String sql = "SELECT status FROM users WHERE user_id = ?";
+        try (Connection conn = DBContext.getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, userId);
+            try (ResultSet rs = ps.executeQuery()) { return rs.next() ? rs.getString(1) : null; }
+        }
+    }
+
+    public Integer findRoleIdByUserId(int userId) throws SQLException, ClassNotFoundException {
+        String sql = "SELECT role_id FROM users WHERE user_id = ?";
+        try (Connection conn = DBContext.getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, userId);
+            try (ResultSet rs = ps.executeQuery()) { return rs.next() ? rs.getInt(1) : null; }
+        }
+    }
+
+    public boolean updateManageableAccountStatus(int userId, String expectedStatus, String newStatus)
+            throws SQLException, ClassNotFoundException {
+        if (!("ACTIVE".equals(expectedStatus) || "LOCKED".equals(expectedStatus))
+                || !("ACTIVE".equals(newStatus) || "LOCKED".equals(newStatus))) return false;
+        String sql = "UPDATE users SET status = ? WHERE user_id = ? AND role_id <> 1 AND status = ?";
+        try (Connection conn = DBContext.getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, newStatus); ps.setInt(2, userId); ps.setString(3, expectedStatus);
+            return ps.executeUpdate() == 1;
+        }
+    }
+
+    public boolean activatePendingAccount(int userId) throws SQLException, ClassNotFoundException {
+        try (Connection conn = DBContext.getConnection(); PreparedStatement ps = conn.prepareStatement(
+                "UPDATE users SET status = 'ACTIVE' WHERE user_id = ? AND role_id <> 1 AND status = 'PENDING'")) {
+            ps.setInt(1, userId); return ps.executeUpdate() == 1;
+        }
+    }
+
+    public boolean isManageableAccount(int userId) throws SQLException, ClassNotFoundException {
+        try (Connection conn = DBContext.getConnection(); PreparedStatement ps = conn.prepareStatement(
+                "SELECT 1 FROM users WHERE user_id = ? AND role_id <> 1")) {
+            ps.setInt(1, userId); try (ResultSet rs = ps.executeQuery()) { return rs.next(); }
+        }
+    }
+
     public boolean updatePasswordByEmail(String email, String password) throws SQLException, ClassNotFoundException {
         String sql = "UPDATE users SET password = ? WHERE LOWER(email) = LOWER(?)";
         try (Connection conn = DBContext.getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
