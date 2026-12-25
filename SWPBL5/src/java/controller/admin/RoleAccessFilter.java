@@ -22,7 +22,7 @@ import model.User;
 import service.SecurityAuditService;
 
 /** Server-side role guard for every role-specific URL namespace. */
-@WebFilter(urlPatterns = {"/admin/*", "/manager/*", "/doctor/*", "/care/*", "/staff/*"})
+@WebFilter(urlPatterns = {"/admin/*", "/manager/*", "/doctor/*", "/care/*", "/staff/*", "/activities/file", "/activities/notifications"})
 public class RoleAccessFilter implements Filter {
     private final BiConsumer<HttpServletRequest, User> deniedRecorder;
     private static final Map<String, Set<String>> ACCESS = new HashMap<>();
@@ -58,6 +58,9 @@ public class RoleAccessFilter implements Filter {
         ACCESS.put("/care/incidents", roles("NURSE", "CAREGIVER", "FAMILY", "MANAGER", "DOCTOR"));
         ACCESS.put("/care/daily-care", roles("CAREGIVER"));
         ACCESS.put("/care/activities", roles("CAREGIVER"));
+        ACCESS.put("/activities/file", roles("MANAGER", "CAREGIVER", "FAMILY"));
+        ACCESS.put("/activities/notifications", roles("MANAGER", "CAREGIVER", "DOCTOR", "FAMILY"));
+        ACCESS.put("/care/family-activities", roles("FAMILY"));
         ACCESS.put("/care/family-activities", roles("FAMILY"));
         ACCESS.put("/care/family-portal", roles("FAMILY"));
         ACCESS.put("/care/admission-request", roles("FAMILY"));
