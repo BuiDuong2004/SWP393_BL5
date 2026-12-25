@@ -24,12 +24,9 @@
                 <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng"></button>
             </div>
         </c:if>
-        <c:if test="${not empty param.err}">
-            <div class="alert alert-danger mb-4"><c:out value="${param.err}" /></div>
-        </c:if>
-        <c:if test="${not empty error}">
-            <div class="alert alert-danger mb-4"><c:out value="${error}" /></div>
-        </c:if>
+        <jsp:include page="/views/common/error-alerts.jsp">
+            <jsp:param name="dbErrMsg" value="Hệ thống gặp lỗi khi lưu phản hồi xử lý. Vui lòng thử lại sau." />
+        </jsp:include>
 
         <div class="card-medical">
             <div class="card-medical-header">
@@ -123,6 +120,7 @@
                                             <div class="modal-dialog modal-lg">
                                                 <div class="modal-content">
                                                     <form action="${pageContext.request.contextPath}/care/family-requests" method="post">
+                                                        <input type="hidden" name="csrfToken" value="${csrfToken}">
                                                         <input type="hidden" name="requestId" value="${req.id}">
                                                         <div class="modal-header">
                                                             <h5 class="modal-title fw-bold text-primary">Phản hồi yêu cầu gia đình</h5>

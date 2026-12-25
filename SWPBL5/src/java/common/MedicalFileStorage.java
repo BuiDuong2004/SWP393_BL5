@@ -33,8 +33,49 @@ public final class MedicalFileStorage {
 
     private MedicalFileStorage() {
     }
-    /** Trả về null nếu không có file. File lỗi thì ném IllegalArgumentException với message hiện cho người dùng. */
-    public static Map<String, String> validateDocxPart(Part part) throws IOException {
+
+    /** Dữ liệu file .docx đã đọc sẵn và kiểm tra hợp lệ theo Mẫu 03. */
+    public static final class ValidatedDocx {
+        private final byte[] bytes;
+        private final String originalFilename;
+        private final Map<String, String> parsedFields;
+
+        private ValidatedDocx(byte[] bytes, String originalFilename, Map<String, String> parsedFields) {
+            this.bytes = bytes;
+            this.originalFilename = originalFilename;
+            this.parsedFields = parsedFields;
+        }
+
+        public byte[] getBytes() {
+            return bytes;
+        }
+
+        public String getOriginalFilename() {
+            return originalFilename;
+        }
+
+        public Map<String, String> getParsedFields() {
+            return parsedFields;
+        }
+    }
+
+    /** Ảnh chụp bản .docx cũ trước khi ghi đè để có thể khôi phục nếu commit DB thất bại. */
+    public static final class DocxBackup {
+        private final byte[] bytes;
+        private final String originalFilename;
+
+        private DocxBackup(byte[] bytes, String originalFilename) {
+            this.bytes = bytes;
+            this.originalFilename = originalFilename;
+        }
+
+        public boolean hasFile() {
+            return bytes != null && bytes.length > 0;
+        }
+    }
+
+    /** Đọc một lần và kiểm tra hợp lệ file .docx; trả về null nếu không có file. */
+    public static ValidatedDocx readAndValidateDocx(Part part) throws IOException {
         if (part == null || part.getSize() <= 0) {
             return null;
         }
@@ -45,21 +86,52 @@ public final class MedicalFileStorage {
         if (!name.toLowerCase(Locale.ROOT).endsWith(".docx")) {
             throw new ExamFormParser.ExamFormException(ExamFormParser.MSG_UNREADABLE);
         }
+        byte[] data;
         try (InputStream in = part.getInputStream()) {
-            return ExamFormParser.parse(in);
+            data = in.readNBytes((int) MAX_PDF_BYTES + 1);
         }
+        if (data.length < 1 || data.length > MAX_PDF_BYTES) {
+            throw new IllegalArgumentException("File bệnh án không được vượt quá 10MB.");
+        }
+        Map<String, String> parsed = ExamFormParser.parse(new java.io.ByteArrayInputStream(data));
+        return new ValidatedDocx(data, name, parsed);
     }
 
-    public static void saveDocx(int requestId, Part part) throws IOException {
-        if (part == null || part.getSize() <= 0) {
+    /** Trả về null nếu không có file. File lỗi thì ném IllegalArgumentException với message hiện cho người dùng. */
+    public static Map<String, String> validateDocxPart(Part part) throws IOException {
+        ValidatedDocx validated = readAndValidateDocx(part);
+        return validated == null ? null : validated.getParsedFields();
+    }
+
+    public static void saveDocxBytes(int requestId, ValidatedDocx docx) throws IOException {
+        if (docx == null) {
             return;
         }
-        byte[] data;
-        try (InputStream in = part.getInputStream()) { data = in.readNBytes((int) MAX_PDF_BYTES + 1); }
-        if (data.length < 1 || data.length > MAX_PDF_BYTES) throw new IllegalArgumentException("File bệnh án không được vượt quá 10MB.");
-        GoogleDriveSyncStorage.put(objectKey(requestId), data,
+        GoogleDriveSyncStorage.put(objectKey(requestId), docx.getBytes(),
                 "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-                extractSafeFilename(part.getSubmittedFileName()));
+                docx.getOriginalFilename());
+    }
+
+    public static DocxBackup snapshotDocx(int requestId) throws IOException {
+        byte[] existing = GoogleDriveSyncStorage.get(objectKey(requestId));
+        if (existing == null) {
+            return new DocxBackup(null, null);
+        }
+        return new DocxBackup(existing, GoogleDriveSyncStorage.originalFilename(objectKey(requestId)));
+    }
+
+    public static void restoreDocx(int requestId, DocxBackup backup) {
+        try {
+            if (backup != null && backup.hasFile()) {
+                GoogleDriveSyncStorage.put(objectKey(requestId), backup.bytes,
+                        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                        backup.originalFilename);
+            } else {
+                GoogleDriveSyncStorage.delete(objectKey(requestId));
+            }
+        } catch (IOException ignored) {
+            // best-effort cleanup on rollback
+        }
     }
 
     public static boolean hasDocx(int requestId) {
@@ -88,11 +160,6 @@ public final class MedicalFileStorage {
         }
         output.write(data);
     }
-
-
-
-
-
 
     public static String getOriginalFilename(int requestId) {
         try {

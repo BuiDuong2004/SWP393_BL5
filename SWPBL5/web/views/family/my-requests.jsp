@@ -157,15 +157,9 @@
                 <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng"></button>
             </div>
         </c:if>
-        <c:if test="${not empty param.err}">
-            <div class="alert alert-danger mb-4"><c:out value="${param.err}" /></div>
-        </c:if>
-        <c:if test="${not empty error}">
-            <div class="alert alert-danger d-flex align-items-center mb-4" role="alert">
-                <i class="bi bi-exclamation-triangle-fill me-2 fs-5"></i>
-                <div><c:out value="${error}" /></div>
-            </div>
-        </c:if>
+        <jsp:include page="/views/common/error-alerts.jsp">
+            <jsp:param name="dbErrMsg" value="Hệ thống gặp lỗi khi xử lý yêu cầu. Vui lòng thử lại sau." />
+        </jsp:include>
 
         <c:choose>
             <c:when test="${empty myRequests}">
@@ -321,6 +315,7 @@
                                     </c:if>
                                     <c:if test="${req.status == 'SUBMITTED' or req.status == 'RECEIVED' or req.status == 'ASSESSING' or req.status == 'IN_PROGRESS'}">
                                         <form action="${pageContext.request.contextPath}/care/care-requests" method="post" class="m-0">
+                                            <input type="hidden" name="csrfToken" value="${csrfToken}">
                                             <input type="hidden" name="action" value="cancel">
                                             <input type="hidden" name="requestId" value="${req.id}">
                                             <button type="submit" class="btn btn-sm btn-outline-danger"
@@ -343,6 +338,7 @@
                                             <div class="modal-content">
                                                 <form action="${pageContext.request.contextPath}/care/care-requests" method="post"
                                                       enctype="multipart/form-data">
+                                                    <input type="hidden" name="csrfToken" value="${csrfToken}">
                                                     <input type="hidden" name="action" value="edit">
                                                     <input type="hidden" name="requestId" value="${req.id}">
                                                     <div class="modal-header">
@@ -466,7 +462,14 @@
                                                                         </select>
                                                                     </div>
                                                                     <div class="col-md-6">
-                                                                        <label class="form-label small fw-semibold">Thay file bệnh án (.docx)</label>
+                                                                        <div class="d-flex justify-content-between align-items-center flex-wrap gap-1 mb-2">
+                                                                            <label class="form-label small fw-semibold mb-0">Thay file bệnh án (.docx)</label>
+                                                                            <a href="${pageContext.request.contextPath}/assets/templates/Mau_03_Ho_So_Kham_Benh.docx"
+                                                                               download="Mau_Benh_An.docx"
+                                                                               class="small fw-semibold text-primary text-decoration-none">
+                                                                                <i class="bi bi-download me-1"></i>Mẫu bệnh án
+                                                                            </a>
+                                                                        </div>
                                                                         <input type="file" name="medicalFile" class="form-control dscc-docx-autofill"
                                                                                data-check-url="${pageContext.request.contextPath}/care/check-exam-file"
                                                                                accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document">

@@ -17,6 +17,7 @@ import service.AdmissionFamilyService;
 @WebServlet(name = "DoctorAssessmentController", urlPatterns = {"/doctor/care-requests"})
 public class DoctorAssessmentController extends HttpServlet {
 
+    private static final String CSRF_TOKEN_ATTR = "doctorRequestAssessToken";
     private final AdmissionFamilyService service = new AdmissionFamilyService();
 
     @Override
@@ -26,6 +27,7 @@ public class DoctorAssessmentController extends HttpServlet {
         if (currentUser == null) {
             return;
         }
+        AuthGuard.ensureCsrfToken(request, CSRF_TOKEN_ATTR);
 
         String filterType = request.getParameter("filterType");
         String filterStatus = request.getParameter("filterStatus");
@@ -50,6 +52,9 @@ public class DoctorAssessmentController extends HttpServlet {
             return;
         }
         request.setCharacterEncoding("UTF-8");
+        if (!AuthGuard.verifyCsrfToken(request, response, CSRF_TOKEN_ATTR)) {
+            return;
+        }
 
         try {
             int requestId = Integer.parseInt(request.getParameter("requestId"));

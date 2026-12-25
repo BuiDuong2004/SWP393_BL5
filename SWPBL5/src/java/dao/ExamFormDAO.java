@@ -10,41 +10,47 @@ public class ExamFormDAO {
 
     public void save(int requestId, String fileName, Map<String, String> values)
             throws SQLException, ClassNotFoundException {
+        try (Connection c = DBContext.getConnection()) {
+            c.setAutoCommit(false);
+            try {
+                save(c, requestId, fileName, values);
+                c.commit();
+            } catch (SQLException e) {
+                c.rollback();
+                throw e;
+            }
+        }
+    }
+
+    /** Lưu dữ liệu Mẫu 03 trong transaction hiện có của caller. */
+    public void save(Connection c, int requestId, String fileName, Map<String, String> values)
+            throws SQLException {
         StringBuilder cols = new StringBuilder("request_id, original_file_name");
         StringBuilder qs = new StringBuilder("?, ?");
         for (ExamFields.Field f : ExamFields.ALL) {
             cols.append(", ").append(f.getKey());
             qs.append(", ?");
         }
-        try (Connection c = DBContext.getConnection()) {
-            c.setAutoCommit(false);
-            try {
-                try (PreparedStatement d = c.prepareStatement("DELETE FROM health_exam_form WHERE request_id = ?")) {
-                    d.setInt(1, requestId);
-                    d.executeUpdate();
+        try (PreparedStatement d = c.prepareStatement("DELETE FROM health_exam_form WHERE request_id = ?")) {
+            d.setInt(1, requestId);
+            d.executeUpdate();
+        }
+        try (PreparedStatement ps = c.prepareStatement(
+                "INSERT INTO health_exam_form (" + cols + ") VALUES (" + qs + ")")) {
+            int i = 1;
+            ps.setInt(i++, requestId);
+            ps.setString(i++, fileName);
+            for (ExamFields.Field f : ExamFields.ALL) {
+                String v = values.get(f.getKey());
+                if (f.isCheck()) {
+                    ps.setInt(i++, "1".equals(v) ? 1 : 0);
+                } else if (v == null || v.isEmpty()) {
+                    ps.setNull(i++, Types.VARCHAR);
+                } else {
+                    ps.setString(i++, v);
                 }
-                try (PreparedStatement ps = c.prepareStatement(
-                        "INSERT INTO health_exam_form (" + cols + ") VALUES (" + qs + ")")) {
-                    int i = 1;
-                    ps.setInt(i++, requestId);
-                    ps.setString(i++, fileName);
-                    for (ExamFields.Field f : ExamFields.ALL) {
-                        String v = values.get(f.getKey());
-                        if (f.isCheck()) {
-                            ps.setInt(i++, "1".equals(v) ? 1 : 0);
-                        } else if (v == null || v.isEmpty()) {
-                            ps.setNull(i++, Types.VARCHAR);
-                        } else {
-                            ps.setString(i++, v);
-                        }
-                    }
-                    ps.executeUpdate();
-                }
-                c.commit();
-            } catch (SQLException e) {
-                c.rollback();
-                throw e;
             }
+            ps.executeUpdate();
         }
     }
 

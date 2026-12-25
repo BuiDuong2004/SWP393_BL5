@@ -54,6 +54,13 @@
                             </a>
                         </li>
                         <li>
+                            <a href="${pageContext.request.contextPath}/manager/patients"
+                               class="dscc-sidebar-link ${param.activeMenu == 'manager-patients' ? 'active' : ''}">
+                                <i class="bi bi-person-lines-fill"></i>
+                                <span>Hồ sơ bệnh nhân</span>
+                            </a>
+                        </li>
+                        <li>
                             <a href="${pageContext.request.contextPath}/manager/staff"
                                class="dscc-sidebar-link ${param.activeMenu == 'manager-staff' ? 'active' : ''}">
                                 <i class="bi bi-calendar2-week-fill"></i>
