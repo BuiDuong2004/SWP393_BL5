@@ -74,4 +74,30 @@ public class ExamFormDAO {
             }
         }
     }
+    /** Sửa 1 trường. Trả về số dòng được cập nhật (0 nếu hồ sơ chưa có hoặc key không hợp lệ). */
+    public int updateField(int requestId, String key, String value)
+            throws SQLException, ClassNotFoundException {
+        ExamFields.Field field = null;
+        for (ExamFields.Field f : ExamFields.ALL) {
+            if (f.getKey().equals(key)) {
+                field = f;
+            }
+        }
+        if (field == null) {
+            return 0;
+        }
+        String sql = "UPDATE health_exam_form SET " + field.getKey() + " = ? WHERE request_id = ?";
+        try (Connection c = DBContext.getConnection();
+             PreparedStatement ps = c.prepareStatement(sql)) {
+            if (field.isCheck()) {
+                ps.setInt(1, "1".equals(value) ? 1 : 0);
+            } else if (value == null || value.isEmpty()) {
+                ps.setNull(1, Types.VARCHAR);
+            } else {
+                ps.setString(1, value);
+            }
+            ps.setInt(2, requestId);
+            return ps.executeUpdate();
+        }
+    }
 }

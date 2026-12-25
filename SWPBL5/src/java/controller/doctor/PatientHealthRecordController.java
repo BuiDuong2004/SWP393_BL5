@@ -1,8 +1,6 @@
 package controller.doctor;
 
-import common.AuthGuard;
-import common.ExamFields;
-import common.MedicalFileStorage;
+import common.*;
 import dao.ExamFormDAO;
 import dao.FamilyRequestDAO;
 import dao.StaffDAO;
@@ -15,15 +13,17 @@ import java.io.IOException;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.sql.SQLException;
+
+import jakarta.servlet.http.HttpSession;
 import model.FamilyRequest;
 import model.User;
-import common.Filters;
+
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 
-@WebServlet(urlPatterns = {"/doctor/patients", "/doctor/patient-health", "/doctor/patient-health/file"})
-public class PatientHealthRecordController extends HttpServlet {
+@WebServlet(urlPatterns = {"/doctor/patients", "/doctor/patient-health",
+        "/doctor/patient-health/file", "/doctor/patient-health/update"})public class PatientHealthRecordController extends HttpServlet {
 
     private final FamilyRequestDAO requestDAO = new FamilyRequestDAO();
     private final ExamFormDAO examDAO = new ExamFormDAO();
@@ -68,6 +68,36 @@ public class PatientHealthRecordController extends HttpServlet {
             request.setAttribute("error", "Không thể tải hồ sơ.");
         }
         request.getRequestDispatcher("/views/doctor/patient-health-record.jsp").forward(request, response);
+    }
+
+    protected void doPost(HttpServletRequest request, HttpServletResponse response)
+            throws ServletException, IOException {
+        request.setCharacterEncoding("UTF-8");
+        User user = AuthGuard.requireRole(request, response, "DOCTOR");
+        if (user == null) {
+            return;
+        }
+        String reqId = request.getParameter("requestId");
+        String key = request.getParameter("key");
+        String value = request.getParameter("value");
+        HttpSession session = request.getSession();
+        try {
+            int id = Integer.parseInt(reqId);
+            String clean = ExamFormParser.validateField(key, value); // cùng quy tắc với file docx
+            int n = new ExamFormDAO().updateField(id, key, clean);
+            if (n == 0) {
+                session.setAttribute("flashErr", "Không tìm thấy hồ sơ bệnh án để sửa.");
+            } else {
+                session.setAttribute("flashOk", "Đã cập nhật.");
+            }
+        } catch (ExamFormParser.ExamFormException e) {
+            session.setAttribute("flashErr", e.getMessage());
+        } catch (NumberFormatException e) {
+            session.setAttribute("flashErr", "Yêu cầu không hợp lệ.");
+        } catch (Exception e) {
+            session.setAttribute("flashErr", "Lỗi hệ thống, vui lòng thử lại.");
+        }
+        response.sendRedirect(request.getContextPath() + "/doctor/patients?requestId=" + reqId);
     }
 
     private void sendFile(Integer id, HttpServletResponse response) throws IOException {
