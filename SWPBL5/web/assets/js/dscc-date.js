@@ -300,8 +300,12 @@
             if (!input.files || !input.files.length) return;
             const fd = new FormData();
             fd.append('medicalFile', input.files[0]);
+            const csrfInput = input.form ? input.form.querySelector('input[name="csrfToken"]') : null;
+            const csrfToken = csrfInput ? csrfInput.value : '';
+            if (csrfToken) fd.append('csrfToken', csrfToken);
+            const headers = csrfToken ? {'X-CSRF-Token': csrfToken} : {};
             checking = true;
-            fetch(checkUrl, {method: 'POST', body: fd, credentials: 'same-origin'})
+            fetch(checkUrl, {method: 'POST', body: fd, headers: headers, credentials: 'same-origin'})
                 .then(function (r) {
                     if (!r.ok) throw new Error('http ' + r.status);
                     return r.json();
@@ -366,15 +370,31 @@
                 if (!target) {
                     return;
                 }
+                if (!target.dataset.origPlaceholder) {
+                    target.dataset.origPlaceholder = target.placeholder || 'dd/mm/yyyy';
+                }
+                const hiddenEl = target.dataset.hiddenId ? document.getElementById(target.dataset.hiddenId) : null;
+                const pickerEl = target.dataset.pickerId ? document.getElementById(target.dataset.pickerId) : null;
+                const btnEl = target.parentElement ? target.parentElement.querySelector('.dscc-date-btn') : null;
                 const isShort = sel.value === 'SHORT_TERM';
                 target.dataset.required = isShort ? 'true' : 'false';
                 target.required = isShort;
+                target.disabled = !isShort;
+                if (btnEl) {
+                    btnEl.disabled = !isShort;
+                }
                 if (mark) {
                     mark.classList.toggle('d-none', !isShort);
                 }
                 if (!isShort) {
+                    target.value = '';
+                    target.placeholder = 'Không cần (ở lâu dài)';
+                    if (hiddenEl) hiddenEl.value = '';
+                    if (pickerEl) pickerEl.value = '';
                     target.setCustomValidity('');
                     target.classList.remove('is-invalid');
+                } else {
+                    target.placeholder = target.dataset.origPlaceholder;
                 }
             }
             sel.addEventListener('change', syncStayRequirement);

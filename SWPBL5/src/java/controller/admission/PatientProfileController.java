@@ -19,6 +19,7 @@ import service.AdmissionFamilyService;
 @WebServlet(name = "PatientProfileController", urlPatterns = {"/manager/patients"})
 public class PatientProfileController extends HttpServlet {
 
+    private static final String CSRF_TOKEN_ATTR = "patientProfileToken";
     private final AdmissionFamilyService service = new AdmissionFamilyService();
 
     @Override
@@ -28,6 +29,7 @@ public class PatientProfileController extends HttpServlet {
         if (currentUser == null) {
             return;
         }
+        AuthGuard.ensureCsrfToken(request, CSRF_TOKEN_ATTR);
 
         String basePath = "/manager/patients";
         request.setAttribute("basePath", basePath);
@@ -80,6 +82,9 @@ public class PatientProfileController extends HttpServlet {
             return;
         }
         request.setCharacterEncoding("UTF-8");
+        if (!AuthGuard.verifyCsrfToken(request, response, CSRF_TOKEN_ATTR)) {
+            return;
+        }
 
         String basePath = "/manager/patients";
         String action = request.getParameter("action");

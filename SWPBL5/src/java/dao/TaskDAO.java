@@ -2,6 +2,7 @@ package dao;
 
 import common.DBContext;
 import java.sql.*;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
@@ -105,12 +106,26 @@ public class TaskDAO {
     }
 
     public static List<Map<String, Object>> patients() throws SQLException, ClassNotFoundException {
-        return query("SELECT id, patient_code, full_name FROM patient ORDER BY full_name");
+        return query("SELECT p.id, p.patient_code, p.full_name, "
+                + "(SELECT GROUP_CONCAT(DISTINCT rs.staff_id ORDER BY FIELD(rs.staff_role,'NURSE','CAREGIVER'), rs.id SEPARATOR ',') "
+                + "FROM patient_assignment pa "
+                + "JOIN bed b ON b.id = pa.bed_id "
+                + "JOIN room_staff rs ON rs.room_id = b.room_id "
+                + "WHERE pa.patient_id = p.id AND pa.assign_type = 'BED' AND pa.to_date IS NULL "
+                + "AND rs.to_date IS NULL AND rs.staff_role IN ('NURSE','CAREGIVER')) AS room_staff_ids "
+                + "FROM patient p ORDER BY p.full_name");
     }
 
     public static int reassign(int taskId, int staffId, int managerStaffId) throws SQLException, ClassNotFoundException {
         return update("UPDATE care_task SET assigned_staff_id = ?, assigned_by = ? "
                 + "WHERE id = ? AND status IN ('PENDING','IN_PROGRESS')", staffId, managerStaffId, taskId);
+    }
+
+    public static boolean hasTaskInHour(int staffId, Timestamp at)
+            throws SQLException, ClassNotFoundException {
+        return !query("SELECT id FROM care_task WHERE assigned_staff_id = ? "
+                + "AND DATE_FORMAT(scheduled_at, '%Y-%m-%d %H') = DATE_FORMAT(?, '%Y-%m-%d %H') "
+                + "AND status <> 'CANCELLED' LIMIT 1", staffId, at).isEmpty();
     }
 
     public static int create(int patientId, String title, Timestamp at, int staffId, int managerStaffId)
@@ -132,5 +147,43 @@ public class TaskDAO {
             return query(sql + "AND t.status = ? ORDER BY t.scheduled_at DESC", patientId, from, to, status);
         }
         return query(sql + "ORDER BY t.scheduled_at DESC", patientId, from, to);
+    }
+    // ---- Mẫu nhiệm vụ lặp lại ----
+
+    /** Sinh nhiệm vụ của ngày d từ các mẫu còn hiệu lực. Gọi nhiều lần không bị trùng (UNIQUE template_id + giờ). */
+    public static int generateForDate(LocalDate d) throws SQLException, ClassNotFoundException {
+        return update("INSERT IGNORE INTO care_task "
+                        + "(patient_id, task_type, title, scheduled_at, assigned_staff_id, assigned_by, template_id) "
+                        + "SELECT t.patient_id, t.task_type, t.title, TIMESTAMP(?, t.time_of_day), "
+                        + "t.assigned_staff_id, t.created_by, t.id "
+                        + "FROM care_task_template t "
+                        + "WHERE t.active = 1 AND t.start_date <= ? AND (t.end_date IS NULL OR t.end_date >= ?) "
+                        + "AND FIND_IN_SET(?, t.days_of_week) > 0",
+                d.toString(), d.toString(), d.toString(), String.valueOf(d.getDayOfWeek().getValue()));
+    }
+
+    public static List<Map<String, Object>> templates() throws SQLException, ClassNotFoundException {
+        return query("SELECT t.id, t.title, t.task_type, t.time_of_day, t.days_of_week, t.start_date, t.end_date, "
+                + "p.full_name AS patient_name, p.patient_code, u.full_name AS staff_name "
+                + "FROM care_task_template t JOIN patient p ON p.id = t.patient_id "
+                + "JOIN staff s ON s.id = t.assigned_staff_id JOIN users u ON u.user_id = s.user_id "
+                + "WHERE t.active = 1 ORDER BY t.time_of_day, p.full_name");
+    }
+
+    public static int createTemplate(int patientId, String type, String title, java.sql.Time time, String days,
+                                     java.sql.Date start, java.sql.Date end, int staffId, int creatorId)
+            throws SQLException, ClassNotFoundException {
+        return update("INSERT INTO care_task_template "
+                        + "(patient_id, task_type, title, time_of_day, days_of_week, start_date, end_date, assigned_staff_id, created_by) "
+                        + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                patientId, type, title, time, days, start, end, staffId, creatorId);
+    }
+
+    /** Dừng mẫu: các nhiệm vụ đã làm giữ nguyên, nhiệm vụ chưa làm từ bây giờ trở đi bị hủy. */
+    public static int stopTemplate(int templateId) throws SQLException, ClassNotFoundException {
+        int n = update("UPDATE care_task_template SET active = 0 WHERE id = ?", templateId);
+        update("UPDATE care_task SET status = 'CANCELLED' "
+                + "WHERE template_id = ? AND status = 'PENDING' AND scheduled_at > NOW()", templateId);
+        return n;
     }
 }

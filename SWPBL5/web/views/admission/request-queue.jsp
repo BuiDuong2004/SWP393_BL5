@@ -30,12 +30,9 @@
                 <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng"></button>
             </div>
         </c:if>
-        <c:if test="${not empty param.err}">
-            <div class="alert alert-danger mb-4"><c:out value="${param.err}" /></div>
-        </c:if>
-        <c:if test="${not empty error}">
-            <div class="alert alert-danger mb-4"><c:out value="${error}" /></div>
-        </c:if>
+        <jsp:include page="/views/common/error-alerts.jsp">
+            <jsp:param name="dbErrMsg" value="Hệ thống gặp lỗi khi cập nhật yêu cầu. Vui lòng thử lại sau." />
+        </jsp:include>
 
         <!-- Thống kê số lượng yêu cầu gia đình -->
         <div class="row g-3 mb-4">
@@ -203,6 +200,7 @@
                                             <div class="modal-dialog modal-lg">
                                                 <div class="modal-content">
                                                     <form action="${pageContext.request.contextPath}/manager/care-requests" method="post">
+                                                        <input type="hidden" name="csrfToken" value="${csrfToken}">
                                                         <div class="modal-header">
                                                             <h5 class="modal-title fw-bold text-primary">Xử lý yêu cầu</h5>
                                                             <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
@@ -349,6 +347,7 @@
                                             <div class="modal-dialog">
                                                 <div class="modal-content">
                                                     <form action="${pageContext.request.contextPath}/manager/care-requests" method="post">
+                                                        <input type="hidden" name="csrfToken" value="${csrfToken}">
                                                         <input type="hidden" name="requestId" value="${req.id}">
                                                         <input type="hidden" name="action" value="reject">
                                                         <div class="modal-header">

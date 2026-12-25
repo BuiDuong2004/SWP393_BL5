@@ -40,12 +40,9 @@
                 <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng"></button>
             </div>
         </c:if>
-        <c:if test="${not empty param.err}">
-            <div class="alert alert-danger mb-4"><c:out value="${param.err}" /></div>
-        </c:if>
-        <c:if test="${not empty error}">
-            <div class="alert alert-danger mb-4"><c:out value="${error}" /></div>
-        </c:if>
+        <jsp:include page="/views/common/error-alerts.jsp">
+            <jsp:param name="dbErrMsg" value="Hệ thống gặp lỗi khi cập nhật hồ sơ. Vui lòng thử lại sau." />
+        </jsp:include>
 
         <div class="row g-4">
             <!-- Cột trái: Form cập nhật hồ sơ bệnh nhân -->
@@ -53,7 +50,7 @@
                 <div class="card-medical">
                     <div class="card-medical-header">
                         <span><i class="bi bi-person-vcard-fill me-2"></i>THÔNG TIN HÀNH CHÍNH BỆNH NHÂN</span>
-                        <span class="badge ${patient.admissionStatus == 'ADMITTED' ? 'bg-success-subtle text-success' : 'bg-secondary-subtle text-secondary-emphasis'}">
+                        <span class="badge rounded-pill ${patient.admissionStatus == 'ADMITTED' ? 'bg-success-subtle text-success border border-success-subtle' : (patient.admissionStatus == 'DECEASED' ? 'bg-dark text-white' : 'bg-secondary-subtle text-secondary-emphasis border border-secondary-subtle')}">
                             <c:choose>
                                 <c:when test="${patient.admissionStatus == 'ADMITTED'}">Đang nội trú</c:when>
                                 <c:when test="${patient.admissionStatus == 'DISCHARGED'}">Đã xuất viện</c:when>
@@ -63,7 +60,10 @@
                         </span>
                     </div>
                     <div class="p-4">
-                        <form action="${pageContext.request.contextPath}${basePath}" method="post">
+                        <c:set var="statusLocked" value="${patient.admissionStatus == 'DISCHARGED' or patient.admissionStatus == 'DECEASED'}" />
+                        <form action="${pageContext.request.contextPath}${basePath}" method="post"
+                              <c:if test="${not statusLocked}">onsubmit="var s=this.querySelector('[name=admissionStatus]'); if(s && (s.value==='DISCHARGED'||s.value==='DECEASED')){ return confirm('Chuyển sang trạng thái Đã xuất viện / Đã mất sẽ trả giường, kết thúc phân công hiện tại và không thể chuyển ngược lại nữa. Bạn chắc chắn muốn lưu?'); }"</c:if>>
+                            <input type="hidden" name="csrfToken" value="${csrfToken}">
                             <input type="hidden" name="action" value="updateProfile">
                             <input type="hidden" name="patientId" value="${patient.id}">
 
@@ -112,13 +112,31 @@
                                     <input type="text" name="address" class="form-control" required maxlength="255" value="<c:out value='${patient.address}' />" placeholder="Địa chỉ thường trú / liên hệ">
                                 </div>
 
-                                <div class="col-md-4">
+                                <div class="col-md-6">
                                     <label class="form-label small fw-semibold">Trạng thái nội trú</label>
-                                    <select name="admissionStatus" class="form-select">
-                                        <option value="ADMITTED" ${patient.admissionStatus == 'ADMITTED' ? 'selected' : ''}>Đang nội trú</option>
-                                        <option value="DISCHARGED" ${patient.admissionStatus == 'DISCHARGED' ? 'selected' : ''}>Đã xuất viện</option>
-                                        <option value="DECEASED" ${patient.admissionStatus == 'DECEASED' ? 'selected' : ''}>Đã mất</option>
-                                    </select>
+                                    <c:choose>
+                                        <c:when test="${statusLocked}">
+                                            <input type="hidden" name="admissionStatus" value="${patient.admissionStatus}">
+                                            <select class="form-select bg-light" disabled>
+                                                <option selected>
+                                                    ${patient.admissionStatus == 'DISCHARGED' ? 'Đã xuất viện' : 'Đã mất'}
+                                                </option>
+                                            </select>
+                                            <div class="form-text text-muted">
+                                                <i class="bi bi-lock-fill me-1"></i>Trạng thái đã chốt (${patient.admissionStatus == 'DISCHARGED' ? 'Đã xuất viện' : 'Đã mất'}), không thể chuyển lại.
+                                            </div>
+                                        </c:when>
+                                        <c:otherwise>
+                                            <select name="admissionStatus" class="form-select">
+                                                <option value="ADMITTED" ${patient.admissionStatus == 'ADMITTED' ? 'selected' : ''}>Đang nội trú</option>
+                                                <option value="DISCHARGED" ${patient.admissionStatus == 'DISCHARGED' ? 'selected' : ''}>Đã xuất viện</option>
+                                                <option value="DECEASED" ${patient.admissionStatus == 'DECEASED' ? 'selected' : ''}>Đã mất</option>
+                                            </select>
+                                            <div class="form-text text-muted">
+                                                Lưu ý: Sau khi chuyển sang Đã xuất viện hoặc Đã mất sẽ tự trả giường và không thể đổi trạng thái lại.
+                                            </div>
+                                        </c:otherwise>
+                                    </c:choose>
                                 </div>
                             </div>
 
@@ -192,22 +210,39 @@
                                                     </span>
                                                 </div>
                                             </div>
-                                            <form action="${pageContext.request.contextPath}${basePath}" method="post" class="m-0">
-                                                <input type="hidden" name="action" value="unlinkFamily">
-                                                <input type="hidden" name="patientId" value="${patient.id}">
-                                                <input type="hidden" name="linkId" value="${fl.id}">
-                                                <button type="submit" class="btn btn-sm btn-outline-danger" title="Hủy liên kết"
-                                                        onclick="return confirm('Hủy liên kết tài khoản Family này?')">
-                                                    <i class="bi bi-trash"></i>
-                                                </button>
-                                            </form>
+                                            <c:choose>
+                                                <c:when test="${familyLinks.size() <= 1}">
+                                                    <button type="button" class="btn btn-sm btn-outline-secondary" disabled
+                                                            title="Mỗi bệnh nhân cần giữ ít nhất 1 tài khoản Family liên kết">
+                                                        <i class="bi bi-lock"></i>
+                                                    </button>
+                                                </c:when>
+                                                <c:otherwise>
+                                                    <form action="${pageContext.request.contextPath}${basePath}" method="post" class="m-0">
+                                                        <input type="hidden" name="csrfToken" value="${csrfToken}">
+                                                        <input type="hidden" name="action" value="unlinkFamily">
+                                                        <input type="hidden" name="patientId" value="${patient.id}">
+                                                        <input type="hidden" name="linkId" value="${fl.id}">
+                                                        <button type="submit" class="btn btn-sm btn-outline-danger" title="Hủy liên kết"
+                                                                onclick="return confirm('Hủy liên kết tài khoản Family này?')">
+                                                            <i class="bi bi-trash"></i>
+                                                        </button>
+                                                    </form>
+                                                </c:otherwise>
+                                            </c:choose>
                                         </div>
                                     </c:forEach>
+                                    <c:if test="${familyLinks.size() <= 1}">
+                                        <div class="form-text text-muted mt-0">
+                                            <i class="bi bi-info-circle me-1"></i>Mỗi bệnh nhân phải giữ ít nhất 1 tài khoản Family liên kết nên không thể gỡ tài khoản duy nhất.
+                                        </div>
+                                    </c:if>
                                 </div>
                             </c:otherwise>
                         </c:choose>
 
                         <form action="${pageContext.request.contextPath}${basePath}" method="post" class="border-top pt-3">
+                            <input type="hidden" name="csrfToken" value="${csrfToken}">
                             <input type="hidden" name="action" value="linkFamily">
                             <input type="hidden" name="patientId" value="${patient.id}">
                             <div class="fw-semibold small text-primary mb-2">Thêm / Cập nhật liên kết Family</div>

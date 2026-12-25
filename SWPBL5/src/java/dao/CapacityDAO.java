@@ -12,8 +12,7 @@ public class CapacityDAO {
 
     public AdmissionCapacity getAdmissionCapacity() throws SQLException, ClassNotFoundException {
         AdmissionCapacity cap = new AdmissionCapacity();
-        String sql = "SELECT total_beds, occupied_beds, free_beds, caregiver_slots, "
-                + "active_patients, free_caregiver_slots, can_admit_more "
+        String sql = "SELECT total_beds, occupied_beds, free_beds, active_patients "
                 + "FROM v_admission_capacity";
         try (Connection conn = DBContext.getConnection();
                 PreparedStatement ps = conn.prepareStatement(sql);
@@ -22,10 +21,7 @@ public class CapacityDAO {
                 cap.setTotalBeds(rs.getInt("total_beds"));
                 cap.setOccupiedBeds(rs.getInt("occupied_beds"));
                 cap.setFreeBeds(rs.getInt("free_beds"));
-                cap.setCaregiverSlots(rs.getInt("caregiver_slots"));
                 cap.setActivePatients(rs.getInt("active_patients"));
-                cap.setFreeCaregiverSlots(rs.getInt("free_caregiver_slots"));
-                cap.setCanAdmitMore(rs.getInt("can_admit_more"));
             }
         }
         return cap;
@@ -138,16 +134,8 @@ public class CapacityDAO {
     public int acceptAdmissionTransactional(
             FamilyRequest req,
             Integer managerStaffId,
-            String cognitiveLevel,
-            Integer mmseScore,
-            String mobilityLevel,
-            String selfCareLevel,
-            String wanderingRisk,
-            String fallRisk,
             String relationship,
             Integer bedId,
-            Integer doctorStaffId,
-            Integer caregiverStaffId,
             String capacityNote,
             String responseMessage
     ) throws SQLException, ClassNotFoundException {
@@ -182,6 +170,7 @@ public class CapacityDAO {
                         req.setFamilyUserId(rs.getInt("family_user_id"));
                     }
                 }
+                PatientDAO.ensureIdCardAvailable(conn, req.getIdCardNo(), null, req.getId());
 
                 Integer heldBedId = BedReservationDAO.findReservedBedId(conn, req.getId());
                 Integer effectiveBedId = bedId != null ? bedId : heldBedId;
@@ -222,31 +211,32 @@ public class CapacityDAO {
                     }
                 }
 
-                // 3. Generate unique patient_code (max 20 chars) and insert patient
-                String patientCode = generateNextPatientCode(conn);
+                // 3. Insert patient with an atomic placeholder code first, then derive BNxxxxx from generated AUTO_INCREMENT id
+                // so concurrent approvals cannot collide on SELECT MAX(id) + 1.
+                String tempPatientCode = "TMP-" + java.util.UUID.randomUUID().toString().replace("-", "").substring(0, 12);
                 int newPatientId;
                 String insertPatientSql = "INSERT INTO patient "
                         + "(patient_code, full_name, date_of_birth, gender, id_card_no, address, admission_status, admitted_at, "
                         + "cognitive_level, mmse_score, medical_history, mobility_level, self_care_level, wandering_risk, fall_risk) "
                         + "VALUES (?, ?, ?, ?, ?, ?, 'ADMITTED', NOW(), ?, ?, ?, ?, ?, ?, ?)";
                 try (PreparedStatement ps = conn.prepareStatement(insertPatientSql, Statement.RETURN_GENERATED_KEYS)) {
-                    ps.setString(1, patientCode);
+                    ps.setString(1, tempPatientCode);
                     ps.setString(2, req.getPatientName());
                     ps.setDate(3, req.getPatientDob());
                     ps.setString(4, req.getPatientGender() == null ? "O" : req.getPatientGender());
                     setNullableString(ps, 5, req.getIdCardNo());
                     setNullableString(ps, 6, req.getAddress());
-                    ps.setString(7, cognitiveLevel);
-                    if (mmseScore == null) {
+                    ps.setString(7, req.getCognitiveLevel());
+                    if (req.getMmseScore() == null) {
                         ps.setNull(8, Types.INTEGER);
                     } else {
-                        ps.setInt(8, mmseScore);
+                        ps.setInt(8, req.getMmseScore());
                     }
                     ps.setString(9, req.getContentBody());
-                    ps.setString(10, mobilityLevel);
-                    ps.setString(11, selfCareLevel);
-                    ps.setString(12, wanderingRisk);
-                    ps.setString(13, fallRisk);
+                    ps.setString(10, req.getMobilityLevel());
+                    ps.setString(11, req.getSelfCareLevel());
+                    ps.setString(12, req.getWanderingRisk());
+                    ps.setString(13, req.getFallRisk());
                     ps.executeUpdate();
                     try (ResultSet keys = ps.getGeneratedKeys()) {
                         if (!keys.next()) {
@@ -254,6 +244,12 @@ public class CapacityDAO {
                         }
                         newPatientId = keys.getInt(1);
                     }
+                }
+                String patientCode = resolveUniquePatientCode(conn, newPatientId);
+                try (PreparedStatement ps = conn.prepareStatement("UPDATE patient SET patient_code = ? WHERE id = ?")) {
+                    ps.setString(1, patientCode);
+                    ps.setInt(2, newPatientId);
+                    ps.executeUpdate();
                 }
 
                 // 4. Link Family -> Patient
@@ -304,14 +300,12 @@ public class CapacityDAO {
                         }
                     }
                 }
-                Integer finalDoctorId = doctorStaffId != null ? doctorStaffId
-                        : (roomDoctorId != null ? roomDoctorId : req.getDoctorId());
-                Integer finalCaregiverId = caregiverStaffId != null ? caregiverStaffId
-                        : (roomCaregiverId != null ? roomCaregiverId : req.getAssignedStaffId());
+                Integer finalDoctorId = roomDoctorId != null ? roomDoctorId : req.getDoctorId();
+                Integer finalCaregiverId = roomCaregiverId != null ? roomCaregiverId : req.getAssignedStaffId();
 
                 if (finalDoctorId != null) {
                     insertAssignment(conn, newPatientId, "DOCTOR", null, finalDoctorId, managerStaffId,
-                            doctorStaffId == null && roomDoctorId != null ? "Bác sĩ phụ trách phòng" : "Bác sĩ phụ trách tiếp nhận");
+                            roomDoctorId != null ? "Bác sĩ phụ trách phòng" : "Bác sĩ phụ trách tiếp nhận");
                     Integer docUserId = findUserIdByStaffId(conn, finalDoctorId);
                     if (docUserId != null) {
                         notifDAO.createNotification(conn, docUserId, "TASK_ASSIGNED",
@@ -332,7 +326,7 @@ public class CapacityDAO {
                 }
                 if (finalCaregiverId != null) {
                     insertAssignment(conn, newPatientId, "CAREGIVER", null, finalCaregiverId, managerStaffId,
-                            caregiverStaffId == null && roomCaregiverId != null ? "Điều dưỡng phụ trách phòng" : "Điều dưỡng phụ trách khi tiếp nhận");
+                            roomCaregiverId != null ? "Điều dưỡng phụ trách phòng" : "Điều dưỡng phụ trách khi tiếp nhận");
                     Integer cgUserId = findUserIdByStaffId(conn, finalCaregiverId);
                     if (cgUserId != null) {
                         notifDAO.createNotification(conn, cgUserId, "TASK_ASSIGNED",
@@ -382,15 +376,24 @@ public class CapacityDAO {
         }
     }
 
-    private String generateNextPatientCode(Connection conn) throws SQLException {
-        String sql = "SELECT COALESCE(MAX(id), 0) + 1 AS next_seq FROM patient";
-        int seq = 1;
-        try (PreparedStatement ps = conn.prepareStatement(sql); ResultSet rs = ps.executeQuery()) {
-            if (rs.next()) {
-                seq = rs.getInt("next_seq");
+    private String resolveUniquePatientCode(Connection conn, int patientId) throws SQLException {
+        String baseCode = String.format("BN%05d", patientId);
+        String candidate = baseCode;
+        int suffix = 1;
+        String checkSql = "SELECT 1 FROM patient WHERE patient_code = ? AND id <> ? LIMIT 1";
+        while (true) {
+            try (PreparedStatement ps = conn.prepareStatement(checkSql)) {
+                ps.setString(1, candidate);
+                ps.setInt(2, patientId);
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (!rs.next()) {
+                        return candidate;
+                    }
+                }
             }
+            candidate = baseCode + "-" + suffix;
+            suffix++;
         }
-        return String.format("BN%05d", seq);
     }
 
     private void insertAssignment(Connection conn, int patientId, String assignType,

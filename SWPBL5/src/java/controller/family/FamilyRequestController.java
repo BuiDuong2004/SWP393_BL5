@@ -24,6 +24,7 @@ import service.AdmissionFamilyService;
 @MultipartConfig(fileSizeThreshold = 1024 * 1024, maxFileSize = 15 * 1024 * 1024, maxRequestSize = 16 * 1024 * 1024)
 public class FamilyRequestController extends HttpServlet {
 
+    public static final String CSRF_TOKEN_ATTR = "familyRequestToken";
     private final AdmissionFamilyService service = new AdmissionFamilyService();
 
     @Override
@@ -33,6 +34,7 @@ public class FamilyRequestController extends HttpServlet {
         if (currentUser == null) {
             return;
         }
+        AuthGuard.ensureCsrfToken(request, CSRF_TOKEN_ATTR);
         String servletPath = request.getServletPath();
         if ("/care/care-requests".equals(servletPath)) {
             loadMyRequests(request, currentUser.getUserId());
@@ -64,6 +66,9 @@ public class FamilyRequestController extends HttpServlet {
             return;
         }
         request.setCharacterEncoding("UTF-8");
+        if (!AuthGuard.verifyCsrfToken(request, response, CSRF_TOKEN_ATTR)) {
+            return;
+        }
         String servletPath = request.getServletPath();
         if ("/care/care-requests".equals(servletPath)) {
             handleMyRequestAction(request, response, currentUser);
@@ -72,7 +77,7 @@ public class FamilyRequestController extends HttpServlet {
 
         String requestType = request.getParameter("requestType");
         boolean isAdmission = "/care/admission-request".equals(servletPath) || "ADMISSION".equals(requestType);
-        Integer patientId = parseOptionalInt(request.getParameter("patientId"));
+        Integer patientId = AuthGuard.parseOptionalInt(request.getParameter("patientId"));
         String patientName = request.getParameter("patientName");
         String patientDob = request.getParameter("patientDob");
         String patientGender = request.getParameter("patientGender");
@@ -98,9 +103,9 @@ public class FamilyRequestController extends HttpServlet {
         } catch (IllegalArgumentException | IllegalStateException e) {
             request.setAttribute("error", e.getMessage());
             forwardOnError(request, response, currentUser.getUserId(), requestType, isAdmission);
-        } catch (SQLException | ClassNotFoundException e) {
+        } catch (SQLException | ClassNotFoundException | IOException e) {
             getServletContext().log("Submit family request failed", e);
-            request.setAttribute("error", "Không thể gửi yêu cầu lúc này. Vui lòng thử lại.");
+            request.setAttribute("error", "Không thể gửi yêu cầu hoặc lưu file bệnh án lúc này. Vui lòng thử lại.");
             forwardOnError(request, response, currentUser.getUserId(), requestType, isAdmission);
         }
     }
@@ -122,7 +127,7 @@ public class FamilyRequestController extends HttpServlet {
                         requestId,
                         currentUser.getUserId(),
                         request.getParameter("requestType"),
-                        parseOptionalInt(request.getParameter("patientId")),
+                        AuthGuard.parseOptionalInt(request.getParameter("patientId")),
                         request.getParameter("patientName"),
                         request.getParameter("patientDob"),
                         request.getParameter("patientGender"),
@@ -145,7 +150,7 @@ public class FamilyRequestController extends HttpServlet {
             response.sendRedirect(response.encodeRedirectURL(
                     request.getContextPath() + "/care/care-requests?err="
                     + URLEncoder.encode(e.getMessage(), StandardCharsets.UTF_8.name())));
-        } catch (SQLException | ClassNotFoundException e) {
+        } catch (SQLException | ClassNotFoundException | IOException e) {
             getServletContext().log("Manage family request failed", e);
             response.sendRedirect(response.encodeRedirectURL(
                     request.getContextPath() + "/care/care-requests?msg=dberr"));
@@ -166,6 +171,7 @@ public class FamilyRequestController extends HttpServlet {
 
     private void forwardOnError(HttpServletRequest request, HttpServletResponse response,
             int familyUserId, String requestType, boolean isAdmission) throws ServletException, IOException {
+        AuthGuard.ensureCsrfToken(request, CSRF_TOKEN_ATTR);
         if (isAdmission) {
             prepareAdmissionForm(request);
             request.getRequestDispatcher("/views/family/admission-request.jsp").forward(request, response);
@@ -222,17 +228,6 @@ public class FamilyRequestController extends HttpServlet {
         } catch (SQLException | ClassNotFoundException e) {
             getServletContext().log("Load family requests failed", e);
             request.setAttribute("error", "Không thể tải danh sách yêu cầu từ cơ sở dữ liệu.");
-        }
-    }
-
-    private static Integer parseOptionalInt(String raw) {
-        if (raw == null || raw.trim().isEmpty()) {
-            return null;
-        }
-        try {
-            return Integer.parseInt(raw.trim());
-        } catch (NumberFormatException e) {
-            return null;
         }
     }
 }

@@ -41,6 +41,17 @@ public final class AuthGuard {
         return ldt == null ? "" : ldt.format(DISPLAY_DT_FMT);
     }
 
+    public static Integer parseOptionalInt(String raw) {
+        if (raw == null || raw.trim().isEmpty()) {
+            return null;
+        }
+        try {
+            return Integer.valueOf(raw.trim());
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
     public static User requireRole(HttpServletRequest request, HttpServletResponse response, String... allowedRoles)
             throws IOException, ServletException {
         HttpSession session = request.getSession(false);
@@ -63,5 +74,41 @@ public final class AuthGuard {
             return null;
         }
         return user;
+    }
+
+    /** Đảm bảo session có sẵn CSRF token và gắn vào attribute csrfToken cho JSP. */
+    public static String ensureCsrfToken(HttpServletRequest request, String sessionAttribute) {
+        HttpSession session = request.getSession();
+        String token;
+        synchronized (session) {
+            token = (String) session.getAttribute(sessionAttribute);
+            if (token == null) {
+                token = java.util.UUID.randomUUID().toString();
+                session.setAttribute(sessionAttribute, token);
+            }
+        }
+        request.setAttribute("csrfToken", token);
+        return token;
+    }
+
+    /** Kiểm tra CSRF token từ form parameter hoặc header X-CSRF-Token; trả false nếu đã ghi lỗi 403/400. */
+    public static boolean verifyCsrfToken(HttpServletRequest request, HttpServletResponse response,
+            String sessionAttribute) throws IOException {
+        HttpSession session = request.getSession(false);
+        String expected = session == null ? null : (String) session.getAttribute(sessionAttribute);
+        String supplied = request.getHeader("X-CSRF-Token");
+        if (supplied == null) {
+            try {
+                supplied = request.getParameter("csrfToken");
+            } catch (IllegalStateException ex) {
+                response.sendError(HttpServletResponse.SC_BAD_REQUEST, "Dữ liệu gửi lên vượt quá dung lượng cho phép.");
+                return false;
+            }
+        }
+        if (expected == null || !expected.equals(supplied)) {
+            response.sendError(HttpServletResponse.SC_FORBIDDEN, "Biểu mẫu đã hết hạn. Hãy tải lại trang.");
+            return false;
+        }
+        return true;
     }
 }
