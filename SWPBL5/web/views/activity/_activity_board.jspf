@@ -1,0 +1,54 @@
+<%@ page pageEncoding="UTF-8" %>
+<div class="am-board" data-board data-month="${month}">
+<div class="am-section-head">
+<div>
+<h2>Danh sách hoạt động</h2><p>Theo dõi lịch, không gian, người phụ trách và tiến độ.</p>
+</div>
+<div class="am-actions">
+<button type="button" class="btn btn-outline-success btn-sm" data-view="table" aria-pressed="true"><i class="bi bi-list-ul"></i> Danh sách</button>
+<button type="button" class="btn btn-outline-success btn-sm" data-view="calendar" aria-pressed="false"><i class="bi bi-calendar3"></i> Lịch tháng</button>
+<button type="button" class="btn btn-outline-success btn-sm" data-print><i class="bi bi-printer"></i> In</button>
+</div>
+</div>
+<div class="am-filters">
+<label class="am-search"><i class="bi bi-search"></i>
+<input class="form-control" data-query placeholder="Tìm tên hoạt động..." aria-label="Tìm tên hoạt động"></label><select class="form-select" data-type aria-label="Loại hoạt động"><option value="">Tất cả loại</option>
+<c:forEach var="tp" items="${types}"><option value="${tp}">${typeLabels[tp]}</option>
+</c:forEach></select><select class="form-select" data-state aria-label="Trạng thái"><option value="">Tất cả trạng thái</option><option value="PLANNED">Sắp diễn ra</option><option value="ONGOING">Đang thực hiện</option><option value="DONE">Hoàn thành</option><option value="CANCELLED">Đã hủy</option></select><span class="am-muted am-result" data-count>${fn:length(boardActivities)} kết quả</span>
+</div>
+<div data-table>
+<div class="table-responsive"><table class="table am-table">
+<thead>
+<tr><th>Hoạt động</th><th>Thời gian</th><th>Không gian</th><th>Phụ trách</th><th>Tham gia</th><th>Trạng thái</th><th><span class="visually-hidden">Thao tác</span></th>
+</tr></thead>
+<tbody>
+<c:forEach var="a" items="${boardActivities}">
+<tr data-activity data-type="${a.activity_type}" data-state="${a.status}" data-date="${fn:substring(a.start_time,0,10)}" data-start="${fn:substring(a.start_time,11,16)}">
+<td>
+<div class="am-activity-name"><span class="am-type-icon am-type-${a.activity_type}"><i class="bi bi-${typeIcons[a.activity_type]}"></i></span>
+<div><strong data-name><c:out value="${a.title}"/></strong><small><c:out value="${typeLabels[a.activity_type]}"/></small>
+</div>
+</div></td>
+<td class="am-nowrap"><strong><fmt:formatDate value="${a.start_time}" pattern="dd/MM/yyyy"/></strong><small><fmt:formatDate value="${a.start_time}" pattern="HH:mm"/> – <fmt:formatDate value="${a.end_time}" pattern="HH:mm"/></small></td>
+<td><i class="bi bi-geo-alt text-muted"></i> <c:out value="${a.room_name}"/></td>
+<td><c:out value="${not empty a.coordinator_name ? a.coordinator_name : detailCoordinator}"/></td>
+<td class="am-nowrap"><i class="bi bi-people text-muted"></i> ${a.participant_count}/${a.max_participants}</td>
+<td><span class="am-status am-status-${a.status}"><c:out value="${statusLabels[a.status]}"/></span>
+<c:if test="${not empty a.plan_status and a.plan_status ne 'APPROVED' and a.plan_status ne 'CLOSED'}"><small>${statusLabels[a.plan_status]}</small>
+</c:if></td>
+<td><a data-detail class="btn btn-outline-success btn-sm am-nowrap" href="${base}?plan=${a.month_plan_id}&amp;activity=${a.id}">Chi tiết <i class="bi bi-chevron-right"></i></a></td>
+</tr>
+</c:forEach>
+</tbody>
+</table>
+</div><p class="am-empty" data-empty ${not empty boardActivities ? 'hidden' : ''}>Không có hoạt động phù hợp. Chọn tháng khác hoặc thay đổi bộ lọc.</p>
+<div class="am-pagination" data-pager hidden>
+<button type="button" class="btn btn-sm btn-outline-success" data-prev>Trước</button><span data-page></span>
+<button type="button" class="btn btn-sm btn-outline-success" data-next>Sau</button>
+</div>
+</div>
+<div data-calendar hidden class="am-calendar">
+<div class="am-calendar-grid" data-calendar-grid>
+</div><p class="am-muted">Chọn tên hoạt động trong lịch để mở chi tiết.</p>
+</div>
+</div>
