@@ -67,11 +67,32 @@
                                 <span>Hồ sơ bệnh nhân</span>
                             </a>
                         </li>
+                                                <li>
+                            <a href="${pageContext.request.contextPath}/manager/activities"
+                               class="dscc-sidebar-link ${param.activeMenu == 'manager-activities' ? 'active' : ''}">
+                                <i class="bi bi-puzzle-fill"></i>
+                                <span>Kế hoạch hoạt động tháng</span>
+                            </a>
+                        </li>
                         <li>
-                            <a href="${pageContext.request.contextPath}/manager/staff"
-                               class="dscc-sidebar-link ${param.activeMenu == 'manager-staff' ? 'active' : ''}">
-                                <i class="bi bi-calendar2-week-fill"></i>
-                                <span>Nhân sự &amp; Ca trực</span>
+                            <a href="${pageContext.request.contextPath}/manager/activities?mode=review"
+                               class="dscc-sidebar-link ${param.activeMenu == 'manager-f5-review' ? 'active' : ''}">
+                                <i class="bi bi-clipboard-check"></i>
+                                <span>Duyệt kế hoạch hoạt động</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="${pageContext.request.contextPath}/manager/activities?mode=finance"
+                               class="dscc-sidebar-link ${param.activeMenu == 'manager-f5-finance' ? 'active' : ''}">
+                                <i class="bi bi-receipt"></i>
+                                <span>Ngân sách &amp; hóa đơn</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="${pageContext.request.contextPath}/manager/activities?mode=report"
+                               class="dscc-sidebar-link ${param.activeMenu == 'manager-f5-report' ? 'active' : ''}">
+                                <i class="bi bi-bar-chart-line"></i>
+                                <span>Báo cáo hoạt động tháng</span>
                             </a>
                         </li>
                         <li>
@@ -162,7 +183,7 @@
                             <a href="${pageContext.request.contextPath}/doctor/activities"
                                class="dscc-sidebar-link ${param.activeMenu == 'doctor-activities' ? 'active' : ''}">
                                 <i class="bi bi-graph-up-arrow"></i>
-                                <span>Đánh giá nhận thức</span>
+                                <span>Ghi chú &amp; đánh giá hoạt động</span>
                             </a>
                         </li>
                         <li>
@@ -288,7 +309,14 @@
                             <a href="${pageContext.request.contextPath}/care/activities"
                                class="dscc-sidebar-link ${param.activeMenu == 'caregiver-activities' ? 'active' : ''}">
                                 <i class="bi bi-music-note-beamed"></i>
-                                <span>Hoạt động nhận thức</span>
+                                <span>Đề xuất hoạt động</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="${pageContext.request.contextPath}/care/activities?mode=assigned"
+                               class="dscc-sidebar-link ${param.activeMenu == 'caregiver-f5-assigned' ? 'active' : ''}">
+                                <i class="bi bi-calendar-check"></i>
+                                <span>Hoạt động được giao</span>
                             </a>
                         </li>
                         <li>
@@ -355,6 +383,13 @@
                             </a>
                         </li>
                         <li>
+                            <a href="${pageContext.request.contextPath}/care/family-activities"
+                               class="dscc-sidebar-link ${param.activeMenu == 'family-activities' ? 'active' : ''}">
+                                <i class="bi bi-images"></i>
+                                <span>Album hoạt động người thân</span>
+                            </a>
+                        </li>
+                        <li>
                             <a href="${pageContext.request.contextPath}/care/incidents"
                                class="dscc-sidebar-link ${param.activeMenu == 'family-incidents' ? 'active' : ''}">
                                 <i class="bi bi-bell-fill"></i>
@@ -364,6 +399,19 @@
                     </ul>
                 </c:when>
             </c:choose>
+
+                        <c:if test="${userRole == 'MANAGER' or userRole == 'CAREGIVER' or userRole == 'DOCTOR' or userRole == 'FAMILY'}">
+                <div class="dscc-sidebar-section">Hoạt động nhận thức</div>
+                <ul class="dscc-sidebar-nav">
+                        <li>
+                            <a href="${pageContext.request.contextPath}/activities/notifications"
+                               class="dscc-sidebar-link ${param.activeMenu == 'bp06-notifications' ? 'active' : ''}">
+                                <i class="bi bi-bell"></i>
+                                <span>Thông báo</span>
+                            </a>
+                        </li>
+                </ul>
+            </c:if>
 
             <div class="dscc-sidebar-section">Tài khoản</div>
             <ul class="dscc-sidebar-nav">
