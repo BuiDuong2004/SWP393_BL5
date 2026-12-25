@@ -3,265 +3,941 @@ package service;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.time.*;
-import java.math.BigDecimal;
 import java.util.*;
 import model.User;
 import static dao.ActivityManagementDAO.*;
 
-/** Monthly activity, expenses, restricted patient media, and incident lifecycle. PostgreSQL. */
+/**
+* BP06. The controller owns the transaction. Lock the plan before changing its contents.
+*/
 public final class ActivityManagementService {
-    public static final ZoneId ZONE=ZoneId.of("Asia/Ho_Chi_Minh");
-    public static final String[] TYPES={"MUSIC","ART","MEMORY_GAME","READING","GARDENING","EXERCISE","GROUP","OTHER"};
-    private final Connection c; public final User user; public final String role; public final int staff;
-    public ActivityManagementService(Connection c,User user)throws SQLException{
-        this.c=c;this.user=user;
-        require(c.getMetaData().getDatabaseProductName().toLowerCase(Locale.ROOT).contains("postgresql"),"Luồng 5 yêu cầu PostgreSQL và migration tương ứng.");
-        Map<String,Object> current=one(c,"SELECT u.status,u.email,r.role_name,s.id AS staff_id,s.employment_status FROM users u JOIN roles r ON r.role_id=u.role_id LEFT JOIN staff s ON s.user_id=u.user_id WHERE u.user_id=?",user.getUserId());
-        permit(current!=null&&"ACTIVE".equals(current.get("status"))&&user.getRoleName().equals(current.get("role_name"))&&user.getEmail()!=null&&user.getEmail().equalsIgnoreCase(s(current,"email")),"Tài khoản hoặc quyền không còn hiệu lực.");
-        role=user.getRoleName();staff=current.get("staff_id")==null?0:id(current,"staff_id");
-        if(!is("ADMIN","FAMILY"))require(staff>0&&"WORKING".equals(current.get("employment_status")),"Cần hồ sơ nhân viên WORKING trong bảng staff.");
+    public static final ZoneId ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
+    public static final String[] TYPES = {"MUSIC", "ART", "MEMORY_GAME", "READING", "GARDENING", "EXERCISE", "GROUP", "OTHER"};
+    private final Connection c;
+    public final User user;
+    public final String role;
+    public final int staff;
+
+    public ActivityManagementService(Connection c, User user) throws SQLException {
+        this.c = c;
+        this.user = user;
+        try (java.sql.Statement st = c.createStatement()) {
+            st.execute("SET SESSION time_zone = '+07:00'");
+        }
+        Map<String, Object> current = one(c,
+                "SELECT u.status,u.email,r.role_name,s.id AS staff_id,s.employment_status "
+                + "FROM users u "
+                + "JOIN roles r ON r.role_id=u.role_id "
+                + "LEFT JOIN staff s ON s.user_id=u.user_id "
+                + "WHERE u.user_id=?", user.getUserId());
+        permit(current != null && "ACTIVE".equals(current.get("status")) && user.getRoleName() != null && user.getRoleName().equals(current.get("role_name")) && user.getEmail() != null && user.getEmail().equalsIgnoreCase(s(current, "email")), "Tài khoản hoặc quyền không còn hiệu lực.");
+        role = user.getRoleName();
+        staff = current.get("staff_id") == null ? 0 : id(current, "staff_id");
+        if (!is("ADMIN", "FAMILY")) permit(staff > 0 && "WORKING".equals(current.get("employment_status")), "Cần hồ sơ nhân viên WORKING trong bảng staff.");
     }
-    public boolean is(String... names){return Arrays.asList(names).contains(role);}
-    private void allow(String... roles){permit(is(roles),"Không có quyền thực hiện thao tác.");}
-    public static void permit(boolean b,String msg){if(!b)throw new SecurityException(msg);}
-    public static void require(boolean b,String msg){if(!b)throw new IllegalArgumentException(msg);}
-    public static int id(Map<String,Object> m,String k){return ((Number)m.get(k)).intValue();}
-    public static long num(Map<String,Object> m,String k){return ((Number)m.get(k)).longValue();}
-    public static String s(Map<String,Object> m,String k){return Objects.toString(m.get(k),"");}
-    public static String choice(String v,String... values){require(Arrays.asList(values).contains(v),"Giá trị không hợp lệ: "+v);return v;}
-    public static String text(String v,int max){v=v==null?"":v.trim();require(!v.isEmpty()&&v.length()<=max,"Thông tin bắt buộc, tối đa "+max+" ký tự.");return v;}
-    public static String optional(String v,int max){v=v==null?"":v.trim();require(v.length()<=max,"Thông tin quá dài.");return v;}
-    public static long money(String v){long n=Long.parseLong(v);require(n>0&&n<=1_000_000_000_000L,"Số tiền VND phải dương và không vượt 1.000 tỷ.");return n;}
-    private Map<String,Object> plan(int id,boolean lock)throws SQLException{
-        Map<String,Object> p=one(c,"SELECT * FROM flow5_month_plan WHERE id=?"+(lock?" FOR UPDATE":""),id);require(p!=null,"Không tìm thấy kế hoạch.");return p;
+
+    public boolean is(String... names) {
+        return Arrays.asList(names).contains(role);
     }
-    private boolean draft(Map<String,Object> p){return "DRAFT".equals(p.get("status"));}
-    private void owner(Map<String,Object> p){allow("MANAGER");permit(id(p,"manager_id")==staff,"Chỉ Manager phụ trách được xử lý.");}
-    private void planner(Map<String,Object> p){allow("CAREGIVER");permit(id(p,"created_by_staff_id")==staff,"Chỉ Caregiver lập kế hoạch được sửa.");}
-    private void coordinator(Map<String,Object> p){allow("CAREGIVER");permit(id(p,"coordinator_id")==staff,"Chỉ Caregiver đầu mối được thực hiện.");}
-    private void approved(Map<String,Object> p){require("APPROVED".equals(p.get("status")),"Kế hoạch chưa duyệt hoặc đã đóng.");}
-    private Map<String,Object> act(int activity,boolean lock)throws SQLException{
-        Map<String,Object> a=one(c,"SELECT * FROM activity WHERE id=?"+(lock?" FOR UPDATE":""),activity);require(a!=null&&a.get("month_plan_id")!=null,"Hoạt động cũ chỉ xem; không thuộc kế hoạch tháng.");return a;
+
+    private void allow(String... roles) {
+        permit(is(roles), "Không có quyền thực hiện thao tác.");
     }
-    private Map<String,Object> part(int pid)throws SQLException{
-        Map<String,Object> a=one(c,"SELECT * FROM activity_participation WHERE id=?",pid);require(a!=null,"Không tìm thấy bệnh nhân tham gia.");return a;
+
+    public static void permit(boolean b, String msg) {
+        if (!b) throw new SecurityException(msg);
     }
-    private void staffRole(int id,String expected)throws SQLException{
-        require(total(c,"SELECT COUNT(*) FROM staff s JOIN users u ON u.user_id=s.user_id JOIN roles r ON r.role_id=u.role_id WHERE s.id=? AND s.employment_status='WORKING' AND u.status='ACTIVE' AND r.role_name=?",id,expected)==1,"Nhân viên không đúng vai trò hoặc không hoạt động.");
+
+    public static void require(boolean b, String msg) {
+        if (!b) throw new IllegalArgumentException(msg);
     }
-    private boolean assigned(int patient)throws SQLException{
-        return total(c,"SELECT COUNT(*) FROM patient_assignment WHERE patient_id=? AND staff_id=? AND assign_type=? AND from_date<=CURRENT_DATE AND (to_date IS NULL OR to_date>=CURRENT_DATE)",patient,staff,role)>0;
+
+    public static int id(Map<String, Object> m, String k) {
+        return ((Number)m.get(k)).intValue();
     }
-    private boolean linked(int patient)throws SQLException{
-        return total(c,"SELECT COUNT(*) FROM patient_family WHERE patient_id=? AND family_user_id=?",patient,user.getUserId())>0;
+
+    public static long num(Map<String, Object> m, String k) {
+        return ((Number)m.get(k)).longValue();
     }
-    private void logPlan(int p,String decision,String note)throws SQLException{update(c,"INSERT INTO flow5_plan_review(plan_id,actor_user_id,decision,note) VALUES(?,?,?,?)",p,user.getUserId(),decision,note);}
-    private void notifyUser(int uid,String type,String title,String content,String ref,int rid)throws SQLException{
-        update(c,"INSERT INTO notification(recipient_user_id,notif_type,title,content,ref_type,ref_id) SELECT user_id,?,?,?,?,? FROM users WHERE user_id=? AND status='ACTIVE'",type,title,content,ref,rid,uid);
+
+    public static String s(Map<String, Object> m, String k) {
+        return Objects.toString(m.get(k), "");
     }
-    private void notifyStaff(int sid,String type,String title,String ref,int rid)throws SQLException{
-        Map<String,Object> s=one(c,"SELECT user_id FROM staff WHERE id=?",sid);if(s!=null)notifyUser(id(s,"user_id"),type,title,"Mở chức năng Luồng 5 để xem chi tiết.",ref,rid);
+
+    public static String choice(String v, String... values) {
+        require(Arrays.asList(values).contains(v), "Giá trị không hợp lệ: " + v);
+        return v;
     }
-    private void notifyRole(String r,String type,String title,String ref,int rid)throws SQLException{
-        for(Map<String,Object> u:rows(c,"SELECT u.user_id FROM users u JOIN roles r ON r.role_id=u.role_id WHERE r.role_name=? AND u.status='ACTIVE'",r))notifyUser(id(u,"user_id"),type,title,"Mở chức năng Luồng 5 để xem chi tiết.",ref,rid);
+
+    public static String text(String v, int max) {
+        v = v == null ? "" : v.trim();
+        require(!v.isEmpty() && v.length() <= max, "Thông tin bắt buộc, tối đa " + max + " ký tự.");
+        return v;
     }
-    private void notifyFamily(int patient,String type,String title,String ref,int rid,boolean incident)throws SQLException{
-        for(Map<String,Object> u:rows(c,"SELECT family_user_id FROM patient_family WHERE patient_id=? AND "+(incident?"notify_level IN ('ALL','INCIDENT_ONLY')":"notify_level='ALL'"),patient))notifyUser(id(u,"family_user_id"),type,title,"Có cập nhật về người thân. Vui lòng đăng nhập để xem.",ref,rid);
+
+    public static String optional(String v, int max) {
+        v = v == null ? "" : v.trim();
+        require(v.length() <= max, "Thông tin quá dài.");
+        return v;
     }
-    public List<Map<String,Object>> plans(LocalDate month)throws SQLException{
-        allow("MANAGER","CAREGIVER");String where=is("CAREGIVER")?" AND ((p.created_by_staff_id=? AND p.status IN ('DRAFT','SUBMITTED','REJECTED')) OR (p.coordinator_id=? AND p.status IN ('APPROVED','CLOSED')))":" AND p.manager_id=?";
-        String sql="SELECT p.*,mu.full_name AS manager_name,cu.full_name AS coordinator_name,(SELECT COALESCE(SUM(quantity*unit_price),0) FROM flow5_budget_line WHERE plan_id=p.id) AS estimated,(SELECT COALESCE(SUM(amount),0) FROM flow5_invoice WHERE plan_id=p.id AND status='APPROVED') AS spent FROM flow5_month_plan p JOIN staff ms ON ms.id=p.manager_id JOIN users mu ON mu.user_id=ms.user_id JOIN staff cs ON cs.id=p.coordinator_id JOIN users cu ON cu.user_id=cs.user_id WHERE p.plan_month=?"+where+" ORDER BY p.id";
-        return is("CAREGIVER")?rows(c,sql,month,staff,staff):rows(c,sql,month,staff);
+
+    public static long money(String v) {
+        long n = Long.parseLong(v);
+        require(n > 0 && n <= 1000000000000L, "Số tiền VND phải dương và không vượt 1.000 tỷ.");
+        return n;
     }
-    public List<Map<String,Object>> caregivers()throws SQLException{allow("MANAGER");return rows(c,"SELECT s.id,u.full_name,s.staff_code FROM staff s JOIN users u ON u.user_id=s.user_id JOIN roles r ON r.role_id=u.role_id WHERE r.role_name='CAREGIVER' AND u.status='ACTIVE' AND s.employment_status='WORKING' ORDER BY u.full_name");}
-    public List<Map<String,Object>> managers()throws SQLException{allow("CAREGIVER");return rows(c,"SELECT s.id,u.full_name,s.staff_code FROM staff s JOIN users u ON u.user_id=s.user_id JOIN roles r ON r.role_id=u.role_id WHERE r.role_name='MANAGER' AND u.status='ACTIVE' AND s.employment_status='WORKING' ORDER BY u.full_name");}
-    public List<Map<String,Object>> doctors()throws SQLException{allow("MANAGER");return rows(c,"SELECT s.id,u.full_name FROM staff s JOIN users u ON u.user_id=s.user_id JOIN roles r ON r.role_id=u.role_id WHERE r.role_name='DOCTOR' AND u.status='ACTIVE' AND s.employment_status='WORKING' ORDER BY u.full_name");}
-    public List<Map<String,Object>> rooms()throws SQLException{allow("MANAGER","CAREGIVER");return rows(c,"SELECT id,room_code,name,capacity FROM room WHERE status='ACTIVE' AND room_type IN ('ACTIVITY','REHAB') ORDER BY room_code");}
-    public int createPlan(LocalDate month,String title,String obj,long limit,int cg)throws SQLException{
-        allow("CAREGIVER");require(month.getDayOfMonth()==1&&!month.isBefore(LocalDate.now(ZONE).withDayOfMonth(1)),"Chỉ tạo kế hoạch tháng hiện tại hoặc tương lai.");staffRole(cg,"MANAGER");
-        return insert(c,"INSERT INTO flow5_month_plan(plan_month,title,objectives,budget_limit,manager_id,coordinator_id,created_by_staff_id) VALUES(?,?,?,?,?,?,?)",month,text(title,200),text(obj,4000),limit,cg,staff,staff);
+
+    private Map<String, Object> plan(int id, boolean lock) throws SQLException {
+        Map<String, Object> p = one(c, "SELECT * FROM activity_month_plan WHERE id=?" + (lock ? " FOR UPDATE" : ""), id);
+        require(p != null, "Không tìm thấy kế hoạch.");
+        return p;
     }
-    public void editPlan(int pid,String title,String objectives,long limit,int cg)throws SQLException{
-        Map<String,Object> p=plan(pid,true);planner(p);require(draft(p),"Chỉ sửa bản nháp.");staffRole(cg,"MANAGER");require(limit>=estimated(pid),"Ngân sách nhỏ hơn tổng dự toán.");
-        update(c,"UPDATE flow5_month_plan SET title=?,objectives=?,budget_limit=?,manager_id=? WHERE id=?",text(title,200),text(objectives,4000),limit,cg,pid);
+
+    private boolean draft(Map<String, Object> p) {
+        return "DRAFT".equals(p.get("status"));
     }
-    private long estimated(int pid)throws SQLException{return total(c,"SELECT COALESCE(SUM(quantity*unit_price),0) FROM flow5_budget_line WHERE plan_id=?",pid);}
-    public Map<String,Object> detail(int pid)throws SQLException{
-        Map<String,Object> p=plan(pid,false);allow("MANAGER","CAREGIVER");if(is("MANAGER"))owner(p);else permit((id(p,"created_by_staff_id")==staff&&Arrays.asList("DRAFT","SUBMITTED","REJECTED").contains(p.get("status")))||(id(p,"coordinator_id")==staff&&Arrays.asList("APPROVED","CLOSED").contains(p.get("status"))),"Không có quyền xem kế hoạch.");return p;
+
+    private void owner(Map<String, Object> p) {
+        allow("MANAGER");
+        permit(id(p, "manager_id") == staff, "Chỉ Manager phụ trách được xử lý.");
     }
-    public List<Map<String,Object>> activities(int pid)throws SQLException{detail(pid);return rows(c,"SELECT a.*,r.name AS room_name,(SELECT COUNT(*) FROM activity_participation ap WHERE ap.activity_id=a.id) AS participant_count FROM activity a LEFT JOIN room r ON r.id=a.room_id WHERE a.month_plan_id=? ORDER BY a.start_time",pid);}
-    public List<Map<String,Object>> legacy(LocalDate month)throws SQLException{allow("MANAGER");return rows(c,"SELECT a.id,a.title,a.start_time,a.end_time,a.status FROM activity a WHERE a.month_plan_id IS NULL AND a.start_time>=? AND a.start_time<? ORDER BY a.start_time",month.atStartOfDay(),month.plusMonths(1).atStartOfDay());}
-    public List<Map<String,Object>> budget(int pid)throws SQLException{detail(pid);return rows(c,"SELECT b.*,a.title AS activity_title,b.quantity*b.unit_price AS line_total, (SELECT COALESCE(SUM(i.amount),0) FROM flow5_invoice i WHERE i.budget_line_id=b.id AND i.status='APPROVED') AS spent FROM flow5_budget_line b JOIN activity a ON a.id=b.activity_id WHERE b.plan_id=? ORDER BY b.id",pid);}
-    public void settleNoExpense(int pid,int line,String note)throws SQLException{
-        Map<String,Object> p=plan(pid,true);owner(p);approved(p);
-        require(total(c,"SELECT COUNT(*) FROM flow5_budget_line b JOIN activity a ON a.id=b.activity_id WHERE b.id=? AND b.plan_id=? AND a.status IN ('DONE','CANCELLED') AND NOT EXISTS(SELECT 1 FROM flow5_invoice i WHERE i.budget_line_id=b.id AND i.status IN ('APPROVED','PENDING'))",line,pid)==1,"Chỉ xác nhận không phát sinh khi buổi đã kết thúc/hủy và không có hóa đơn đang chờ/đã duyệt.");
-        update(c,"UPDATE flow5_budget_line SET no_expense_note=?,settled_by=?,settled_at=CURRENT_TIMESTAMP WHERE id=? AND plan_id=?",text(note,2000),user.getUserId(),line,pid);
+
+    private void planner(Map<String, Object> p) {
+        allow("CAREGIVER");
+        permit(id(p, "created_by_staff_id") == staff, "Chỉ Caregiver lập kế hoạch được sửa.");
     }
-    public List<Map<String,Object>> reviewEvents(int pid)throws SQLException{detail(pid);return rows(c,"SELECT e.decision,e.note,e.created_at,u.full_name,CASE WHEN e.invoice_id IS NOT NULL THEN 'INVOICE' ELSE 'PHOTO' END AS object_type,COALESCE(e.invoice_id,e.media_id) AS object_id FROM flow5_review_event e JOIN users u ON u.user_id=e.actor_user_id LEFT JOIN flow5_invoice i ON i.id=e.invoice_id LEFT JOIN flow5_media m ON m.id=e.media_id LEFT JOIN activity a ON a.id=m.activity_id WHERE (i.plan_id=? OR a.month_plan_id=?)"+" ORDER BY e.id DESC",pid,pid);}
-    public List<Map<String,Object>> invoices(int pid)throws SQLException{detail(pid);return rows(c,"SELECT i.id,i.vendor,i.invoice_no,i.invoice_date,i.amount,i.status,i.review_note,b.item_name FROM flow5_invoice i JOIN flow5_budget_line b ON b.id=i.budget_line_id WHERE i.plan_id=? ORDER BY i.id DESC",pid);}
-    public List<Map<String,Object>> history(int pid)throws SQLException{detail(pid);return rows(c,"SELECT h.*,u.full_name FROM flow5_plan_review h JOIN users u ON u.user_id=h.actor_user_id WHERE plan_id=? ORDER BY h.id DESC",pid);}
-    public List<Map<String,Object>> report(int pid)throws SQLException{detail(pid);return rows(c,"SELECT a.id,a.title,a.status,a.evaluation,COUNT(ap.id) AS enrolled,COUNT(CASE WHEN ap.attendance='ATTENDED' THEN 1 END) AS attended,COUNT(CASE WHEN ap.attendance='ABSENT' THEN 1 END) AS absent,COUNT(CASE WHEN ap.memory_observation='CONCERN' THEN 1 END) AS concern,COUNT(CASE WHEN ap.memory_observation='CONCERN' AND (ap.reviewed_at IS NULL OR ap.reviewed_at<ap.recorded_at) THEN 1 END) AS unreviewed,(SELECT COALESCE(SUM(b.quantity*b.unit_price),0) FROM flow5_budget_line b WHERE b.activity_id=a.id) AS estimated,(SELECT COALESCE(SUM(i.amount),0) FROM flow5_invoice i JOIN flow5_budget_line b ON b.id=i.budget_line_id WHERE b.activity_id=a.id AND i.status='APPROVED') AS spent FROM activity a LEFT JOIN activity_participation ap ON ap.activity_id=a.id WHERE a.month_plan_id=? GROUP BY a.id ORDER BY a.start_time",pid);}
-    private void validateWorkload(int cg,LocalDateTime start,LocalDateTime end)throws SQLException{
-        LocalDate day=start.toLocalDate();
-        long shifts=total(c,"SELECT COUNT(*) FROM work_shift WHERE staff_id=? AND (shift_date BETWEEN ? AND ? OR (shift_date=? AND end_time<=start_time))",cg,day,end.toLocalDate(),day.minusDays(1));
-        if(shifts>0)require(total(c,"SELECT COUNT(*) FROM work_shift WHERE staff_id=? AND status IN ('SCHEDULED','WORKING') AND shift_date+start_time<=? AND shift_date+end_time+CASE WHEN end_time<=start_time THEN INTERVAL '1 day' ELSE INTERVAL '0 day' END>=?",cg,start,end)>0,"Buổi nằm ngoài ca trực khả dụng đã khai báo.");
-        require(total(c,"SELECT COUNT(*) FROM care_task WHERE assigned_staff_id=? AND status IN ('PENDING','IN_PROGRESS') AND scheduled_at>=? AND scheduled_at<?",cg,start,end)==0,"Caregiver có nhiệm vụ chăm sóc trong khung giờ này.");
+
+    private void coordinator(Map<String, Object> p) {
+        allow("CAREGIVER");
+        permit(id(p, "coordinator_id") == staff, "Chỉ Caregiver đầu mối được thực hiện.");
     }
-    public int saveActivity(int pid,int aid,String title,String type,String description,String objective,String materials,String steps,String safety,String target,int room,int capacity,LocalDateTime start,LocalDateTime end)throws SQLException{
-        Map<String,Object> p=plan(pid,true);planner(p);require(draft(p),"Chỉ sửa hoạt động trong kế hoạch nháp.");
-        LocalDate m=((java.sql.Date)p.get("plan_month")).toLocalDate();require(start.isBefore(end)&&!start.toLocalDate().isBefore(m)&&end.isBefore(m.plusMonths(1).atStartOfDay()),"Buổi hoạt động phải nằm trong tháng và giờ kết thúc sau giờ bắt đầu.");
-        int cg=id(p,"coordinator_id");staffRole(cg,"CAREGIVER");validateWorkload(cg,start,end);
-        // Serialize competing schedulers (Flow 5) and validate active room.
-        one(c,"SELECT id FROM staff WHERE id=? FOR UPDATE",cg);
-        Map<String,Object> r=one(c,"SELECT * FROM room WHERE id=? FOR UPDATE",room);
-        require(r!=null&&"ACTIVE".equals(r.get("status"))&&Arrays.asList("ACTIVITY","REHAB").contains(r.get("room_type"))&&capacity>0&&capacity<=id(r,"capacity"),"Phòng hoặc sức chứa không hợp lệ.");
-        require(total(c,"SELECT COUNT(*) FROM activity WHERE id<>? AND status IN ('PLANNED','ONGOING') AND (room_id=? OR caregiver_id=?) AND start_time<? AND end_time>?",aid,room,cg,end,start)==0,"Trùng lịch phòng hoặc người phụ trách.");
-        Object[] args={text(title,200),choice(type,TYPES),text(description,4000),room,start,end,capacity,staff,cg,pid,text(objective,2000),text(materials,2000),text(steps,4000),text(safety,2000),choice(target,"ALL","MILD","MODERATE","SEVERE")};
-        if(aid==0)return insert(c,"INSERT INTO activity(title,activity_type,description,room_id,start_time,end_time,max_participants,created_by,caregiver_id,month_plan_id,objective,materials,procedure_steps,safety_notes,target_level) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",args);
-        Map<String,Object> a=act(aid,true);require(id(a,"month_plan_id")==pid&&"PLANNED".equals(a.get("status")),"Không sửa được buổi này.");require(total(c,"SELECT COUNT(*) FROM activity_participation WHERE activity_id=?",aid)<=capacity,"Sức chứa nhỏ hơn số đã đăng ký.");
-        require(total(c,"SELECT COUNT(*) FROM activity_participation ap JOIN patient pt ON pt.id=ap.patient_id WHERE ap.activity_id=? AND (pt.admission_status<>'ADMITTED' OR (?<>'ALL' AND pt.cognitive_level<>?))",aid,target,target)==0,"Có bệnh nhân không phù hợp nhóm mới.");
-        require(total(c,"SELECT COUNT(*) FROM activity_participation ap JOIN activity_participation other ON other.patient_id=ap.patient_id JOIN activity x ON x.id=other.activity_id WHERE ap.activity_id=? AND x.id<>? AND x.status IN ('PLANNED','ONGOING') AND x.start_time<? AND x.end_time>?",aid,aid,end,start)==0,"Lịch mới trùng hoạt động của bệnh nhân.");
-        Object[] edit=Arrays.copyOf(args,args.length+1);edit[args.length]=aid;
-        update(c,"UPDATE activity SET title=?,activity_type=?,description=?,room_id=?,start_time=?,end_time=?,max_participants=?,created_by=?,caregiver_id=?,month_plan_id=?,objective=?,materials=?,procedure_steps=?,safety_notes=?,target_level=? WHERE id=?",edit);return aid;
+
+    private void approved(Map<String, Object> p) {
+        require("APPROVED".equals(p.get("status")), "Kế hoạch chưa duyệt hoặc đã đóng.");
     }
-    public void addBudget(int pid,int aid,String category,String name,int qty,long price)throws SQLException{
-        Map<String,Object> p=plan(pid,true);planner(p);require(draft(p),"Chỉ lập dự toán ở bản nháp.");Map<String,Object> a=act(aid,false);require(id(a,"month_plan_id")==pid&&"PLANNED".equals(a.get("status")),"Buổi không thuộc kế hoạch hoặc không còn hiệu lực.");require(qty>0&&qty<=100000&&price<=1_000_000_000L,"Số lượng/đơn giá không hợp lệ.");require(estimated(pid)+qty*price<=num(p,"budget_limit"),"Vượt ngân sách tháng.");
-        update(c,"INSERT INTO flow5_budget_line(plan_id,activity_id,category,item_name,quantity,unit_price) VALUES(?,?,?,?,?,?)",pid,aid,choice(category,"MATERIAL","FOOD","SERVICE","TRANSPORT","OTHER"),text(name,200),qty,price);
+
+    private Map<String, Object> act(int activity, boolean lock) throws SQLException {
+        Map<String, Object> a = one(c, "SELECT * FROM activity WHERE id=?" + (lock ? " FOR UPDATE" : ""), activity);
+        require(a != null && a.get("month_plan_id") != null, "Hoạt động cũ chỉ xem; không thuộc kế hoạch tháng.");
+        return a;
     }
-    public void removeBudget(int pid,int line)throws SQLException{Map<String,Object> p=plan(pid,true);planner(p);require(draft(p),"Chỉ sửa dự toán bản nháp.");require(update(c,"DELETE FROM flow5_budget_line WHERE id=? AND plan_id=?",line,pid)==1,"Không tìm thấy khoản dự toán.");}
-    public void submit(int pid)throws SQLException{
-        Map<String,Object> p=plan(pid,true);planner(p);require(draft(p),"Chỉ gửi duyệt bản nháp.");staffRole(id(p,"coordinator_id"),"CAREGIVER");staffRole(id(p,"manager_id"),"MANAGER");
-        require(estimated(pid)>0&&estimated(pid)<=num(p,"budget_limit"),"Cần dự toán hợp lệ.");require(total(c,"SELECT COUNT(*) FROM activity WHERE month_plan_id=? AND status='PLANNED'",pid)>0,"Cần ít nhất một buổi hoạt động.");
-        require(total(c,"SELECT COUNT(*) FROM activity a WHERE a.month_plan_id=? AND a.status='PLANNED' AND (NOT EXISTS(SELECT 1 FROM flow5_media m WHERE m.activity_id=a.id AND m.kind='ILLUSTRATION') OR NOT EXISTS(SELECT 1 FROM flow5_budget_line b WHERE b.activity_id=a.id AND b.plan_id=a.month_plan_id))",pid)==0,"Mỗi buổi phải có ảnh minh họa và ít nhất một khoản dự toán.");
-        update(c,"UPDATE flow5_month_plan SET status='SUBMITTED' WHERE id=?",pid);logPlan(pid,"SUBMITTED","");notifyStaff(id(p,"manager_id"),"SYSTEM","Kế hoạch hoạt động tháng chờ duyệt","FLOW5_PLAN",pid);
+
+    private Map<String, Object> part(int pid) throws SQLException {
+        Map<String, Object> a = one(c, "SELECT * FROM activity_participation WHERE id=?", pid);
+        require(a != null, "Không tìm thấy bệnh nhân tham gia.");
+        return a;
     }
-    public void reviewPlan(int pid,String decision,String note,int assignee)throws SQLException{
-        Map<String,Object> p=plan(pid,true);owner(p);require("SUBMITTED".equals(p.get("status")),"Kế hoạch không ở trạng thái chờ duyệt.");choice(decision,"APPROVED","REJECTED");note=text(note,2000);
-        if("APPROVED".equals(decision)){
-            staffRole(assignee,"CAREGIVER");require(estimated(pid)>0&&estimated(pid)<=num(p,"budget_limit"),"Dự toán không hợp lệ.");
-            one(c,"SELECT id FROM staff WHERE id=? FOR UPDATE",assignee);
-            for(Map<String,Object> a:rows(c,"SELECT id,start_time,end_time FROM activity WHERE month_plan_id=? AND status='PLANNED' ORDER BY id",pid)){
-                LocalDateTime start=((java.sql.Timestamp)a.get("start_time")).toLocalDateTime(),end=((java.sql.Timestamp)a.get("end_time")).toLocalDateTime();
-                validateWorkload(assignee,start,end);
-                require(total(c,"SELECT COUNT(*) FROM activity WHERE id<>? AND caregiver_id=? AND status IN ('PLANNED','ONGOING') AND start_time<? AND end_time>?",id(a,"id"),assignee,end,start)==0,"Người được giao bị trùng lịch.");
+
+    private void staffRole(int id, String expected) throws SQLException {
+        require(total(c,
+                "SELECT COUNT(*) "
+                + "FROM staff s "
+                + "JOIN users u ON u.user_id=s.user_id "
+                + "JOIN roles r ON r.role_id=u.role_id "
+                + "WHERE s.id=? "
+                + "AND s.employment_status='WORKING' "
+                + "AND u.status='ACTIVE' "
+                + "AND r.role_name=?", id, expected) == 1, "Nhân viên không đúng vai trò hoặc không hoạt động.");
+    }
+
+    private boolean assigned(int patient) throws SQLException {
+        return total(c,
+                "SELECT COUNT(*) "
+                + "FROM patient_assignment "
+                + "WHERE patient_id=? "
+                + "AND staff_id=? "
+                + "AND assign_type=? "
+                + "AND from_date<=CURRENT_DATE "
+                + "AND (to_date IS NULL "
+                + "OR to_date>=CURRENT_DATE)", patient, staff, role) > 0;
+    }
+
+    private boolean linked(int patient) throws SQLException {
+        return total(c, "SELECT COUNT(*) FROM patient_family WHERE patient_id=? AND family_user_id=?", patient, user.getUserId()) > 0;
+    }
+
+    private void logPlan(int p, String decision, String note) throws SQLException {
+        update(c, "INSERT INTO activity_plan_review(plan_id,actor_user_id,decision,note) VALUES(?,?,?,?)", p, user.getUserId(), decision, note);
+    }
+
+    private void notifyUser(int uid, String type, String title, String content, String ref, int rid) throws SQLException {
+        update(c, "INSERT INTO notification(recipient_user_id,notif_type,title,content,ref_type,ref_id) SELECT user_id,?,?,?,?,? FROM users WHERE user_id=? AND status='ACTIVE'", type, title, content, ref, rid, uid);
+    }
+
+    private void notifyStaff(int sid, String type, String title, String ref, int rid) throws SQLException {
+        Map<String, Object> s = one(c, "SELECT user_id FROM staff WHERE id=?", sid);
+        if (s != null) notifyUser(id(s, "user_id"), type, title, "Mở mục Hoạt động nhận thức để xem chi tiết.", ref, rid);
+    }
+
+    private void notifyFamily(int patient, String type, String title, String ref, int rid) throws SQLException {
+        for (Map<String, Object> u : rows(c, "SELECT family_user_id FROM patient_family WHERE patient_id=? AND notify_level='ALL'", patient)) notifyUser(id(u, "family_user_id"), type, title, "Có cập nhật về người thân. Vui lòng đăng nhập để xem.", ref, rid);
+    }
+
+    public List<Map<String, Object>> plans(LocalDate month) throws SQLException {
+        allow("MANAGER", "CAREGIVER");
+        String where = is("CAREGIVER") ? " AND ((p.created_by_staff_id=? AND p.status IN ('DRAFT','SUBMITTED','REJECTED')) OR (p.coordinator_id=? AND p.status IN ('APPROVED','CLOSED')))" : " AND p.manager_id=?";
+        String sql =
+                "SELECT p.*,mu.full_name AS manager_name,cu.full_name AS coordinator_name,(SELECT COALESCE(SUM(quantity*unit_price),0) "
+                + "FROM activity_budget_line "
+                + "WHERE plan_id=p.id) AS estimated,(SELECT COALESCE(SUM(amount),0) "
+                + "FROM activity_invoice "
+                + "WHERE plan_id=p.id "
+                + "AND status='APPROVED') AS spent "
+                + "FROM activity_month_plan p "
+                + "JOIN staff ms ON ms.id=p.manager_id "
+                + "JOIN users mu ON mu.user_id=ms.user_id "
+                + "JOIN staff cs ON cs.id=p.coordinator_id "
+                + "JOIN users cu ON cu.user_id=cs.user_id "
+                + "WHERE p.plan_month=?" + where + " ORDER BY p.id";
+        return is("CAREGIVER") ? rows(c, sql, month, staff, staff) : rows(c, sql, month, staff);
+    }
+
+    /**
+    * Only exposes whether the globally unique month is available, not other staff's plans.
+    */
+    public boolean canProposeMonth(LocalDate month) throws SQLException {
+        allow("CAREGIVER");
+        return !month.isBefore(LocalDate.now(ZONE).withDayOfMonth(1)) && total(c, "SELECT COUNT(*) FROM activity_month_plan WHERE plan_month=?", month) == 0;
+    }
+
+    /**
+    * Read-only checklist; submission still uses the original transaction and validation.
+    */
+    public List<Map<String, Object>> proposalChecklist(int pid) throws SQLException {
+        Map<String, Object> p = detail(pid);
+        planner(p);
+        require(draft(p), "Chỉ kiểm tra bản nháp.");
+        return rows(c,
+                "SELECT a.id,a.title,EXISTS(SELECT 1 "
+                + "FROM activity_media m "
+                + "WHERE m.activity_id=a.id "
+                + "AND m.kind='ILLUSTRATION') AS has_image,EXISTS(SELECT 1 "
+                + "FROM activity_budget_line b "
+                + "WHERE b.activity_id=a.id "
+                + "AND b.plan_id=a.month_plan_id) AS has_budget "
+                + "FROM activity a "
+                + "WHERE a.month_plan_id=? "
+                + "AND a.status='PLANNED' "
+                + "ORDER BY a.start_time", pid);
+    }
+
+    public List<Map<String, Object>> caregivers() throws SQLException {
+        allow("MANAGER");
+        return rows(c,
+                "SELECT s.id,u.full_name,s.staff_code "
+                + "FROM staff s "
+                + "JOIN users u ON u.user_id=s.user_id "
+                + "JOIN roles r ON r.role_id=u.role_id "
+                + "WHERE r.role_name='CAREGIVER' "
+                + "AND u.status='ACTIVE' "
+                + "AND s.employment_status='WORKING' "
+                + "ORDER BY u.full_name");
+    }
+    private static final String ACTIVE_MANAGERS_SQL =
+            "SELECT s.id "
+            + "FROM staff s "
+            + "JOIN users u ON u.user_id=s.user_id "
+            + "JOIN roles r ON r.role_id=u.role_id "
+            + "WHERE r.role_name='MANAGER' "
+            + "AND u.status='ACTIVE' "
+            + "AND s.employment_status='WORKING'";
+
+    public boolean hasActiveManager() throws SQLException {
+        allow("CAREGIVER");
+        return one(c, ACTIVE_MANAGERS_SQL + " ORDER BY s.id LIMIT 1") != null;
+    }
+
+    private int automaticManager() throws SQLException {
+        Map<String, Object> selected = one(c, ACTIVE_MANAGERS_SQL + " ORDER BY s.id LIMIT 1");
+        require(selected != null, "Chưa có Manager đang hoạt động để tiếp nhận kế hoạch.");
+        return id(selected, "id");
+    }
+
+    public List<Map<String, Object>> rooms() throws SQLException {
+        allow("MANAGER", "CAREGIVER");
+        return rows(c,
+                "SELECT id,room_code,name,capacity "
+                + "FROM room "
+                + "WHERE status='ACTIVE' "
+                + "AND room_type IN ('ACTIVITY','REHAB') "
+                + "ORDER BY room_code");
+    }
+
+    public int createPlan(LocalDate month, String title, String obj, long limit) throws SQLException {
+        allow("CAREGIVER");
+        require(month.getDayOfMonth() == 1 && !month.isBefore(LocalDate.now(ZONE).withDayOfMonth(1)), "Chỉ tạo kế hoạch tháng hiện tại hoặc tương lai.");
+        int manager = automaticManager();
+        return insert(c, "INSERT INTO activity_month_plan(plan_month,title,objectives,budget_limit,manager_id,coordinator_id,created_by_staff_id) VALUES(?,?,?,?,?,?,?)", month, text(title, 200), text(obj, 4000), limit, manager, staff, staff);
+    }
+
+    public void editPlan(int pid, String title, String objectives, long limit) throws SQLException {
+        Map<String, Object> p = plan(pid, true);
+        planner(p);
+        require(draft(p), "Chỉ sửa bản nháp.");
+        require(limit >= estimated(pid), "Ngân sách nhỏ hơn tổng dự toán.");
+        update(c, "UPDATE activity_month_plan SET title=?,objectives=?,budget_limit=? WHERE id=?", text(title, 200), text(objectives, 4000), limit, pid);
+    }
+
+    private long estimated(int pid) throws SQLException {
+        return total(c, "SELECT COALESCE(SUM(quantity*unit_price),0) FROM activity_budget_line WHERE plan_id=?", pid);
+    }
+
+    public Map<String, Object> detail(int pid) throws SQLException {
+        Map<String, Object> p = plan(pid, false);
+        allow("MANAGER", "CAREGIVER");
+        if (is("MANAGER")) owner(p); else permit((id(p, "created_by_staff_id") == staff && Arrays.asList("DRAFT", "SUBMITTED", "REJECTED").contains(p.get("status"))) || (id(p, "coordinator_id") == staff && Arrays.asList("APPROVED", "CLOSED").contains(p.get("status"))), "Không có quyền xem kế hoạch.");
+        return p;
+    }
+
+    public List<Map<String, Object>> activities(int pid) throws SQLException {
+        detail(pid);
+        return rows(c,
+                "SELECT a.*,r.name AS room_name,(SELECT COUNT(*) "
+                + "FROM activity_participation ap "
+                + "WHERE ap.activity_id=a.id) AS participant_count "
+                + "FROM activity a "
+                + "LEFT JOIN room r ON r.id=a.room_id "
+                + "WHERE a.month_plan_id=? "
+                + "ORDER BY a.start_time", pid);
+    }
+
+    public List<Map<String, Object>> legacy(LocalDate month) throws SQLException {
+        allow("MANAGER");
+        return rows(c,
+                "SELECT a.id,a.title,a.start_time,a.end_time,a.status "
+                + "FROM activity a "
+                + "WHERE a.month_plan_id IS NULL "
+                + "AND a.start_time>=? "
+                + "AND a.start_time<? "
+                + "ORDER BY a.start_time", month.atStartOfDay(), month.plusMonths(1).atStartOfDay());
+    }
+
+    public List<Map<String, Object>> budget(int pid) throws SQLException {
+        detail(pid);
+        return rows(c,
+                "SELECT b.*,a.title AS activity_title,b.quantity*b.unit_price AS line_total, (SELECT COALESCE(SUM(i.amount),0) "
+                + "FROM activity_invoice i "
+                + "WHERE i.budget_line_id=b.id "
+                + "AND i.status='APPROVED') AS spent "
+                + "FROM activity_budget_line b "
+                + "JOIN activity a ON a.id=b.activity_id "
+                + "WHERE b.plan_id=? "
+                + "ORDER BY b.id", pid);
+    }
+
+    public void settleNoExpense(int pid, int line, String note) throws SQLException {
+        Map<String, Object> p = plan(pid, true);
+        owner(p);
+        approved(p);
+        require(total(c,
+                "SELECT COUNT(*) "
+                + "FROM activity_budget_line b "
+                + "JOIN activity a ON a.id=b.activity_id "
+                + "WHERE b.id=? "
+                + "AND b.plan_id=? "
+                + "AND a.status IN ('DONE','CANCELLED') "
+                + "AND NOT EXISTS(SELECT 1 "
+                + "FROM activity_invoice i "
+                + "WHERE i.budget_line_id=b.id "
+                + "AND i.status IN ('APPROVED','PENDING'))", line, pid) == 1, "Chỉ xác nhận không phát sinh khi buổi đã kết thúc/hủy và không có hóa đơn đang chờ/đã duyệt.");
+        update(c, "UPDATE activity_budget_line SET no_expense_note=?,settled_by=?,settled_at=CURRENT_TIMESTAMP WHERE id=? AND plan_id=?", text(note, 2000), user.getUserId(), line, pid);
+    }
+
+    public List<Map<String, Object>> reviewEvents(int pid) throws SQLException {
+        detail(pid);
+        return rows(c,
+                "SELECT e.decision,e.note,e.created_at,u.full_name,CASE WHEN e.invoice_id IS NOT NULL THEN 'INVOICE' ELSE 'PHOTO' END AS object_type,COALESCE(e.invoice_id,e.media_id) AS object_id "
+                + "FROM activity_review_event e "
+                + "JOIN users u ON u.user_id=e.actor_user_id "
+                + "LEFT JOIN activity_invoice i ON i.id=e.invoice_id "
+                + "LEFT JOIN activity_media m ON m.id=e.media_id "
+                + "LEFT JOIN activity a ON a.id=m.activity_id "
+                + "WHERE (i.plan_id=? "
+                + "OR a.month_plan_id=?) "
+                + "ORDER BY e.id DESC", pid, pid);
+    }
+
+    public List<Map<String, Object>> invoices(int pid) throws SQLException {
+        detail(pid);
+        return rows(c,
+                "SELECT i.id,i.vendor,i.invoice_no,i.invoice_date,i.amount,i.status,i.review_note,b.item_name "
+                + "FROM activity_invoice i "
+                + "JOIN activity_budget_line b ON b.id=i.budget_line_id "
+                + "WHERE i.plan_id=? "
+                + "ORDER BY i.id DESC", pid);
+    }
+
+    public List<Map<String, Object>> history(int pid) throws SQLException {
+        detail(pid);
+        return rows(c,
+                "SELECT h.*,u.full_name "
+                + "FROM activity_plan_review h "
+                + "JOIN users u ON u.user_id=h.actor_user_id "
+                + "WHERE plan_id=? "
+                + "ORDER BY h.id DESC", pid);
+    }
+
+    public List<Map<String, Object>> report(int pid) throws SQLException {
+        detail(pid);
+        return rows(c,
+                "SELECT a.id,a.title,a.status,a.evaluation,COUNT(ap.id) AS enrolled,COUNT(CASE WHEN ap.attendance='ATTENDED' THEN 1 END) AS attended,COUNT(CASE WHEN ap.attendance='ABSENT' THEN 1 END) AS absent,COUNT(CASE WHEN ap.memory_observation='CONCERN' THEN 1 END) AS concern,COUNT(CASE WHEN ap.memory_observation='CONCERN' "
+                + "AND (ap.reviewed_at IS NULL "
+                + "OR ap.reviewed_at<ap.recorded_at) THEN 1 END) AS unreviewed,(SELECT COALESCE(SUM(b.quantity*b.unit_price),0) "
+                + "FROM activity_budget_line b "
+                + "WHERE b.activity_id=a.id) AS estimated,(SELECT COALESCE(SUM(i.amount),0) "
+                + "FROM activity_invoice i "
+                + "JOIN activity_budget_line b ON b.id=i.budget_line_id "
+                + "WHERE b.activity_id=a.id "
+                + "AND i.status='APPROVED') AS spent "
+                + "FROM activity a "
+                + "LEFT JOIN activity_participation ap ON ap.activity_id=a.id "
+                + "WHERE a.month_plan_id=? "
+                + "GROUP BY a.id "
+                + "ORDER BY a.start_time", pid);
+    }
+
+    private void validateWorkload(int cg, LocalDateTime start, LocalDateTime end) throws SQLException {
+        LocalDate day = start.toLocalDate();
+        long shifts = total(c,
+                "SELECT COUNT(*) "
+                + "FROM work_shift "
+                + "WHERE staff_id=? "
+                + "AND (shift_date BETWEEN ? "
+                + "AND ? "
+                + "OR (shift_date=? "
+                + "AND end_time<=start_time))", cg, day, end.toLocalDate(), day.minusDays(1));
+        if (shifts > 0) require(total(c,
+                "SELECT COUNT(*) "
+                + "FROM work_shift "
+                + "WHERE staff_id=? "
+                + "AND status IN ('SCHEDULED','WORKING') "
+                + "AND TIMESTAMP(shift_date,start_time)<=? "
+                + "AND TIMESTAMPADD(DAY,IF(end_time<=start_time,1,0),TIMESTAMP(shift_date,end_time))>=?", cg, start, end) > 0, "Buổi nằm ngoài ca trực khả dụng đã khai báo.");
+        require(total(c,
+                "SELECT COUNT(*) "
+                + "FROM care_task "
+                + "WHERE assigned_staff_id=? "
+                + "AND status IN ('PENDING','IN_PROGRESS') "
+                + "AND scheduled_at>=? "
+                + "AND scheduled_at<?", cg, start, end) == 0, "Caregiver có nhiệm vụ chăm sóc trong khung giờ này.");
+    }
+
+    public int saveActivity(int pid, int aid, String title, String type, String description, String objective, String materials, String steps, String safety, String target, int room, int capacity, LocalDateTime start, LocalDateTime end) throws SQLException {
+        Map<String, Object> p = plan(pid, true);
+        planner(p);
+        require(draft(p), "Chỉ sửa hoạt động trong kế hoạch nháp.");
+        LocalDate m = ((java.sql.Date)p.get("plan_month")).toLocalDate();
+        require(start.isBefore(end) && !start.toLocalDate().isBefore(m) && end.isBefore(m.plusMonths(1).atStartOfDay()), "Buổi hoạt động phải nằm trong tháng và giờ kết thúc sau giờ bắt đầu.");
+        int cg = id(p, "coordinator_id");
+        staffRole(cg, "CAREGIVER");
+        validateWorkload(cg, start, end);
+        one(c, "SELECT id FROM staff WHERE id=? FOR UPDATE", cg);
+        Map<String, Object> r = one(c, "SELECT * FROM room WHERE id=? FOR UPDATE", room);
+        require(r != null && "ACTIVE".equals(r.get("status")) && Arrays.asList("ACTIVITY", "REHAB").contains(r.get("room_type")) && capacity > 0 && capacity <= id(r, "capacity"), "Phòng hoặc sức chứa không hợp lệ.");
+        require(total(c,
+                "SELECT COUNT(*) "
+                + "FROM activity "
+                + "WHERE id<>? "
+                + "AND status IN ('PLANNED','ONGOING') "
+                + "AND (room_id=? "
+                + "OR caregiver_id=?) "
+                + "AND start_time<? "
+                + "AND end_time>?", aid, room, cg, end, start) == 0, "Trùng lịch phòng hoặc người phụ trách.");
+        Object[] args = {text(title, 200), choice(type, TYPES), text(description, 4000), room, start, end, capacity, staff, cg, pid, text(objective, 2000), text(materials, 2000), text(steps, 4000), text(safety, 2000), choice(target, "ALL", "MILD", "MODERATE", "SEVERE")};
+        if (aid == 0) return insert(c, "INSERT INTO activity(title,activity_type,description,room_id,start_time,end_time,max_participants,created_by,caregiver_id,month_plan_id,objective,materials,procedure_steps,safety_notes,target_level) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", args);
+        Map<String, Object> a = act(aid, true);
+        require(id(a, "month_plan_id") == pid && "PLANNED".equals(a.get("status")), "Không sửa được buổi này.");
+        require(total(c, "SELECT COUNT(*) FROM activity_participation WHERE activity_id=?", aid) <= capacity, "Sức chứa nhỏ hơn số đã đăng ký.");
+        require(total(c,
+                "SELECT COUNT(*) "
+                + "FROM activity_participation ap "
+                + "JOIN patient pt ON pt.id=ap.patient_id "
+                + "WHERE ap.activity_id=? "
+                + "AND (pt.admission_status<>'ADMITTED' "
+                + "OR (?<>'ALL' "
+                + "AND pt.cognitive_level<>?))", aid, target, target) == 0, "Có bệnh nhân không phù hợp nhóm mới.");
+        require(total(c,
+                "SELECT COUNT(*) "
+                + "FROM activity_participation ap "
+                + "JOIN activity_participation other ON other.patient_id=ap.patient_id "
+                + "JOIN activity x ON x.id=other.activity_id "
+                + "WHERE ap.activity_id=? "
+                + "AND x.id<>? "
+                + "AND x.status IN ('PLANNED','ONGOING') "
+                + "AND x.start_time<? "
+                + "AND x.end_time>?", aid, aid, end, start) == 0, "Lịch mới trùng hoạt động của bệnh nhân.");
+        Object[] edit = Arrays.copyOf(args, args.length + 1);
+        edit[args.length] = aid;
+        update(c, "UPDATE activity SET title=?,activity_type=?,description=?,room_id=?,start_time=?,end_time=?,max_participants=?,created_by=?,caregiver_id=?,month_plan_id=?,objective=?,materials=?,procedure_steps=?,safety_notes=?,target_level=? WHERE id=?", edit);
+        return aid;
+    }
+
+    public void addBudget(int pid, int aid, String category, String name, int qty, long price) throws SQLException {
+        Map<String, Object> p = plan(pid, true);
+        planner(p);
+        require(draft(p), "Chỉ lập dự toán ở bản nháp.");
+        Map<String, Object> a = act(aid, false);
+        require(id(a, "month_plan_id") == pid && "PLANNED".equals(a.get("status")), "Buổi không thuộc kế hoạch hoặc không còn hiệu lực.");
+        require(qty > 0 && qty <= 100000 && price > 0 && price <= 1000000000L, "Số lượng/đơn giá không hợp lệ.");
+        require(estimated(pid) + qty * price <= num(p, "budget_limit"), "Vượt ngân sách tháng.");
+        update(c, "INSERT INTO activity_budget_line(plan_id,activity_id,category,item_name,quantity,unit_price) VALUES(?,?,?,?,?,?)", pid, aid, choice(category, "MATERIAL", "FOOD", "SERVICE", "TRANSPORT", "OTHER"), text(name, 200), qty, price);
+    }
+
+    public void removeBudget(int pid, int line) throws SQLException {
+        Map<String, Object> p = plan(pid, true);
+        planner(p);
+        require(draft(p), "Chỉ sửa dự toán bản nháp.");
+        require(update(c, "DELETE FROM activity_budget_line WHERE id=? AND plan_id=?", line, pid) == 1, "Không tìm thấy khoản dự toán.");
+    }
+
+    public void submit(int pid) throws SQLException {
+        Map<String, Object> p = plan(pid, true);
+        planner(p);
+        require(draft(p), "Chỉ gửi duyệt bản nháp.");
+        staffRole(id(p, "coordinator_id"), "CAREGIVER");
+        int manager = id(p, "manager_id");
+        if (one(c, ACTIVE_MANAGERS_SQL + " AND s.id=?", manager) == null) manager = automaticManager();
+        require(estimated(pid) > 0 && estimated(pid) <= num(p, "budget_limit"), "Cần dự toán hợp lệ.");
+        require(total(c, "SELECT COUNT(*) FROM activity WHERE month_plan_id=? AND status='PLANNED'", pid) > 0, "Cần ít nhất một buổi hoạt động.");
+        require(total(c,
+                "SELECT COUNT(*) "
+                + "FROM activity a "
+                + "WHERE a.month_plan_id=? "
+                + "AND a.status='PLANNED' "
+                + "AND (NOT EXISTS(SELECT 1 "
+                + "FROM activity_media m "
+                + "WHERE m.activity_id=a.id "
+                + "AND m.kind='ILLUSTRATION') "
+                + "OR NOT EXISTS(SELECT 1 "
+                + "FROM activity_budget_line b "
+                + "WHERE b.activity_id=a.id "
+                + "AND b.plan_id=a.month_plan_id))", pid) == 0, "Mỗi buổi phải có ảnh minh họa và ít nhất một khoản dự toán.");
+        update(c, "UPDATE activity_month_plan SET status='SUBMITTED',manager_id=? WHERE id=?", manager, pid);
+        logPlan(pid, "SUBMITTED", "");
+        notifyStaff(manager, "SYSTEM", "Kế hoạch hoạt động tháng chờ duyệt", "BP06_PLAN", pid);
+    }
+
+    public void reviewPlan(int pid, String decision, String note, int assignee) throws SQLException {
+        Map<String, Object> p = plan(pid, true);
+        owner(p);
+        require("SUBMITTED".equals(p.get("status")), "Kế hoạch không ở trạng thái chờ duyệt.");
+        choice(decision, "APPROVED", "REJECTED");
+        note = text(note, 2000);
+        if ("APPROVED".equals(decision)) {
+            staffRole(assignee, "CAREGIVER");
+            require(estimated(pid) > 0 && estimated(pid) <= num(p, "budget_limit"), "Dự toán không hợp lệ.");
+            one(c, "SELECT id FROM staff WHERE id=? FOR UPDATE", assignee);
+            for (Map<String, Object> a : rows(c, "SELECT id,start_time,end_time FROM activity WHERE month_plan_id=? AND status='PLANNED' ORDER BY id", pid)) {
+                LocalDateTime start = ((java.sql.Timestamp)a.get("start_time")).toLocalDateTime();
+                LocalDateTime end = ((java.sql.Timestamp)a.get("end_time")).toLocalDateTime();
+                validateWorkload(assignee, start, end);
+                require(total(c,
+                        "SELECT COUNT(*) "
+                        + "FROM activity "
+                        + "WHERE id<>? "
+                        + "AND caregiver_id=? "
+                        + "AND status IN ('PLANNED','ONGOING') "
+                        + "AND start_time<? "
+                        + "AND end_time>?", id(a, "id"), assignee, end, start) == 0, "Người được giao bị trùng lịch.");
             }
-            update(c,"UPDATE activity SET caregiver_id=? WHERE month_plan_id=? AND status='PLANNED'",assignee,pid);
-            update(c,"UPDATE flow5_month_plan SET coordinator_id=? WHERE id=?",assignee,pid);
+            update(c, "UPDATE activity SET caregiver_id=? WHERE month_plan_id=? AND status='PLANNED'", assignee, pid);
+            update(c, "UPDATE activity_month_plan SET coordinator_id=? WHERE id=?", assignee, pid);
         }
-        update(c,"UPDATE flow5_month_plan SET status=? WHERE id=?",decision,pid);logPlan(pid,decision,note);notifyStaff(id(p,"created_by_staff_id"),"SYSTEM","Kế hoạch tháng: "+decision,"FLOW5_PLAN",pid);if("APPROVED".equals(decision))notifyStaff(assignee,"TASK_ASSIGNED","Bạn được giao phụ trách kế hoạch tháng","FLOW5_PLAN",pid);
+        update(c, "UPDATE activity_month_plan SET status=? WHERE id=?", decision, pid);
+        logPlan(pid, decision, note);
+        notifyStaff(id(p, "created_by_staff_id"), "SYSTEM", "Kế hoạch tháng: " + decision, "BP06_PLAN", pid);
+        if ("APPROVED".equals(decision)) notifyStaff(assignee, "TASK_ASSIGNED", "Bạn được giao phụ trách kế hoạch tháng", "BP06_PLAN", pid);
     }
-    public void reopen(int pid)throws SQLException{Map<String,Object> p=plan(pid,true);planner(p);require("REJECTED".equals(p.get("status")),"Chỉ mở lại kế hoạch bị từ chối.");update(c,"UPDATE flow5_month_plan SET status='DRAFT' WHERE id=?",pid);logPlan(pid,"REOPENED","");}
-    public void closePlan(int pid)throws SQLException{Map<String,Object> p=plan(pid,true);owner(p);approved(p);require(total(c,"SELECT COUNT(*) FROM activity WHERE month_plan_id=? AND (status IN ('PLANNED','ONGOING') OR (status='DONE' AND evaluation IS NULL))",pid)==0,"Cần kết thúc/hủy và đánh giá tất cả buổi.");require(total(c,"SELECT COUNT(*) FROM flow5_invoice WHERE plan_id=? AND status='PENDING'",pid)==0,"Còn hóa đơn chờ duyệt.");require(total(c,"SELECT COUNT(*) FROM flow5_budget_line b WHERE b.plan_id=? AND b.no_expense_note IS NULL AND NOT EXISTS(SELECT 1 FROM flow5_invoice i WHERE i.budget_line_id=b.id AND i.status='APPROVED')",pid)==0,"Mỗi khoản chi phải có hóa đơn đã duyệt hoặc xác nhận không phát sinh.");require(total(c,"SELECT COUNT(*) FROM flow5_media m JOIN activity a ON a.id=m.activity_id WHERE a.month_plan_id=? AND m.status='PENDING'",pid)==0,"Còn ảnh chờ duyệt.");update(c,"UPDATE flow5_month_plan SET status='CLOSED',closed_at=CURRENT_TIMESTAMP WHERE id=?",pid);logPlan(pid,"CLOSED","");}
-    public Map<String,Object> activityDetail(int aid)throws SQLException{
-        Map<String,Object> a=act(aid,false);detail(id(a,"month_plan_id"));return a;
+
+    public void reopen(int pid) throws SQLException {
+        Map<String, Object> p = plan(pid, true);
+        planner(p);
+        require("REJECTED".equals(p.get("status")), "Chỉ mở lại kế hoạch bị từ chối.");
+        update(c, "UPDATE activity_month_plan SET status='DRAFT' WHERE id=?", pid);
+        logPlan(pid, "REOPENED", "");
     }
-    public List<Map<String,Object>> participants(int aid)throws SQLException{
-        Map<String,Object> a=activityDetail(aid);allow("MANAGER","CAREGIVER");return rows(c,"SELECT ap.*,p.full_name,p.patient_code,p.cognitive_level,p.mobility_level,p.fall_risk FROM activity_participation ap JOIN patient p ON p.id=ap.patient_id WHERE ap.activity_id=? ORDER BY p.full_name",aid);
+
+    public void closePlan(int pid) throws SQLException {
+        Map<String, Object> p = plan(pid, true);
+        owner(p);
+        approved(p);
+        require(total(c,
+                "SELECT COUNT(*) "
+                + "FROM activity "
+                + "WHERE month_plan_id=? "
+                + "AND (status IN ('PLANNED','ONGOING') "
+                + "OR (status='DONE' "
+                + "AND evaluation IS NULL))", pid) == 0, "Cần kết thúc/hủy và đánh giá tất cả buổi.");
+        require(total(c, "SELECT COUNT(*) FROM activity_invoice WHERE plan_id=? AND status='PENDING'", pid) == 0, "Còn hóa đơn chờ duyệt.");
+        require(total(c,
+                "SELECT COUNT(*) "
+                + "FROM activity_budget_line b "
+                + "WHERE b.plan_id=? "
+                + "AND b.no_expense_note IS NULL "
+                + "AND NOT EXISTS(SELECT 1 "
+                + "FROM activity_invoice i "
+                + "WHERE i.budget_line_id=b.id "
+                + "AND i.status='APPROVED')", pid) == 0, "Mỗi khoản chi phải có hóa đơn đã duyệt hoặc xác nhận không phát sinh.");
+        require(total(c,
+                "SELECT COUNT(*) "
+                + "FROM activity_media m "
+                + "JOIN activity a ON a.id=m.activity_id "
+                + "WHERE a.month_plan_id=? "
+                + "AND m.status='PENDING'", pid) == 0, "Còn ảnh chờ duyệt.");
+        update(c, "UPDATE activity_month_plan SET status='CLOSED',closed_at=CURRENT_TIMESTAMP WHERE id=?", pid);
+        logPlan(pid, "CLOSED", "");
     }
-    public List<Map<String,Object>> availablePatients(int aid)throws SQLException{
-        allow("MANAGER");Map<String,Object> a=activityDetail(aid);return rows(c,"SELECT p.id,p.patient_code,p.full_name,p.cognitive_level,p.mobility_level,p.fall_risk FROM patient p WHERE p.admission_status='ADMITTED' AND (?='ALL' OR p.cognitive_level=?) AND NOT EXISTS(SELECT 1 FROM activity_participation ap WHERE ap.activity_id=? AND ap.patient_id=p.id) ORDER BY p.full_name",s(a,"target_level"),s(a,"target_level"),aid);
+
+    public Map<String, Object> activityDetail(int aid) throws SQLException {
+        Map<String, Object> a = act(aid, false);
+        detail(id(a, "month_plan_id"));
+        return a;
     }
-    public void enroll(int aid,int patient,boolean remove)throws SQLException{
-        Map<String,Object> a=act(aid,false);Map<String,Object> p=plan(id(a,"month_plan_id"),true);owner(p);approved(p);a=act(aid,true);require("PLANNED".equals(a.get("status")),"Chỉ sửa danh sách buổi chưa bắt đầu.");
-        if(remove){update(c,"DELETE FROM activity_participation WHERE activity_id=? AND patient_id=? AND attendance='REGISTERED'",aid,patient);return;}
-        Map<String,Object> pat=one(c,"SELECT * FROM patient WHERE id=? FOR UPDATE",patient);require(pat!=null&&"ADMITTED".equals(pat.get("admission_status"))&&(s(a,"target_level").equals("ALL")||s(a,"target_level").equals(s(pat,"cognitive_level"))),"Bệnh nhân không phù hợp nhóm hoặc đã xuất viện.");
-        require(total(c,"SELECT COUNT(*) FROM activity_participation WHERE activity_id=?",aid)<id(a,"max_participants"),"Hoạt động đã đủ người.");require(total(c,"SELECT COUNT(*) FROM activity_participation ap JOIN activity x ON x.id=ap.activity_id WHERE ap.patient_id=? AND x.id<>? AND x.status IN ('PLANNED','ONGOING') AND x.start_time<? AND x.end_time>?",patient,aid,a.get("end_time"),a.get("start_time"))==0,"Bệnh nhân trùng lịch hoạt động.");
-        update(c,"INSERT INTO activity_participation(activity_id,patient_id) VALUES(?,?) ON CONFLICT(activity_id,patient_id) DO NOTHING",aid,patient);
+
+    public List<Map<String, Object>> participants(int aid) throws SQLException {
+        Map<String, Object> a = activityDetail(aid);
+        allow("MANAGER", "CAREGIVER");
+        return rows(c,
+                "SELECT ap.*,p.full_name,p.patient_code,p.cognitive_level,p.mobility_level,p.fall_risk "
+                + "FROM activity_participation ap "
+                + "JOIN patient p ON p.id=ap.patient_id "
+                + "WHERE ap.activity_id=? "
+                + "ORDER BY p.full_name", aid);
     }
-    public void changeActivity(int aid,String action,String note)throws SQLException{
-        Map<String,Object> a=act(aid,false);Map<String,Object> p=plan(id(a,"month_plan_id"),true);a=act(aid,true);String status=s(a,"status");
-        switch(action){
-            case "cancel":if(draft(p))planner(p);else owner(p);require((draft(p)||"APPROVED".equals(p.get("status")))&&status.equals("PLANNED"),"Chỉ hủy buổi chưa bắt đầu.");update(c,"UPDATE activity SET status='CANCELLED',evaluation=? WHERE id=?",text(note,2000),aid);break;
-            case "start":coordinator(p);approved(p);require(status.equals("PLANNED"),"Buổi không ở trạng thái đã lên lịch.");require(total(c,"SELECT COUNT(*) FROM activity WHERE id=? AND start_time<=CURRENT_TIMESTAMP AND end_time>CURRENT_TIMESTAMP",aid)==1,"Chỉ bắt đầu trong khung giờ đã duyệt.");require(total(c,"SELECT COUNT(*) FROM activity_participation WHERE activity_id=?",aid)>0,"Chưa có người tham gia.");require(total(c,"SELECT COUNT(*) FROM room WHERE id=? AND status='ACTIVE' AND capacity>=?",id(a,"room_id"),id(a,"max_participants"))==1,"Phòng không còn khả dụng hoặc không đủ sức chứa.");require(total(c,"SELECT COUNT(*) FROM activity_participation ap JOIN patient pt ON pt.id=ap.patient_id WHERE ap.activity_id=? AND pt.admission_status<>'ADMITTED'",aid)==0,"Có bệnh nhân đã rời trung tâm.");
-                one(c,"SELECT id FROM staff WHERE id=? FOR UPDATE",staff);one(c,"SELECT id FROM room WHERE id=? FOR UPDATE",id(a,"room_id"));
-                require(total(c,"SELECT COUNT(*) FROM activity WHERE id<>? AND status='ONGOING' AND (room_id=? OR caregiver_id=?)",aid,id(a,"room_id"),staff)==0,"Phòng hoặc người phụ trách vẫn đang thực hiện một buổi khác.");
-                validateWorkload(staff,((java.sql.Timestamp)a.get("start_time")).toLocalDateTime(),((java.sql.Timestamp)a.get("end_time")).toLocalDateTime());
-                update(c,"UPDATE activity SET status='ONGOING' WHERE id=?",aid);break;
-            case "finish":coordinator(p);approved(p);require(status.equals("ONGOING"),"Buổi chưa diễn ra.");require(total(c,"SELECT COUNT(*) FROM activity_participation WHERE activity_id=? AND (attendance='REGISTERED' OR recorded_at IS NULL)",aid)==0,"Cần ghi nhận tất cả bệnh nhân trước khi kết thúc.");update(c,"UPDATE activity SET status='DONE' WHERE id=?",aid);break;
-            case "evaluate":coordinator(p);approved(p);require(status.equals("DONE"),"Chỉ đánh giá buổi đã hoàn thành.");update(c,"UPDATE activity SET evaluation=?,evaluated_at=CURRENT_TIMESTAMP WHERE id=?",text(note,4000),aid);break;
-            default:throw new IllegalArgumentException("Thao tác không hợp lệ.");
+
+    public List<Map<String, Object>> availablePatients(int aid) throws SQLException {
+        allow("MANAGER");
+        Map<String, Object> a = activityDetail(aid);
+        return rows(c,
+                "SELECT p.id,p.patient_code,p.full_name,p.cognitive_level,p.mobility_level,p.fall_risk "
+                + "FROM patient p "
+                + "WHERE p.admission_status='ADMITTED' "
+                + "AND (?='ALL' "
+                + "OR p.cognitive_level=?) "
+                + "AND NOT EXISTS(SELECT 1 "
+                + "FROM activity_participation ap "
+                + "WHERE ap.activity_id=? "
+                + "AND ap.patient_id=p.id) "
+                + "ORDER BY p.full_name", s(a, "target_level"), s(a, "target_level"), aid);
+    }
+
+    public void enroll(int aid, int patient, boolean remove) throws SQLException {
+        Map<String, Object> a = act(aid, false);
+        Map<String, Object> p = plan(id(a, "month_plan_id"), true);
+        owner(p);
+        approved(p);
+        a = act(aid, true);
+        require("PLANNED".equals(a.get("status")), "Chỉ sửa danh sách buổi chưa bắt đầu.");
+        if (remove) {
+            require(total(c, "SELECT COUNT(*) FROM activity_participation WHERE activity_id=? AND patient_id=? AND guidance_by IS NOT NULL", aid, patient) == 0, "Không thể xóa đăng ký đã có hướng dẫn của bác sĩ.");
+            update(c, "DELETE FROM activity_participation WHERE activity_id=? AND patient_id=? AND attendance='REGISTERED'", aid, patient);
+            return;
+        }
+        Map<String, Object> pat = one(c, "SELECT * FROM patient WHERE id=? FOR UPDATE", patient);
+        require(pat != null && "ADMITTED".equals(pat.get("admission_status")) && (s(a, "target_level").equals("ALL") || s(a, "target_level").equals(s(pat, "cognitive_level"))), "Bệnh nhân không phù hợp nhóm hoặc đã xuất viện.");
+        require(total(c, "SELECT COUNT(*) FROM activity_participation WHERE activity_id=?", aid) < id(a, "max_participants"), "Hoạt động đã đủ người.");
+        require(total(c,
+                "SELECT COUNT(*) "
+                + "FROM activity_participation ap "
+                + "JOIN activity x ON x.id=ap.activity_id "
+                + "WHERE ap.patient_id=? "
+                + "AND x.id<>? "
+                + "AND x.status IN ('PLANNED','ONGOING') "
+                + "AND x.start_time<? "
+                + "AND x.end_time>?", patient, aid, a.get("end_time"), a.get("start_time")) == 0, "Bệnh nhân trùng lịch hoạt động.");
+        update(c, "INSERT INTO activity_participation(activity_id,patient_id) VALUES(?,?)", aid, patient);
+    }
+
+    public void changeActivity(int aid, String action, String note) throws SQLException {
+        Map<String, Object> a = act(aid, false);
+        Map<String, Object> p = plan(id(a, "month_plan_id"), true);
+        a = act(aid, true);
+        String status = s(a, "status");
+        switch (action) {
+        case "cancel":
+            if (draft(p)) planner(p); else owner(p);
+            require((draft(p) || "APPROVED".equals(p.get("status"))) && status.equals("PLANNED"), "Chỉ hủy buổi chưa bắt đầu.");
+            update(c, "UPDATE activity SET status='CANCELLED',evaluation=? WHERE id=?", text(note, 2000), aid);
+            break;
+
+        case "start":
+            coordinator(p);
+            approved(p);
+            require(status.equals("PLANNED"), "Buổi không ở trạng thái đã lên lịch.");
+            require(total(c, "SELECT COUNT(*) FROM activity WHERE id=? AND start_time<=CURRENT_TIMESTAMP AND end_time>CURRENT_TIMESTAMP", aid) == 1, "Chỉ bắt đầu trong khung giờ đã duyệt.");
+            require(total(c, "SELECT COUNT(*) FROM activity_participation WHERE activity_id=?", aid) > 0, "Chưa có người tham gia.");
+            require(total(c, "SELECT COUNT(*) FROM room WHERE id=? AND status='ACTIVE' AND capacity>=?", id(a, "room_id"), id(a, "max_participants")) == 1, "Phòng không còn khả dụng hoặc không đủ sức chứa.");
+            require(total(c,
+                    "SELECT COUNT(*) "
+                    + "FROM activity_participation ap "
+                    + "JOIN patient pt ON pt.id=ap.patient_id "
+                    + "WHERE ap.activity_id=? "
+                    + "AND pt.admission_status<>'ADMITTED'", aid) == 0, "Có bệnh nhân đã rời trung tâm.");
+            one(c, "SELECT id FROM staff WHERE id=? FOR UPDATE", staff);
+            one(c, "SELECT id FROM room WHERE id=? FOR UPDATE", id(a, "room_id"));
+            require(total(c, "SELECT COUNT(*) FROM activity WHERE id<>? AND status='ONGOING' AND (room_id=? OR caregiver_id=?)", aid, id(a, "room_id"), staff) == 0, "Phòng hoặc người phụ trách vẫn đang thực hiện một buổi khác.");
+            validateWorkload(staff, ((java.sql.Timestamp)a.get("start_time")).toLocalDateTime(), ((java.sql.Timestamp)a.get("end_time")).toLocalDateTime());
+            update(c, "UPDATE activity SET status='ONGOING' WHERE id=?", aid);
+            break;
+
+        case "finish":
+            coordinator(p);
+            approved(p);
+            require(status.equals("ONGOING"), "Buổi chưa diễn ra.");
+            require(total(c,
+                    "SELECT COUNT(*) "
+                    + "FROM activity_participation "
+                    + "WHERE activity_id=? "
+                    + "AND (attendance='REGISTERED' "
+                    + "OR recorded_at IS NULL)", aid) == 0, "Cần ghi nhận tất cả bệnh nhân trước khi kết thúc.");
+            update(c, "UPDATE activity SET status='DONE' WHERE id=?", aid);
+            break;
+
+        case "evaluate":
+            coordinator(p);
+            approved(p);
+            require(status.equals("DONE"), "Chỉ đánh giá buổi đã hoàn thành.");
+            update(c, "UPDATE activity SET evaluation=?,evaluated_at=CURRENT_TIMESTAMP WHERE id=?", text(note, 4000), aid);
+            break;
+
+        default:
+            throw new IllegalArgumentException("Thao tác không hợp lệ.");
+
         }
     }
-    public void record(int participation,String attendance,String level,String reaction,String note,String memory)throws SQLException{
-        Map<String,Object> ap=part(participation),a=act(id(ap,"activity_id"),false),p=plan(id(a,"month_plan_id"),true);coordinator(p);approved(p);a=act(id(a,"id"),true);require("ONGOING".equals(a.get("status")),"Chỉ ghi nhận khi đang diễn ra.");
-        choice(attendance,"ATTENDED","ABSENT");choice(level,"NONE","LOW","MEDIUM","HIGH");choice(memory,"NOT_ASSESSED","UNCHANGED","CONCERN","POSITIVE");if(attendance.equals("ABSENT")){require(level.equals("NONE")&&memory.equals("NOT_ASSESSED"),"Vắng mặt: mức NONE và không đánh giá trí nhớ.");}else require(!level.equals("NONE"),"Chọn mức độ tham gia.");
-        update(c,"UPDATE activity_participation SET attendance=?,participation_level=?,reaction=?,caregiver_note=?,memory_observation=?,recorded_by=?,recorded_at=CURRENT_TIMESTAMP WHERE id=?",attendance,level,optional(reaction,255),text(note,4000),memory,staff,participation);
-        if(memory.equals("CONCERN")&&!"CONCERN".equals(ap.get("memory_observation")))for(Map<String,Object> doc:rows(c,"SELECT DISTINCT staff_id FROM patient_assignment WHERE patient_id=? AND assign_type='DOCTOR' AND from_date<=CURRENT_DATE AND (to_date IS NULL OR to_date>=CURRENT_DATE)",id(ap,"patient_id")))notifyStaff(id(doc,"staff_id"),"SYSTEM","Có ghi nhận cần bác sĩ xem xét","FLOW5_ACTIVITY",id(a,"id"));
+
+    public void record(int participation, String attendance, String level, String reaction, String note, String memory) throws SQLException {
+        Map<String, Object> ap = part(participation);
+        Map<String, Object> a = act(id(ap, "activity_id"), false);
+        Map<String, Object> p = plan(id(a, "month_plan_id"), true);
+        coordinator(p);
+        approved(p);
+        a = act(id(a, "id"), true);
+        require("ONGOING".equals(a.get("status")), "Chỉ ghi nhận khi đang diễn ra.");
+        choice(attendance, "ATTENDED", "ABSENT");
+        if (attendance.equals("ABSENT")) require(total(c, "SELECT COUNT(*) FROM activity_media WHERE participation_id=?", participation) == 0, "Đã có ảnh tham gia, không thể đổi thành vắng mặt.");
+        choice(level, "NONE", "LOW", "MEDIUM", "HIGH");
+        choice(memory, "NOT_ASSESSED", "UNCHANGED", "CONCERN", "POSITIVE");
+        if (attendance.equals("ABSENT")) {
+            require(level.equals("NONE") && memory.equals("NOT_ASSESSED"), "Vắng mặt: mức NONE và không đánh giá trí nhớ.");
+        } else require(!level.equals("NONE"), "Chọn mức độ tham gia.");
+        update(c, "UPDATE activity_participation SET attendance=?,participation_level=?,reaction=?,caregiver_note=?,memory_observation=?,recorded_by=?,recorded_at=CURRENT_TIMESTAMP WHERE id=?", attendance, level, optional(reaction, 255), text(note, 4000), memory, staff, participation);
+        if (memory.equals("CONCERN") && !"CONCERN".equals(ap.get("memory_observation"))) for (Map<String, Object> doc : rows(c,
+                "SELECT DISTINCT staff_id "
+                + "FROM patient_assignment "
+                + "WHERE patient_id=? "
+                + "AND assign_type='DOCTOR' "
+                + "AND from_date<=CURRENT_DATE "
+                + "AND (to_date IS NULL "
+                + "OR to_date>=CURRENT_DATE)", id(ap, "patient_id"))) notifyStaff(id(doc, "staff_id"), "SYSTEM", "Có ghi nhận cần bác sĩ xem xét", "BP06_ACTIVITY", id(a, "id"));
     }
-    public List<Map<String,Object>> doctorNotes(LocalDate month)throws SQLException{
-        allow("DOCTOR");return rows(c,"SELECT ap.*,p.full_name,p.patient_code,p.cognitive_level,a.title,a.start_time,a.status AS activity_status FROM activity_participation ap JOIN activity a ON a.id=ap.activity_id JOIN patient p ON p.id=ap.patient_id WHERE a.start_time>=? AND a.start_time<? AND a.month_plan_id IS NOT NULL AND (ap.recorded_at IS NOT NULL OR EXISTS(SELECT 1 FROM flow5_month_plan fp WHERE fp.id=a.month_plan_id AND fp.status='APPROVED' AND a.status='PLANNED')) AND EXISTS(SELECT 1 FROM patient_assignment pa WHERE pa.patient_id=p.id AND pa.staff_id=? AND pa.assign_type='DOCTOR' AND pa.from_date<=CURRENT_DATE AND (pa.to_date IS NULL OR pa.to_date>=CURRENT_DATE)) ORDER BY a.start_time DESC",month.atStartOfDay(),month.plusMonths(1).atStartOfDay(),staff);
+
+    public List<Map<String, Object>> doctorNotes(LocalDate month) throws SQLException {
+        allow("DOCTOR");
+        return rows(c,
+                "SELECT ap.*,p.full_name,p.patient_code,p.cognitive_level,a.title,a.start_time,a.status AS activity_status "
+                + "FROM activity_participation ap "
+                + "JOIN activity a ON a.id=ap.activity_id "
+                + "JOIN patient p ON p.id=ap.patient_id "
+                + "WHERE a.start_time>=? "
+                + "AND a.start_time<? "
+                + "AND a.month_plan_id IS NOT NULL "
+                + "AND (ap.recorded_at IS NOT NULL "
+                + "OR EXISTS(SELECT 1 "
+                + "FROM activity_month_plan fp "
+                + "WHERE fp.id=a.month_plan_id "
+                + "AND fp.status='APPROVED' "
+                + "AND a.status='PLANNED')) "
+                + "AND EXISTS(SELECT 1 "
+                + "FROM patient_assignment pa "
+                + "WHERE pa.patient_id=p.id "
+                + "AND pa.staff_id=? "
+                + "AND pa.assign_type='DOCTOR' "
+                + "AND pa.from_date<=CURRENT_DATE "
+                + "AND (pa.to_date IS NULL "
+                + "OR pa.to_date>=CURRENT_DATE)) "
+                + "ORDER BY a.start_time DESC", month.atStartOfDay(), month.plusMonths(1).atStartOfDay(), staff);
     }
-    public void doctorGuidance(int participation,String note)throws SQLException{
-        allow("DOCTOR");Map<String,Object> ap=part(participation),a=act(id(ap,"activity_id"),false),p=plan(id(a,"month_plan_id"),true);approved(p);a=act(id(a,"id"),true);
-        require(assigned(id(ap,"patient_id"))&&"PLANNED".equals(a.get("status")),"Chỉ đưa lưu ý trước buổi cho bệnh nhân được phân công.");
-        update(c,"UPDATE activity_participation SET doctor_guidance=?,guidance_by=?,guidance_at=CURRENT_TIMESTAMP WHERE id=?",text(note,4000),staff,participation);
-        notifyStaff(id(p,"coordinator_id"),"SYSTEM","Bác sĩ đã cập nhật lưu ý cho buổi hoạt động","FLOW5_ACTIVITY",id(a,"id"));
+
+    public void doctorGuidance(int participation, String note) throws SQLException {
+        allow("DOCTOR");
+        Map<String, Object> ap = part(participation);
+        Map<String, Object> a = act(id(ap, "activity_id"), false);
+        Map<String, Object> p = plan(id(a, "month_plan_id"), true);
+        approved(p);
+        a = act(id(a, "id"), true);
+        require(assigned(id(ap, "patient_id")) && "PLANNED".equals(a.get("status")), "Chỉ đưa lưu ý trước buổi cho bệnh nhân được phân công.");
+        update(c, "UPDATE activity_participation SET doctor_guidance=?,guidance_by=?,guidance_at=CURRENT_TIMESTAMP WHERE id=?", text(note, 4000), staff, participation);
+        notifyStaff(id(p, "coordinator_id"), "SYSTEM", "Bác sĩ đã cập nhật lưu ý cho buổi hoạt động", "BP06_ACTIVITY", id(a, "id"));
     }
-    public void doctorReview(int participation,String note)throws SQLException{allow("DOCTOR");Map<String,Object> ap=part(participation);permit(assigned(id(ap,"patient_id")),"Bệnh nhân không thuộc phạm vi phụ trách.");Map<String,Object> a=act(id(ap,"activity_id"),false);require("DONE".equals(a.get("status"))&&ap.get("recorded_at")!=null,"Chỉ đánh giá sau khi buổi đã hoàn thành và có kết quả.");update(c,"UPDATE activity_participation SET doctor_note=?,reviewed_by=?,reviewed_at=CURRENT_TIMESTAMP WHERE id=?",text(note,4000),staff,participation);}
-    public List<Map<String,Object>> media(int aid)throws SQLException{activityDetail(aid);allow("MANAGER","CAREGIVER");return rows(c,"SELECT id,kind,caption,status,participation_id FROM flow5_media WHERE activity_id=?"+" ORDER BY id",aid);}
-    public void uploadPhoto(int aid,int participation,String caption,String imageKey,boolean consent)throws SQLException{
-        Map<String,Object> a=act(aid,false);Map<String,Object> p=plan(id(a,"month_plan_id"),true);a=act(aid,true);
-        if(participation==0){planner(p);require(draft(p),"Chỉ thêm ảnh minh họa vào bản nháp.");update(c,"INSERT INTO flow5_media(activity_id,kind,caption,storage_key,uploaded_by,status) VALUES(?,'ILLUSTRATION',?,?,?,'PRIVATE')",aid,text(caption,250),imageKey,staff);}
-        else{coordinator(p);approved(p);require(Arrays.asList("ONGOING","DONE").contains(a.get("status")),"Buổi chưa diễn ra.");Map<String,Object> ap=part(participation);require(id(ap,"activity_id")==aid&&"ATTENDED".equals(ap.get("attendance"))&&consent,"Cần bệnh nhân đã tham gia và có đồng ý hợp lệ. Chỉ ảnh riêng của bệnh nhân, không có người khác.");int mid=insert(c,"INSERT INTO flow5_media(activity_id,participation_id,kind,caption,storage_key,uploaded_by,consent_confirmed,status) VALUES(?,?,'PATIENT_PHOTO',?,?,?,true,'PENDING')",aid,participation,text(caption,250),imageKey,staff);update(c,"INSERT INTO flow5_review_event(media_id,actor_user_id,decision) VALUES(?,?,'SUBMITTED')",mid,user.getUserId());notifyStaff(id(p,"manager_id"),"SYSTEM","Có ảnh hoạt động chờ duyệt","FLOW5_PHOTO",mid);}
+
+    public void doctorReview(int participation, String note) throws SQLException {
+        allow("DOCTOR");
+        Map<String, Object> ap = part(participation);
+        permit(assigned(id(ap, "patient_id")), "Bệnh nhân không thuộc phạm vi phụ trách.");
+        Map<String, Object> a = act(id(ap, "activity_id"), false);
+        require("DONE".equals(a.get("status")) && ap.get("recorded_at") != null, "Chỉ đánh giá sau khi buổi đã hoàn thành và có kết quả.");
+        update(c, "UPDATE activity_participation SET doctor_note=?,reviewed_by=?,reviewed_at=CURRENT_TIMESTAMP WHERE id=?", text(note, 4000), staff, participation);
     }
-    public void removeIllustration(int mid)throws SQLException{
-        allow("CAREGIVER");Map<String,Object> m=one(c,"SELECT id,activity_id,kind FROM flow5_media WHERE id=?",mid);require(m!=null&&"ILLUSTRATION".equals(m.get("kind")),"Không tìm thấy ảnh minh họa.");
-        Map<String,Object> a=act(id(m,"activity_id"),false),p=plan(id(a,"month_plan_id"),true);planner(p);require(draft(p),"Chỉ bỏ ảnh minh họa ở bản nháp.");update(c,"DELETE FROM flow5_media WHERE id=? AND kind='ILLUSTRATION'",mid);
+
+    public List<Map<String, Object>> media(int aid) throws SQLException {
+        activityDetail(aid);
+        allow("MANAGER", "CAREGIVER");
+        return rows(c, "SELECT id,kind,caption,status,participation_id FROM activity_media WHERE activity_id=? ORDER BY id", aid);
     }
-    public void reviewPhoto(int mid,String decision,String note)throws SQLException{
-        allow("MANAGER");Map<String,Object> m=one(c,"SELECT id,activity_id,participation_id,kind,status FROM flow5_media WHERE id=?",mid);require(m!=null&&"PATIENT_PHOTO".equals(m.get("kind")),"Không tìm thấy ảnh bệnh nhân.");Map<String,Object> a=act(id(m,"activity_id"),false);Map<String,Object> p=plan(id(a,"month_plan_id"),true);owner(p);choice(decision,"APPROVED","REJECTED","REVOKED");note=text(note,2000);if(!decision.equals("REVOKED"))approved(p);String before=decision.equals("REVOKED")?"APPROVED":"PENDING";require(update(c,"UPDATE flow5_media SET status=?,reviewed_by=?,reviewed_at=CURRENT_TIMESTAMP WHERE id=? AND status=?",decision,user.getUserId(),mid,before)==1,"Ảnh không còn ở trạng thái thích hợp.");update(c,"INSERT INTO flow5_review_event(media_id,actor_user_id,decision,note) VALUES(?,?,?,?)",mid,user.getUserId(),decision,note);if(decision.equals("APPROVED"))notifyFamily(id(part(id(m,"participation_id")),"patient_id"),"FAMILY_UPDATE","Có ảnh hoạt động mới","FLOW5_PHOTO",mid,false);
+
+    public void uploadPhoto(int aid, int participation, String caption, byte[] image, boolean consent) throws SQLException {
+        Map<String, Object> a = act(aid, false);
+        Map<String, Object> p = plan(id(a, "month_plan_id"), true);
+        a = act(aid, true);
+        if (participation == 0) {
+            planner(p);
+            require(draft(p), "Chỉ thêm ảnh minh họa vào bản nháp.");
+            update(c, "INSERT INTO activity_media(activity_id,kind,caption,image_data,uploaded_by,status) VALUES(?,'ILLUSTRATION',?,?,?,'PRIVATE')", aid, text(caption, 250), image, staff);
+        } else {
+            coordinator(p);
+            approved(p);
+            require(Arrays.asList("ONGOING", "DONE").contains(a.get("status")), "Buổi chưa diễn ra.");
+            Map<String, Object> ap = part(participation);
+            require(id(ap, "activity_id") == aid && "ATTENDED".equals(ap.get("attendance")) && consent, "Cần bệnh nhân đã tham gia và có đồng ý hợp lệ. Chỉ ảnh riêng của bệnh nhân, không có người khác.");
+            int mid = insert(c, "INSERT INTO activity_media(activity_id,participation_id,kind,caption,image_data,uploaded_by,consent_confirmed,status) VALUES(?,?,'PATIENT_PHOTO',?,?,?,true,'PENDING')", aid, participation, text(caption, 250), image, staff);
+            update(c, "INSERT INTO activity_review_event(media_id,actor_user_id,decision) VALUES(?,?,'SUBMITTED')", mid, user.getUserId());
+            notifyStaff(id(p, "manager_id"), "SYSTEM", "Có ảnh hoạt động chờ duyệt", "BP06_PHOTO", mid);
+        }
     }
-    public List<Map<String,Object>> familyPhotos(LocalDate month)throws SQLException{
-        allow("FAMILY");return rows(c,"SELECT m.id,m.caption,a.title,a.start_time,p.full_name FROM flow5_media m JOIN activity a ON a.id=m.activity_id JOIN activity_participation ap ON ap.id=m.participation_id AND ap.activity_id=a.id JOIN patient p ON p.id=ap.patient_id WHERE m.kind='PATIENT_PHOTO' AND m.status='APPROVED' AND m.consent_confirmed AND a.start_time>=? AND a.start_time<? AND EXISTS(SELECT 1 FROM patient_family pf WHERE pf.patient_id=p.id AND pf.family_user_id=?) ORDER BY a.start_time DESC,m.id DESC",month.atStartOfDay(),month.plusMonths(1).atStartOfDay(),user.getUserId());
+
+    public void removeIllustration(int mid) throws SQLException {
+        allow("CAREGIVER");
+        Map<String, Object> m = one(c, "SELECT id,activity_id,kind FROM activity_media WHERE id=?", mid);
+        require(m != null && "ILLUSTRATION".equals(m.get("kind")), "Không tìm thấy ảnh minh họa.");
+        Map<String, Object> a = act(id(m, "activity_id"), false);
+        Map<String, Object> p = plan(id(a, "month_plan_id"), true);
+        planner(p);
+        require(draft(p), "Chỉ bỏ ảnh minh họa ở bản nháp.");
+        update(c, "DELETE FROM activity_media WHERE id=? AND kind='ILLUSTRATION'", mid);
     }
-    public Map<String,Object> getPhoto(int mid)throws SQLException{
-        Map<String,Object> m=one(c,"SELECT m.*,a.month_plan_id,ap.patient_id FROM flow5_media m JOIN activity a ON a.id=m.activity_id LEFT JOIN activity_participation ap ON ap.id=m.participation_id AND ap.activity_id=a.id WHERE m.id=?",mid);require(m!=null,"Không tìm thấy ảnh.");
-        if(is("FAMILY"))permit("PATIENT_PHOTO".equals(m.get("kind"))&&"APPROVED".equals(m.get("status"))&&Boolean.TRUE.equals(m.get("consent_confirmed"))&&m.get("patient_id")!=null&&linked(id(m,"patient_id")),"Không có quyền xem ảnh.");
-        else {allow("MANAGER","CAREGIVER");detail(id(m,"month_plan_id"));}return m;
+
+    public void reviewPhoto(int mid, String decision, String note) throws SQLException {
+        allow("MANAGER");
+        Map<String, Object> m = one(c, "SELECT id,activity_id,participation_id,kind,status FROM activity_media WHERE id=?", mid);
+        require(m != null && "PATIENT_PHOTO".equals(m.get("kind")), "Không tìm thấy ảnh bệnh nhân.");
+        Map<String, Object> a = act(id(m, "activity_id"), false);
+        Map<String, Object> p = plan(id(a, "month_plan_id"), true);
+        owner(p);
+        choice(decision, "APPROVED", "REJECTED", "REVOKED");
+        note = text(note, 2000);
+        if (!decision.equals("REVOKED")) approved(p);
+        String before = decision.equals("REVOKED") ? "APPROVED" : "PENDING";
+        require(update(c, "UPDATE activity_media SET status=?,reviewed_by=?,reviewed_at=CURRENT_TIMESTAMP WHERE id=? AND status=?", decision, user.getUserId(), mid, before) == 1, "Ảnh không còn ở trạng thái thích hợp.");
+        update(c, "INSERT INTO activity_review_event(media_id,actor_user_id,decision,note) VALUES(?,?,?,?)", mid, user.getUserId(), decision, note);
+        if (decision.equals("APPROVED")) notifyFamily(id(part(id(m, "participation_id")), "patient_id"), "FAMILY_UPDATE", "Có ảnh hoạt động mới", "BP06_PHOTO", mid);
     }
-    public void addInvoice(int pid,int line,String vendor,String no,LocalDate date,long amount,String type,String storageKey)throws SQLException{
-        Map<String,Object> p=plan(pid,true);coordinator(p);approved(p);Map<String,Object> b=one(c,"SELECT b.*,a.status AS activity_status FROM flow5_budget_line b JOIN activity a ON a.id=b.activity_id WHERE b.id=? AND b.plan_id=?",line,pid);require(b!=null,"Khoản dự toán không hợp lệ.");
-        LocalDate m=((java.sql.Date)p.get("plan_month")).toLocalDate();require(!date.isBefore(m)&&date.isBefore(m.plusMonths(1))&&!date.isAfter(LocalDate.now(ZONE)),"Ngày hóa đơn phải trong tháng và không ở tương lai.");long used=total(c,"SELECT COALESCE(SUM(amount),0) FROM flow5_invoice WHERE budget_line_id=? AND status IN ('PENDING','APPROVED')",line);require(used+amount<=num(b,"quantity")*num(b,"unit_price"),"Hóa đơn vượt dự toán của khoản chi.");
-        require(b.get("no_expense_note")==null,"Khoản đã xác nhận không phát sinh chi phí.");vendor=text(vendor,200);no=text(no,100);
-        Map<String,Object> old=one(c,"SELECT id,plan_id,budget_line_id,status FROM flow5_invoice WHERE vendor=? AND invoice_no=? FOR UPDATE",vendor,no);int invoice;String event;
-        if(old==null){invoice=insert(c,"INSERT INTO flow5_invoice(plan_id,budget_line_id,vendor,invoice_no,invoice_date,amount,content_type,storage_key,submitted_by) VALUES(?,?,?,?,?,?,?,?,?)",pid,line,vendor,no,date,amount,type,storageKey,staff);event="SUBMITTED";}
-        else{require(id(old,"plan_id")==pid&&id(old,"budget_line_id")==line&&"REJECTED".equals(old.get("status")),"Số hóa đơn đã tồn tại hoặc không thể nộp lại.");invoice=id(old,"id");update(c,"UPDATE flow5_invoice SET invoice_date=?,amount=?,content_type=?,storage_key=?,file_data=NULL,submitted_by=?,status='PENDING',review_note=NULL,reviewed_by=NULL,reviewed_at=NULL WHERE id=?",date,amount,type,storageKey,staff,invoice);event="RESUBMITTED";}
-        update(c,"INSERT INTO flow5_review_event(invoice_id,actor_user_id,decision) VALUES(?,?,?)",invoice,user.getUserId(),event);notifyStaff(id(p,"manager_id"),"SYSTEM","Có hóa đơn chờ duyệt","FLOW5_PLAN",pid);
+
+    public List<Map<String, Object>> familyPhotos(LocalDate month) throws SQLException {
+        allow("FAMILY");
+        return rows(c,
+                "SELECT m.id,m.caption,a.title,a.start_time,p.full_name "
+                + "FROM activity_media m "
+                + "JOIN activity a ON a.id=m.activity_id "
+                + "JOIN activity_participation ap ON ap.id=m.participation_id "
+                + "AND ap.activity_id=a.id "
+                + "JOIN patient p ON p.id=ap.patient_id "
+                + "WHERE m.kind='PATIENT_PHOTO' "
+                + "AND m.status='APPROVED' "
+                + "AND m.consent_confirmed "
+                + "AND a.start_time>=? "
+                + "AND a.start_time<? "
+                + "AND EXISTS(SELECT 1 "
+                + "FROM patient_family pf "
+                + "WHERE pf.patient_id=p.id "
+                + "AND pf.family_user_id=?) "
+                + "ORDER BY a.start_time DESC,m.id DESC", month.atStartOfDay(), month.plusMonths(1).atStartOfDay(), user.getUserId());
     }
-    public void reviewInvoice(int iid,String decision,String note)throws SQLException{
-        Map<String,Object> i=one(c,"SELECT id,plan_id FROM flow5_invoice WHERE id=?",iid);require(i!=null,"Không tìm thấy hóa đơn.");Map<String,Object> p=plan(id(i,"plan_id"),true);owner(p);approved(p);choice(decision,"APPROVED","REJECTED");require(update(c,"UPDATE flow5_invoice SET status=?,review_note=?,reviewed_by=?,reviewed_at=CURRENT_TIMESTAMP WHERE id=? AND status='PENDING'",decision,text(note,2000),user.getUserId(),iid)==1,"Hóa đơn đã được xử lý.");update(c,"INSERT INTO flow5_review_event(invoice_id,actor_user_id,decision,note) VALUES(?,?,?,?)",iid,user.getUserId(),decision,note);notifyStaff(id(p,"coordinator_id"),"SYSTEM","Hóa đơn: "+decision,"FLOW5_PLAN",id(p,"id"));
+
+    public Map<String, Object> getPhoto(int mid) throws SQLException {
+        Map<String, Object> m = one(c,
+                "SELECT m.*,a.month_plan_id,ap.patient_id "
+                + "FROM activity_media m "
+                + "JOIN activity a ON a.id=m.activity_id "
+                + "LEFT JOIN activity_participation ap ON ap.id=m.participation_id "
+                + "AND ap.activity_id=a.id "
+                + "WHERE m.id=?", mid);
+        require(m != null, "Không tìm thấy ảnh.");
+        if (is("FAMILY")) permit("PATIENT_PHOTO".equals(m.get("kind")) && "APPROVED".equals(m.get("status")) && Boolean.TRUE.equals(m.get("consent_confirmed")) && m.get("patient_id") != null && linked(id(m, "patient_id")), "Không có quyền xem ảnh."); else {
+            allow("MANAGER", "CAREGIVER");
+            detail(id(m, "month_plan_id"));
+        }
+        return m;
     }
-    public Map<String,Object> invoiceFile(int iid)throws SQLException{allow("MANAGER","CAREGIVER");Map<String,Object> m=one(c,"SELECT id,plan_id,content_type,storage_key,file_data FROM flow5_invoice WHERE id=?",iid);require(m!=null,"Không tìm thấy hóa đơn.");detail(id(m,"plan_id"));return m;}
-    public void migrateLegacyPhoto(int mediaId,String key)throws SQLException{update(c,"UPDATE flow5_media SET storage_key=?,image_data=NULL WHERE id=? AND storage_key IS NULL",key,mediaId);}
-    public void migrateLegacyInvoice(int invoiceId,String key)throws SQLException{update(c,"UPDATE flow5_invoice SET storage_key=?,file_data=NULL WHERE id=? AND storage_key IS NULL",key,invoiceId);}
-    public List<Map<String,Object>> incidentReport(LocalDate month)throws SQLException{allow("MANAGER");return rows(c,"SELECT severity,status,COUNT(*) AS total FROM incident WHERE occurred_at>=? AND occurred_at<? GROUP BY severity,status ORDER BY severity,status",month.atStartOfDay(),month.plusMonths(1).atStartOfDay());}
-    public List<Map<String,Object>> notifications()throws SQLException{return rows(c,"SELECT id,notif_type,title,content,is_read,created_at FROM notification WHERE recipient_user_id=? ORDER BY is_read,created_at DESC LIMIT 200",user.getUserId());}
-    public void readNotification(int id)throws SQLException{update(c,"UPDATE notification SET is_read=true,read_at=CURRENT_TIMESTAMP WHERE id=? AND recipient_user_id=?",id,user.getUserId());}
-    private boolean canSeeIncident(Map<String,Object> i)throws SQLException{
-        int patient=id(i,"patient_id");return is("MANAGER")||(is("FAMILY")&&Boolean.TRUE.equals(i.get("family_notified"))&&total(c,"SELECT COUNT(*) FROM patient_family WHERE patient_id=? AND family_user_id=? AND notify_level IN ('ALL','INCIDENT_ONLY')",patient,user.getUserId())>0)||(is("DOCTOR","NURSE","CAREGIVER")&&(Objects.equals(i.get("medical_handler_id"),staff)||Objects.equals(i.get("reported_by"),staff)||assigned(patient)));
+
+    public void addInvoice(int pid, int line, String vendor, String no, LocalDate date, long amount, String type, byte[] file) throws SQLException {
+        Map<String, Object> p = plan(pid, true);
+        coordinator(p);
+        approved(p);
+        Map<String, Object> b = one(c,
+                "SELECT b.*,a.status AS activity_status "
+                + "FROM activity_budget_line b "
+                + "JOIN activity a ON a.id=b.activity_id "
+                + "WHERE b.id=? "
+                + "AND b.plan_id=?", line, pid);
+        require(b != null, "Khoản dự toán không hợp lệ.");
+        LocalDate m = ((java.sql.Date)p.get("plan_month")).toLocalDate();
+        require(!date.isBefore(m) && date.isBefore(m.plusMonths(1)) && !date.isAfter(LocalDate.now(ZONE)), "Ngày hóa đơn phải trong tháng và không ở tương lai.");
+        long used = total(c,
+                "SELECT COALESCE(SUM(amount),0) "
+                + "FROM activity_invoice "
+                + "WHERE budget_line_id=? "
+                + "AND status IN ('PENDING','APPROVED')", line);
+        require(used + amount <= num(b, "quantity") * num(b, "unit_price"), "Hóa đơn vượt dự toán của khoản chi.");
+        require(b.get("no_expense_note") == null, "Khoản đã xác nhận không phát sinh chi phí.");
+        vendor = text(vendor, 200);
+        no = text(no, 100);
+        Map<String, Object> old = one(c, "SELECT id,plan_id,budget_line_id,status FROM activity_invoice WHERE vendor=? AND invoice_no=? FOR UPDATE", vendor, no);
+        int invoice;
+        String event;
+        if (old == null) {
+            invoice = insert(c, "INSERT INTO activity_invoice(plan_id,budget_line_id,vendor,invoice_no,invoice_date,amount,content_type,file_data,submitted_by) VALUES(?,?,?,?,?,?,?,?,?)", pid, line, vendor, no, date, amount, type, file, staff);
+            event = "SUBMITTED";
+        } else {
+            require(id(old, "plan_id") == pid && id(old, "budget_line_id") == line && "REJECTED".equals(old.get("status")), "Số hóa đơn đã tồn tại hoặc không thể nộp lại.");
+            invoice = id(old, "id");
+            update(c, "UPDATE activity_invoice SET invoice_date=?,amount=?,content_type=?,file_data=?,submitted_by=?,status='PENDING',review_note=NULL,reviewed_by=NULL,reviewed_at=NULL WHERE id=?", date, amount, type, file, staff, invoice);
+            event = "RESUBMITTED";
+        }
+        update(c, "INSERT INTO activity_review_event(invoice_id,actor_user_id,decision) VALUES(?,?,?)", invoice, user.getUserId(), event);
+        notifyStaff(id(p, "manager_id"), "SYSTEM", "Có hóa đơn chờ duyệt", "BP06_PLAN", pid);
     }
-    public List<Map<String,Object>> incidents(LocalDate month)throws SQLException{
-        allow("MANAGER","DOCTOR","NURSE","CAREGIVER","FAMILY");List<Map<String,Object>> out=new ArrayList<>();
-        for(Map<String,Object> i:rows(c,"SELECT i.*,p.full_name FROM incident i JOIN patient p ON p.id=i.patient_id WHERE i.occurred_at>=? AND i.occurred_at<? ORDER BY i.occurred_at DESC",month.atStartOfDay(),month.plusMonths(1).atStartOfDay()))if(canSeeIncident(i)){
-            if(is("FAMILY")){Map<String,Object> safe=new HashMap<>();for(String k:Arrays.asList("id","full_name","occurred_at","incident_type","severity","status"))safe.put(k,i.get(k));out.add(safe);}else out.add(i);
-        }return out;
+
+    public void reviewInvoice(int iid, String decision, String note) throws SQLException {
+        Map<String, Object> i = one(c, "SELECT id,plan_id FROM activity_invoice WHERE id=?", iid);
+        require(i != null, "Không tìm thấy hóa đơn.");
+        Map<String, Object> p = plan(id(i, "plan_id"), true);
+        owner(p);
+        approved(p);
+        choice(decision, "APPROVED", "REJECTED");
+        require(update(c, "UPDATE activity_invoice SET status=?,review_note=?,reviewed_by=?,reviewed_at=CURRENT_TIMESTAMP WHERE id=? AND status='PENDING'", decision, text(note, 2000), user.getUserId(), iid) == 1, "Hóa đơn đã được xử lý.");
+        update(c, "INSERT INTO activity_review_event(invoice_id,actor_user_id,decision,note) VALUES(?,?,?,?)", iid, user.getUserId(), decision, note);
+        notifyStaff(id(p, "coordinator_id"), "SYSTEM", "Hóa đơn: " + decision, "BP06_PLAN", id(p, "id"));
     }
-    public List<Map<String,Object>> incidentPatients()throws SQLException{allow("NURSE","CAREGIVER");return rows(c,"SELECT p.id,p.full_name,p.patient_code FROM patient p WHERE p.admission_status='ADMITTED' AND (EXISTS(SELECT 1 FROM patient_assignment pa WHERE pa.patient_id=p.id AND pa.staff_id=? AND pa.assign_type=? AND pa.from_date<=CURRENT_DATE AND (pa.to_date IS NULL OR pa.to_date>=CURRENT_DATE)) OR EXISTS(SELECT 1 FROM activity_participation ap JOIN activity a ON a.id=ap.activity_id WHERE ap.patient_id=p.id AND a.caregiver_id=? AND a.status='ONGOING')) ORDER BY p.full_name",staff,role,staff);}
-    private void incidentLog(int iid,String action,String note)throws SQLException{update(c,"INSERT INTO flow5_incident_log(incident_id,actor_user_id,action,note) VALUES(?,?,?,?)",iid,user.getUserId(),action,text(note,4000));}
-    public int reportIncident(int patient,String type,String severity,LocalDateTime occurred,String location,String description)throws SQLException{
-        allow("NURSE","CAREGIVER");require(incidentPatients().stream().anyMatch(x->id(x,"id")==patient),"Bệnh nhân không thuộc phạm vi phụ trách.");require(!occurred.isAfter(LocalDateTime.now(ZONE)),"Thời điểm sự cố không được ở tương lai.");
-        int iid=insert(c,"INSERT INTO incident(patient_id,incident_type,severity,occurred_at,location,description,reported_by) VALUES(?,?,?,?,?,?,?)",patient,choice(type,"WANDERING","FALL","BEHAVIOR","HEALTH","INJURY","OTHER"),choice(severity,"LOW","MEDIUM","HIGH","CRITICAL"),occurred,optional(location,150),text(description,4000),staff);incidentLog(iid,"REPORTED",description);notifyRole("MANAGER","INCIDENT_ALERT","Sự cố mới: "+severity,"INCIDENT",iid);for(Map<String,Object> u:rows(c,"SELECT DISTINCT staff_id FROM patient_assignment WHERE patient_id=? AND assign_type IN ('DOCTOR','NURSE','CAREGIVER') AND from_date<=CURRENT_DATE AND (to_date IS NULL OR to_date>=CURRENT_DATE)",patient))notifyStaff(id(u,"staff_id"),"INCIDENT_ALERT","Sự cố bệnh nhân cần xem xét","INCIDENT",iid);return iid;
+
+    public Map<String, Object> invoiceFile(int iid) throws SQLException {
+        allow("MANAGER", "CAREGIVER");
+        Map<String, Object> m = one(c, "SELECT id,plan_id,content_type,file_data FROM activity_invoice WHERE id=?", iid);
+        require(m != null, "Không tìm thấy hóa đơn.");
+        detail(id(m, "plan_id"));
+        return m;
     }
-    public List<Map<String,Object>> incidentHistory(int iid)throws SQLException{Map<String,Object> i=one(c,"SELECT * FROM incident WHERE id=?",iid);require(i!=null&&!is("FAMILY")&&canSeeIncident(i),"Không có quyền xem lịch sử.");return rows(c,"SELECT l.*,u.full_name FROM flow5_incident_log l JOIN users u ON u.user_id=l.actor_user_id WHERE incident_id=? ORDER BY l.id",iid);}
-    public void handleIncident(int iid,String action,int doctor,String note)throws SQLException{
-        Map<String,Object> i=one(c,"SELECT * FROM incident WHERE id=? FOR UPDATE",iid);require(i!=null&&canSeeIncident(i),"Không có quyền xử lý sự cố.");String state=s(i,"status");note=text(note,4000);
-        switch(action){
-            case "assign":allow("MANAGER");require(state.equals("REPORTED")||state.equals("IN_PROGRESS"),"Sự cố đã kết thúc.");if(doctor>0)staffRole(doctor,"DOCTOR");update(c,"UPDATE incident SET handled_by=?,medical_handler_id=?,status='IN_PROGRESS' WHERE id=?",staff,doctor>0?doctor:null,iid);if(doctor>0)notifyStaff(doctor,"INCIDENT_ALERT","Bạn được phân công xử lý sự cố","INCIDENT",iid);break;
-            case "progress":allow("MANAGER","DOCTOR","NURSE","CAREGIVER");require(state.equals("IN_PROGRESS"),"Sự cố chưa xử lý hoặc đã kết thúc.");break;
-            case "notify":allow("MANAGER");require(!state.equals("CLOSED")&&!Boolean.TRUE.equals(i.get("family_notified")),"Đã thông báo hoặc đã đóng.");require(total(c,"SELECT COUNT(*) FROM patient_family pf JOIN users u ON u.user_id=pf.family_user_id WHERE pf.patient_id=? AND pf.notify_level IN ('ALL','INCIDENT_ONLY') AND u.status='ACTIVE'",id(i,"patient_id"))>0,"Không có người thân đủ điều kiện nhận thông báo.");notifyFamily(id(i,"patient_id"),"INCIDENT_ALERT","Thông báo sự cố người thân","INCIDENT",iid,true);update(c,"UPDATE incident SET family_notified=true,family_notified_at=CURRENT_TIMESTAMP WHERE id=?",iid);break;
-            case "resolve":allow("MANAGER","DOCTOR");require(state.equals("IN_PROGRESS")&&(is("MANAGER")||Objects.equals(i.get("medical_handler_id"),staff)),"Chỉ người xử lý được kết thúc.");update(c,"UPDATE incident SET status='RESOLVED',resolution=? WHERE id=?",note,iid);break;
-            case "close":allow("MANAGER");require(state.equals("RESOLVED"),"Cần giải quyết sự cố trước.");update(c,"UPDATE incident SET status='CLOSED',closed_at=CURRENT_TIMESTAMP WHERE id=?",iid);break;
-            default:throw new IllegalArgumentException("Thao tác sự cố không hợp lệ.");
-        }incidentLog(iid,action.toUpperCase(Locale.ROOT),note);
+
+    public List<Map<String, Object>> notifications() throws SQLException {
+        return rows(c,
+                "SELECT id,notif_type,title,content,is_read,created_at "
+                + "FROM notification "
+                + "WHERE LEFT(ref_type,5)='BP06_' "
+                + "AND recipient_user_id=? "
+                + "ORDER BY is_read,created_at DESC LIMIT 200", user.getUserId());
+    }
+
+    public void readNotification(int id) throws SQLException {
+        update(c, "UPDATE notification SET is_read=true,read_at=CURRENT_TIMESTAMP WHERE id=? AND LEFT(ref_type,5)='BP06_' AND recipient_user_id=?", id, user.getUserId());
     }
 }
