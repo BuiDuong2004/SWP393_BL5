@@ -41,6 +41,7 @@ public class MyTasksController extends HttpServlet {
                 request.setAttribute("error", "Tài khoản của bạn chưa có hồ sơ nhân viên.");
             } else {
                 List<Map<String, Object>> tasks = new ArrayList<>();
+                TaskDAO.generateForDate(java.time.LocalDate.now());
                 for (Map<String, Object> t : TaskDAO.listTasks(staffId,
                         Timestamp.valueOf(from.atStartOfDay()), Timestamp.valueOf(to.plusDays(1).atStartOfDay()))) {
                     if (Filters.matches(q, t.get("patient_name"), t.get("patient_code"), t.get("title"))) {

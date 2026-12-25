@@ -131,50 +131,93 @@ public final class ExamFormParser {
     // Muốn đổi quy tắc thì sửa tại đây; muốn bỏ một quy tắc thì xóa dòng gọi tương ứng.
     // =====================================================================================
 
+    /** Kiểm tra toàn bộ giá trị khi đọc file docx. */
     private static void validateContent(Map<String, String> m) {
-        // Họ tên: bắt buộc
-        if (m.get("ho_ten").trim().isEmpty()) {
-            bad("ho_ten", "không được để trống");
-        }
-
-        // Ngày: đúng dd/mm/yyyy, không ở tương lai, từ năm 1900
-        date(m, "ngay_sinh");
-        date(m, "ngay_kham"); // nếu mẫu Word ghi ngày khám theo dạng khác thì xóa dòng này
-
-        // Giới tính: chỉ nhận đúng "Nam" hoặc "Nữ"
-        String gt = m.get("gioi_tinh").trim();
-        if (!gt.isEmpty() && !gt.equals("Nam") && !gt.equals("Nữ")) {
-            bad("gioi_tinh", "chỉ nhận Nam hoặc Nữ");
-        }
-
-        // CCCD/CMND: đúng 9 chữ số (CMND cũ) hoặc 12 chữ số (CCCD)
-        String cccd = m.get("cccd").trim();
-        if (!cccd.isEmpty() && !cccd.matches("\\d{9}|\\d{12}")) {
-            bad("cccd", "phải gồm 9 hoặc 12 chữ số");
-        }
-
-        // Các số đo: phải là số và nằm trong khoảng hợp lý (min, max)
-        number(m, "chieu_cao", 30, 250); // cm
-        number(m, "can_nang", 2, 300);   // kg
-        number(m, "bmi", 5, 80);
-        number(m, "mach", 20, 250);      // lần/phút
-
-        // Huyết áp: dạng "tâm thu/tâm trương" (ví dụ 120/80), tâm thu phải lớn hơn tâm trương
-        String ha = m.get("huyet_ap").trim();
-        if (!ha.isEmpty()) {
-            if (!ha.matches("\\d{2,3}\\s*/\\s*\\d{2,3}")) {
-                bad("huyet_ap", "phải có dạng tâm thu/tâm trương, ví dụ 120/80");
-            }
-            String[] p = ha.split("\\s*/\\s*");
-            if (Integer.parseInt(p[0]) <= Integer.parseInt(p[1])) {
-                bad("huyet_ap", "có số tâm thu phải lớn hơn tâm trương");
-            }
+        for (ExamFields.Field f : ExamFields.ALL) {
+            checkValue(f.getKey(), m.get(f.getKey()));
         }
     }
 
-    /** Kiểm tra một trường ngày dd/MM/yyyy. */
-    private static void date(Map<String, String> m, String key) {
-        String v = m.get(key).trim();
+    /**
+     * Kiểm tra một trường khi bác sĩ sửa tay trên màn hình, cùng quy tắc với file docx.
+     * Trả về giá trị đã chuẩn hóa để lưu (bỏ khoảng trắng đầu cuối; checkbox là "1"/"0").
+     * Sai thì ném ExamFormException, message hiển thị trực tiếp cho người dùng.
+     */
+    public static String validateField(String key, String value) {
+        ExamFields.Field f = null;
+        for (ExamFields.Field x : ExamFields.ALL) {
+            if (x.getKey().equals(key)) {
+                f = x;
+            }
+        }
+        if (f == null) {
+            throw new ExamFormException("Trường không tồn tại.");
+        }
+        String v = value == null ? "" : value.trim();
+        if (f.isCheck()) {
+            return "1".equals(v) ? "1" : "0";
+        }
+        if (v.length() > f.getMax()) {
+            throw new ExamFormException("Trường \"" + f.getLabel() + "\" quá dài (tối đa " + f.getMax() + " ký tự).");
+        }
+        checkValue(key, v);
+        if (!v.isEmpty() && (key.equals("phan_loai_the_luc") || key.equals("phan_loai_suc_khoe"))) {
+            v = "Loại " + v.replaceAll("\\D", "");
+        }
+        return v;
+    }
+
+    /** Quy tắc cho từng trường (key = tên cột trong health_exam_form). */
+    private static void checkValue(String key, String raw) {
+        String v = raw == null ? "" : raw.trim();
+        switch (key) {
+            case "ho_ten": // bắt buộc
+                if (v.isEmpty()) {
+                    bad(key, "không được để trống");
+                }
+                break;
+            case "ngay_sinh": // đúng dd/mm/yyyy, không ở tương lai, từ năm 1900
+            case "ngay_kham":
+                date(key, v);
+                break;
+            case "gioi_tinh": // chỉ nhận đúng "Nam" hoặc "Nữ"
+                if (!v.isEmpty() && !v.equals("Nam") && !v.equals("Nữ")) {
+                    bad(key, "chỉ nhận Nam hoặc Nữ");
+                }
+                break;
+            case "cccd": // 9 chữ số (CMND cũ) hoặc 12 chữ số (CCCD)
+                if (!v.isEmpty() && !v.matches("\\d{9}|\\d{12}")) {
+                    bad(key, "phải gồm 9 hoặc 12 chữ số");
+                }
+                break;
+            case "chieu_cao": // cm
+                number(key, v, 30, 250);
+                break;
+            case "can_nang": // kg
+                number(key, v, 2, 300);
+                break;
+            case "bmi":
+                number(key, v, 5, 80);
+                break;
+            case "mach": // lần/phút
+                number(key, v, 20, 250);
+                break;
+            case "huyet_ap": // dạng tâm thu/tâm trương, ví dụ 120/80
+                bloodPressure(key, v);
+                break;
+            case "phan_loai_the_luc":   // Loại 1 đến Loại 5
+            case "phan_loai_suc_khoe":
+                if (!v.isEmpty() && !v.matches("(Loại\\s*)?[1-5]")) {
+                    bad(key, "chỉ nhận Loại 1 đến Loại 5");
+                }
+                break;
+            default:
+                break;
+        }
+    }
+
+    /** Kiểm tra ngày dd/MM/yyyy. */
+    private static void date(String key, String v) {
         if (v.isEmpty()) {
             return;
         }
@@ -188,19 +231,32 @@ public final class ExamFormParser {
         }
     }
 
-    /** Kiểm tra một trường số trong khoảng [min, max]; chấp nhận cả dấu phẩy thập phân (65,5). */
-    private static void number(Map<String, String> m, String key, int min, int max) {
-        String v = m.get(key).trim().replace(',', '.');
+    /** Kiểm tra số trong khoảng [min, max]; chấp nhận cả dấu phẩy thập phân (65,5). */
+    private static void number(String key, String v, int min, int max) {
         if (v.isEmpty()) {
             return;
         }
         try {
-            double d = Double.parseDouble(v);
+            double d = Double.parseDouble(v.replace(',', '.'));
             if (d < min || d > max) {
                 bad(key, "phải từ " + min + " đến " + max);
             }
         } catch (NumberFormatException e) {
             bad(key, "phải là số");
+        }
+    }
+
+    /** Huyết áp dạng "tâm thu/tâm trương", tâm thu phải lớn hơn tâm trương. */
+    private static void bloodPressure(String key, String v) {
+        if (v.isEmpty()) {
+            return;
+        }
+        if (!v.matches("\\d{2,3}\\s*/\\s*\\d{2,3}")) {
+            bad(key, "phải có dạng tâm thu/tâm trương, ví dụ 120/80");
+        }
+        String[] p = v.split("\\s*/\\s*");
+        if (Integer.parseInt(p[0]) <= Integer.parseInt(p[1])) {
+            bad(key, "có số tâm thu phải lớn hơn tâm trương");
         }
     }
 

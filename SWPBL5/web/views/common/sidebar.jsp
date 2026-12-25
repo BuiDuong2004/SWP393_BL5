@@ -138,6 +138,13 @@
                             </a>
                         </li>
                         <li>
+                             <a href="${pageContext.request.contextPath}/manager/task-assign"
+                                class="dscc-sidebar-link ${param.activeMenu == 'manager-task-assign' ? 'active' : ''}">
+                                 <i class="bi bi-list-task"></i>
+                                 <span>Phân công nhiệm vụ</span>
+                              </a>
+                         </li>
+                        <li>
                             <a href="${pageContext.request.contextPath}/doctor/activities"
                                class="dscc-sidebar-link ${param.activeMenu == 'doctor-activities' ? 'active' : ''}">
                                 <i class="bi bi-graph-up-arrow"></i>
