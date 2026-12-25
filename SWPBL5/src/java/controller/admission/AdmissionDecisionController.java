@@ -12,6 +12,8 @@ import model.User;
 import service.AdmissionFamilyService;
 import service.SecurityAuditService;
 
+import static common.AuthGuard.parseOptionalInt;
+
 /**
  * B4 (Đánh giá & quyết định tiếp nhận - phần Manager):
  * Xem sức chứa (v_admission_capacity), xếp giường/nhân sự và Chấp nhận / Từ chối.
@@ -66,7 +68,7 @@ public class AdmissionDecisionController extends HttpServlet {
                         requestId,
                         currentUser.getUserId(),
                         request.getParameter("relationship"),
-                        AuthGuard.parseOptionalInt(request.getParameter("bedId")),
+                        parseOptionalInt(request.getParameter("bedId")),
                         request.getParameter("capacityNote"),
                         request.getParameter("responseMessage")
                 );

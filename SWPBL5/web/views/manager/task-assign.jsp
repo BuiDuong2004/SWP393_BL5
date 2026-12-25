@@ -73,22 +73,7 @@
                                             <c:otherwise><span class="badge bg-secondary-subtle text-secondary-emphasis">${t.status}</span></c:otherwise>
                                         </c:choose>
                                     </td>
-                                    <td>
-                                        <c:choose>
-                                            <c:when test="${t.status == 'PENDING' || t.status == 'IN_PROGRESS'}">
-                                                <form method="post" action="${ctx}/manager/task-assign" class="m-0">
-                                                    <input type="hidden" name="taskId" value="${t.id}">
-                                                    <input type="hidden" name="date" value="${date}">
-                                                    <select name="staffId" class="form-select form-select-sm" onchange="this.form.submit()">
-                                                        <c:forEach var="s" items="${staff}">
-                                                            <option value="${s.id}" ${s.id == t.assigned_staff_id ? 'selected' : ''}><c:out value="${s.full_name}"/> (${s.role_name})</option>
-                                                        </c:forEach>
-                                                    </select>
-                                                </form>
-                                            </c:when>
-                                            <c:otherwise><c:out value="${t.staff_name}"/></c:otherwise>
-                                        </c:choose>
-                                    </td>
+                                    <td><c:out value="${t.staff_name}"/></td>
                                 </tr>
                             </c:forEach>
                             <c:if test="${empty tasks}">
@@ -147,44 +132,21 @@
           <form method="post" action="${ctx}/manager/task-assign" class="p-3 row g-2 align-items-end">
             <input type="hidden" name="action" value="createTemplate"/>
             <input type="hidden" name="date" value="${date}"/>
-            <div class="col-md-3">
-              <label class="form-label small text-muted mb-1">Bệnh nhân</label>
-              <select name="patientId" class="form-select" required>
-                <c:forEach var="p" items="${patients}">
-                  <option value="${p.id}"><c:out value="${p.full_name}"/> (<c:out value="${p.patient_code}"/>)</option>
-                </c:forEach>
-              </select>
-            </div>
+
             <div class="col-md-2">
               <label class="form-label small text-muted mb-1">Loại</label>
-              <select name="taskType" class="form-select">
-                <option value="MONITORING">Theo dõi (đo HA, mạch...)</option>
-                <option value="MOBILITY">Vận động (đi dạo...)</option>
-                <option value="MEDICATION">Phát thuốc</option>
-                <option value="MEAL">Ăn uống</option>
-                <option value="HYGIENE">Vệ sinh</option>
-                <option value="REST">Nghỉ ngơi</option>
-                <option value="COGNITIVE">Nhận thức</option>
-                <option value="INJECTION">Tiêm</option>
-                <option value="BLOOD_SAMPLE">Lấy máu</option>
-                <option value="OTHER">Khác</option>
+              <select name="taskType" id="recTaskType" class="form-select">
+                <option value="MONITORING">Đo huyết áp</option>
+                <option value="MOBILITY">Đưa đi dạo</option>
               </select>
             </div>
-            <div class="col-md-3">
+            <div class="col-md-4">
               <label class="form-label small text-muted mb-1">Tên nhiệm vụ</label>
               <input type="text" name="title" class="form-control" maxlength="200" placeholder="Đo huyết áp buổi sáng" required/>
             </div>
-            <div class="col-md-1">
+            <div class="col-md-2">
               <label class="form-label small text-muted mb-1">Giờ</label>
               <input type="time" name="timeOfDay" value="08:00" class="form-control" required/>
-            </div>
-            <div class="col-md-3">
-              <label class="form-label small text-muted mb-1">Người phụ trách</label>
-              <select name="staffId" class="form-select" required>
-                <c:forEach var="s" items="${staff}">
-                  <option value="${s.id}"><c:out value="${s.full_name}"/> (${s.role_name})</option>
-                </c:forEach>
-              </select>
             </div>
             <div class="col-md-5">
               <label class="form-label small text-muted mb-1 d-block">Lặp vào các ngày</label>

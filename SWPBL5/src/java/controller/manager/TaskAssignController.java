@@ -92,8 +92,8 @@ public class TaskAssignController extends HttpServlet {
                 response.sendRedirect(back + "tpl-stopped");
                 return;
             }
-            int staffId = Integer.parseInt(request.getParameter("staffId"));
             if ("create".equals(action)) {
+                int staffId = Integer.parseInt(request.getParameter("staffId"));
                 String title = trim(request.getParameter("title"));
                 if (title.isEmpty() || title.length() > 200) {
                     response.sendRedirect(back + "invalid");
@@ -123,14 +123,16 @@ public class TaskAssignController extends HttpServlet {
                     response.sendRedirect(back + "invalid");
                     return;
                 }
-                // người phụ trách phải là y tá / điều dưỡng
-                boolean okStaff = false;
+                // tự động chọn điều dưỡng (MOBILITY) hoặc y tá (MONITORING)
+                String targetRole = "MOBILITY".equals(type) ? "CAREGIVER" : "NURSE";
+                Integer staffId = null;
                 for (Map<String, Object> s : TaskDAO.careStaff()) {
-                    if (((Number) s.get("id")).intValue() == staffId) {
-                        okStaff = true;
+                    if (targetRole.equals(s.get("role_name"))) {
+                        staffId = ((Number) s.get("id")).intValue();
+                        break;
                     }
                 }
-                if (!okStaff) {
+                if (staffId == null) {
                     response.sendRedirect(back + "invalid");
                     return;
                 }
@@ -138,12 +140,15 @@ public class TaskAssignController extends HttpServlet {
                 for (int d : days) {
                     sb.append(sb.length() == 0 ? "" : ",").append(d);
                 }
-                TaskDAO.createTemplate(Integer.parseInt(request.getParameter("patientId")), type, title,
+                String pid = trim(request.getParameter("patientId"));
+                Integer patientId = pid.isEmpty() ? null : Integer.valueOf(pid); // rỗng = tất cả bệnh nhân
+                TaskDAO.createTemplate(null, type, title,   // null = tất cả bệnh nhân
                         java.sql.Time.valueOf(LocalTime.parse(request.getParameter("timeOfDay"))), sb.toString(),
                         java.sql.Date.valueOf(start), end == null ? null : java.sql.Date.valueOf(end), staffId, creatorId);
                 TaskDAO.generateForDate(LocalDate.now()); // có hiệu lực ngay trong hôm nay nếu phù hợp
                 response.sendRedirect(back + "tpl-created");
             } else {
+                int staffId = Integer.parseInt(request.getParameter("staffId"));
                 int n = TaskDAO.reassign(Integer.parseInt(request.getParameter("taskId")), staffId, creatorId);
                 response.sendRedirect(back + (n > 0 ? "reassigned" : "locked"));
             }

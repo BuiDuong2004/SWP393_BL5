@@ -75,17 +75,18 @@ public class TaskResultController extends HttpServlet {
         note = note == null ? "" : note.trim();
         try {
             int taskId = Integer.parseInt(request.getParameter("taskId"));
-            boolean validStatus = "DONE".equals(status) || "REFUSED".equals(status) || "MISSED".equals(status);
+            boolean validStatus = "DONE".equals(status) || "REFUSED".equals(status)
+                    || "MISSED".equals(status) || "DANGER".equals(status);
             if (!validStatus || (!"DONE".equals(status) && note.isEmpty())) {
                 response.sendRedirect(ctx + "?taskId=" + taskId + "&r=invalid"); // chưa chọn kết quả, hoặc thiếu lý do
                 return;
             }
+            boolean danger = "DANGER".equals(status);
+            String dbStatus = danger ? "DONE" : status;  // nguy hiểm vẫn là đã làm xong việc
             Integer staffId = StaffDAO.staffIdOfUser(user.getUserId());
-            int n = staffId == null ? 0 : TaskDAO.recordResult(taskId, staffId, status,
+            int n = staffId == null ? 0 : TaskDAO.recordResult(taskId, staffId, dbStatus, danger,
                     condition == null || condition.trim().isEmpty() ? null : condition.trim(),
                     note.isEmpty() ? null : note);
-            if (n > 0) SecurityAuditService.event(request, user, "RECORD_CARE_TASK_RESULT", "CARE_TASK", String.valueOf(taskId),
-                    "result=" + status);
             response.sendRedirect(ctx + "?r=" + (n > 0 ? "saved" : "locked"));
         } catch (Exception e) {
             throw new ServletException(e);

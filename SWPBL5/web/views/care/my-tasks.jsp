@@ -91,30 +91,54 @@
                             </tr>
                         </thead>
                         <tbody>
-                            <c:forEach var="t" items="${tasks}">
-                                <tr>
-                                    <td class="fw-semibold text-primary"><fmt:formatDate value="${t.scheduled_at}" pattern="HH:mm"/></td>
-                                    <td><c:out value="${t.patient_name}"/> <small class="text-muted">(<c:out value="${t.patient_code}"/>)</small></td>
-                                    <td><c:out value="${t.title}"/></td>
-                                    <td>
-                                        <c:choose>
-                                            <c:when test="${t.status == 'PENDING'}"><span class="badge bg-warning-subtle text-warning-emphasis">PENDING</span></c:when>
-                                            <c:when test="${t.status == 'IN_PROGRESS'}"><span class="badge bg-info-subtle text-info-emphasis">IN_PROGRESS</span></c:when>
-                                            <c:when test="${t.status == 'DONE'}"><span class="badge bg-success-subtle text-success">DONE</span></c:when>
-                                            <c:when test="${t.status == 'REFUSED' || t.status == 'MISSED'}"><span class="badge bg-danger-subtle text-danger">${t.status}</span></c:when>
-                                            <c:otherwise><span class="badge bg-secondary-subtle text-secondary-emphasis">${t.status}</span></c:otherwise>
-                                        </c:choose>
-                                    </td>
-                                    <td><fmt:formatDate value="${t.completed_at}" pattern="HH:mm"/></td>
-                                    <td><c:out value="${t.result_note}"/></td>
-                                    <td class="text-end">
-                                        <c:if test="${t.status == 'PENDING' || t.status == 'IN_PROGRESS'}">
-                                            <a class="btn btn-sm btn-bm-primary"
-                                               href="${pageContext.request.contextPath}/care/task-result?taskId=${t.id}">Ghi nhận</a>
-                                        </c:if>
-                                    </td>
-                                </tr>
-                            </c:forEach>
+                            <<c:forEach var="t" items="${tasks}">
+                                                             <tr class="${t.is_danger == 1 ? 'table-danger' : ''}">
+                                                                 <td class="fw-semibold text-primary"><fmt:formatDate value="${t.scheduled_at}" pattern="HH:mm"/></td>
+                                                                 <td>
+                                                                     <c:out value="${t.patient_name}"/> <small class="text-muted">(<c:out value="${t.patient_code}"/>)</small>
+                                                                     <c:if test="${not empty t.doctor_note}">
+                                                                         <div class="alert alert-warning py-1 px-2 small mt-1 mb-0">
+                                                                             <i class="bi bi-chat-left-text-fill me-1"></i><strong>Bác sĩ dặn:</strong>
+                                                                             <c:out value="${t.doctor_note}"/>
+                                                                             <span class="text-muted">(<fmt:formatDate value="${t.doctor_note_at}" pattern="dd/MM HH:mm"/>)</span>
+                                                                         </div>
+                                                                     </c:if>
+                                                                 </td>
+                                                                 <td><c:out value="${t.title}"/></td>
+                                                                 <td>
+                                                                     <c:choose>
+                                                                         <c:when test="${t.is_danger == 1}"><span class="badge bg-danger">NGUY HIỂM</span></c:when>
+                                                                         <c:when test="${t.status == 'PENDING'}"><span class="badge bg-warning-subtle text-warning-emphasis">PENDING</span></c:when>
+                                                                         <c:when test="${t.status == 'IN_PROGRESS'}"><span class="badge bg-info-subtle text-info-emphasis">IN_PROGRESS</span></c:when>
+                                                                         <c:when test="${t.status == 'DONE'}"><span class="badge bg-success-subtle text-success">DONE</span></c:when>
+                                                                         <c:when test="${t.status == 'REFUSED' || t.status == 'MISSED'}"><span class="badge bg-danger-subtle text-danger">${t.status}</span></c:when>
+                                                                         <c:otherwise><span class="badge bg-secondary-subtle text-secondary-emphasis">${t.status}</span></c:otherwise>
+                                                                     </c:choose>
+                                                                 </td>
+                                                                 <td><fmt:formatDate value="${t.completed_at}" pattern="HH:mm"/></td>
+                                                                 <td><c:out value="${t.result_note}"/></td>
+                                                                 <td class="text-end">
+                                                                     <c:choose>
+                                                                         <c:when test="${t.status == 'PENDING' || t.status == 'IN_PROGRESS'}">
+                                                                             <a class="btn btn-sm btn-bm-primary"
+                                                                                href="${pageContext.request.contextPath}/care/task-result?taskId=${t.id}">Ghi nhận</a>
+                                                                         </c:when>
+                                                                         <c:when test="${t.status == 'MISSED'}">
+                                                                             <a class="btn btn-sm btn-warning"
+                                                                                href="${pageContext.request.contextPath}/care/task-result?taskId=${t.id}">
+                                                                                 <i class="bi bi-arrow-repeat me-1"></i>Làm lại
+                                                                             </a>
+                                                                         </c:when>
+                                                                                                                     <c:when test="${t.status == 'DONE' && t.is_danger == 1}">
+                                                                                                                         <a class="btn btn-sm btn-danger"
+                                                                                                                            href="${pageContext.request.contextPath}/care/task-result?taskId=${t.id}">
+                                                                                                                             <i class="bi bi-arrow-repeat me-1"></i>Cập nhật tình trạng
+                                                                                                                         </a>
+                                                                                                                     </c:when>
+                                                                     </c:choose>
+                                                                 </td>
+                                                             </tr>
+                                                         </c:forEach>
                             <c:if test="${empty tasks}">
                                 <tr>
                                     <td colspan="7" class="text-center text-muted py-4">Không có nhiệm vụ trong ngày này.</td>

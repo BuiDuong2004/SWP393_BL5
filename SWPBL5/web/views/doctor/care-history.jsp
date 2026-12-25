@@ -14,6 +14,9 @@
     <main class="flex-grow-1 p-4 dscc-main">
         <h4 class="fw-bold text-primary mb-3">LỊCH SỬ CHĂM SÓC THEO BỆNH NHÂN</h4>
 
+        <c:if test="${param.r == 'note-saved'}"><div class="alert alert-success">Đã lưu ghi chú cho y tá, điều dưỡng.</div></c:if>
+        <c:if test="${param.r == 'note-invalid'}"><div class="alert alert-danger">Ghi chú không hợp lệ (tối đa 500 ký tự).</div></c:if>
+
         <div class="card-medical shadow-sm mb-4">
             <form method="get" class="p-3 row g-2 align-items-end">
                 <div class="col-md-4">
@@ -53,10 +56,62 @@
                 <div class="text-muted">Chọn một bệnh nhân để xem lịch sử chăm sóc.</div>
             </c:when>
             <c:otherwise>
+                <c:if test="${not empty patient}">
+                    <div class="card-medical shadow-sm mb-3">
+                        <div class="card-medical-header"><i class="bi bi-person-lines-fill me-2"></i>THÔNG TIN BỆNH NHÂN</div>
+                        <table class="table table-sm align-middle mb-0">
+                            <tr>
+                                <th class="ps-3 text-muted" style="width:240px">Bệnh nhân</th>
+                                <td>
+                                    <c:out value="${patient.full_name}"/>
+                                    <span class="badge bg-light text-secondary border"><c:out value="${patient.patient_code}"/></span>
+                                </td>
+                            </tr>
+                            <tr>
+                                <th class="ps-3 text-muted">Cảnh báo nguy hiểm</th>
+                                <td>
+                                    <span class="badge ${danger > 0 ? 'bg-danger' : 'bg-secondary-subtle text-secondary'}">
+                                        ${danger} trong khoảng ngày đã chọn
+                                    </span>
+                                </td>
+                            </tr>
+                            <tr>
+                                <th class="ps-3 text-muted">Ghi chú gửi y tá</th>
+                                <td>
+                                    <c:choose>
+                                        <c:when test="${canNote}">
+                                            <form method="post" action="${pageContext.request.contextPath}/doctor/care-history">
+                                                <input type="hidden" name="patientId" value="${patient.id}"/>
+                                                <input type="hidden" name="from" value="${from}"/>
+                                                <input type="hidden" name="to" value="${to}"/>
+                                                <textarea name="doctorNote" rows="2" maxlength="500" class="form-control mb-2"
+                                                          placeholder="Dặn y tá, điều dưỡng về bệnh nhân này..."><c:out value="${patient.doctor_note}"/></textarea>
+                                                <div class="d-flex align-items-center gap-3">
+                                                    <button class="btn btn-sm btn-bm-primary" type="submit">Lưu ghi chú</button>
+                                                    <c:if test="${not empty patient.doctor_note_at}">
+                                                        <small class="text-muted">Cập nhật <fmt:formatDate value="${patient.doctor_note_at}" pattern="dd/MM/yyyy HH:mm"/></small>
+                                                    </c:if>
+                                                </div>
+                                            </form>
+                                        </c:when>
+                                        <c:otherwise>
+                                            <c:choose>
+                                                <c:when test="${not empty patient.doctor_note}"><c:out value="${patient.doctor_note}"/></c:when>
+                                                <c:otherwise><span class="text-muted">Chưa có ghi chú.</span></c:otherwise>
+                                            </c:choose>
+                                        </c:otherwise>
+                                    </c:choose>
+                                </td>
+                            </tr>
+                        </table>
+                    </div>
+                </c:if>
+
                 <div class="mb-3">
                     <span class="badge bg-secondary">Tổng: ${total}</span>
                     <span class="badge bg-success">Hoàn thành: ${done}</span>
-                    <span class="badge bg-danger">Bỏ lỡ / từ chối: ${problem}</span>
+                    <span class="badge bg-danger-subtle text-danger">Bỏ lỡ / từ chối: ${problem}</span>
+                    <span class="badge bg-danger">Nguy hiểm: ${danger}</span>
                 </div>
                 <div class="card-medical shadow-sm">
                     <div class="table-responsive">
@@ -67,10 +122,13 @@
                             </thead>
                             <tbody>
                                 <c:forEach var="t" items="${tasks}">
-                                    <tr>
+                                    <tr class="${t.is_danger == 1 ? 'table-danger' : ''}">
                                         <td><fmt:formatDate value="${t.scheduled_at}" pattern="dd/MM/yyyy HH:mm"/></td>
                                         <td><c:out value="${t.title}"/></td>
-                                        <td>${t.status}</td>
+                                        <td>
+                                            ${t.status}
+                                            <c:if test="${t.is_danger == 1}"><span class="badge bg-danger ms-1">NGUY HIỂM</span></c:if>
+                                        </td>
                                         <td><c:out value="${t.staff_name}"/></td>
                                         <td><c:out value="${t.performer_name}"/></td>
                                         <td><fmt:formatDate value="${t.completed_at}" pattern="dd/MM HH:mm"/></td>
