@@ -1,0 +1,17 @@
+<%@ page pageEncoding="UTF-8" %>
+<c:set var="plannedCount" value="${0}"/><c:set var="ongoingCount" value="${0}"/><c:set var="doneCount" value="${0}"/><c:set var="enrolledCount" value="${0}"/>
+<c:forEach var="stat" items="${metricActivities}">
+<c:if test="${stat.status eq 'PLANNED'}"><c:set var="plannedCount" value="${plannedCount+1}"/>
+</c:if>
+<c:if test="${stat.status eq 'ONGOING'}"><c:set var="ongoingCount" value="${ongoingCount+1}"/>
+</c:if>
+<c:if test="${stat.status eq 'DONE'}"><c:set var="doneCount" value="${doneCount+1}"/>
+</c:if>
+<c:set var="enrolledCount" value="${enrolledCount+stat.participant_count}"/>
+</c:forEach>
+<div class="am-metrics">
+ <article class="am-metric"><span class="am-metric-icon green"><i class="bi bi-activity"></i></span><small>Tổng hoạt động</small><strong>${fn:length(metricActivities)}</strong><span class="am-muted">Trong kế hoạch tháng</span></article>
+ <article class="am-metric"><span class="am-metric-icon amber"><i class="bi bi-calendar-event"></i></span><small>Sắp diễn ra</small><strong>${plannedCount}</strong><span class="am-muted">${ongoingCount} đang thực hiện</span></article>
+ <article class="am-metric"><span class="am-metric-icon green"><i class="bi bi-check2-circle"></i></span><small>Hoàn thành</small><strong>${doneCount}</strong><span class="am-muted">Buổi đã kết thúc</span></article>
+ <article class="am-metric"><span class="am-metric-icon violet"><i class="bi bi-people"></i></span><small>Lượt đăng ký</small><strong>${enrolledCount}</strong><span class="am-muted">Tổng lượt, không phải số người duy nhất</span></article>
+</div>
