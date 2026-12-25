@@ -1,4 +1,4 @@
-// Script xử lý tương tác client cho toàn bộ workspace Quản lý phòng & giường (/manager/facility)
+// Tương tác phòng và giường dùng chung cho Admin và Manager.
 document.addEventListener('DOMContentLoaded', function () {
     const workspace = document.querySelector('.facility-workspace');
     if (!workspace) return;
@@ -45,13 +45,14 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     // 4. Đổ dữ liệu từ thuộc tính data-* của nút vừa bấm vào đúng modal khi chuẩn bị mở
-    document.querySelectorAll('.facility-workspace .modal').forEach(modal => {
+    document.querySelectorAll('.facility-modal-form').forEach(form => {
+        const modal = form.closest('.modal');
         modal.addEventListener('show.bs.modal', event => {
             // Bỏ qua khi modal được mở lại bằng code sau lỗi POST để giữ nguyên dữ liệu người dùng vừa nhập.
             if (!event.relatedTarget) return;
             const data = event.relatedTarget.dataset;
-            const form = modal.querySelector('form');
             form.reset();
+            form.querySelectorAll('input, textarea').forEach(input => input.setCustomValidity(''));
             const error = modal.querySelector('[data-modal-error]');
             if (error) error.hidden = true;
             if (modal.id === 'roomModal') {
@@ -88,6 +89,12 @@ document.addEventListener('DOMContentLoaded', function () {
         // Tự động focus vào ô nhập đầu tiên khi modal hiển thị xong
         modal.addEventListener('shown.bs.modal', () => {
             modal.querySelector('input:not([type="hidden"]):not([disabled]), select:not([disabled]), textarea')?.focus();
+        });
+        form.addEventListener('submit', event => {
+            // Kiểm tra dữ liệu chung có thể đã hủy gửi form ở pha capture.
+            if (event.defaultPrevented) return;
+            const button = form.querySelector('[type="submit"]');
+            if (button) { button.disabled = true; button.textContent = 'Đang lưu…'; }
         });
     });
 
@@ -129,12 +136,4 @@ document.addEventListener('DOMContentLoaded', function () {
         reopen.querySelector('[data-modal-error]').hidden = false;
         bootstrap.Modal.getOrCreateInstance(reopen).show();
     }
-
-    // 7. Chống bấm gửi form nhiều lần liên tiếp (double-submit)
-    document.querySelectorAll('.facility-modal-form').forEach(form => {
-        form.addEventListener('submit', () => {
-            const button = form.querySelector('[type="submit"]');
-            if (button) { button.disabled = true; button.textContent = 'Đang lưu…'; }
-        });
-    });
 });

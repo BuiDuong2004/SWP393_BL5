@@ -21,7 +21,8 @@ public class FacilityIntegrationTest {
             if (!schema.matches("swpbl5_facility_test_[a-f0-9]{32}") || schema.equals(source)) throw new AssertionError("Unsafe test schema");
             dao.update(admin, "CREATE DATABASE `" + schema + "` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
             try {
-                for (String table : new String[]{"roles", "users", "staff", "patient", "room", "bed", "patient_assignment"}) {
+                for (String table : new String[]{"roles", "users", "staff", "patient", "room", "bed", "patient_assignment",
+                        "family_request", "bed_reservation"}) {
                     String ddl;
                     admin.setCatalog(source);
                     try (Statement s = admin.createStatement(); ResultSet rs = s.executeQuery("SHOW CREATE TABLE `" + table + "`")) {

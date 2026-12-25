@@ -35,11 +35,13 @@
                 <c:when test="${facilityView == 'history'}"><%@ include file="facility-history.jspf" %></c:when>
                 <c:otherwise><%@ include file="facility-rooms.jspf" %></c:otherwise>
             </c:choose>
-            <%-- Nhúng các popup modal (Thêm/Sửa phòng, Thêm/Sửa giường, Bố trí, Chuyển, Giải phóng) --%>
-            <%@ include file="facility-modals.jspf" %>
         </c:if>
     </main>
 </div>
+<%-- Đặt popup trực tiếp trong body, cùng cấp với lớp nền mờ do Bootstrap tạo. --%>
+<c:if test="${facilityLoaded}">
+    <%@ include file="facility-modals.jspf" %>
+</c:if>
 <%-- Nạp JS xử lý tương tác client (tìm kiếm phòng, lọc giường theo phòng, mở lại modal lỗi) và footer chung --%>
-<script src="${pageContext.request.contextPath}/assets/js/facility.js" defer></script>
+<script src="${pageContext.request.contextPath}/assets/js/facility.js?v=2" defer></script>
 <jsp:include page="/views/common/footer.jsp" />
