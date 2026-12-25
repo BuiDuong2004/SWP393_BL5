@@ -1,7 +1,6 @@
 package common;
 
 import service.ActivityManagementService;
-
 import jakarta.servlet.http.Part;
 import javax.imageio.ImageIO;
 import javax.imageio.ImageReader;
@@ -11,19 +10,62 @@ import java.awt.image.BufferedImage;
 import java.io.*;
 import java.util.Iterator;
 
-/** Small private uploads, normalized JPEG (strips EXIF) and download-only PDFs. */
+/**
+* Small private uploads, normalized JPEG (strips EXIF) and download-only PDFs.
+*/
 public final class ActivityAttachmentUtil {
-    private static final int MAX=5*1024*1024;
-    private ActivityAttachmentUtil(){}
-    public static byte[] bytes(Part p)throws IOException{
-        ActivityManagementService.require(p!=null&&p.getSize()>0&&p.getSize()<=MAX,"Tệp phải nhỏ hơn hoặc bằng 5 MB.");
-        try(InputStream in=p.getInputStream()){byte[] b=in.readNBytes(MAX+1);ActivityManagementService.require(b.length<=MAX,"Tệp quá lớn.");return b;}
+    private static final int MAX = 5 * 1024 * 1024;
+
+    private ActivityAttachmentUtil() {
     }
-    public static byte[] jpeg(byte[] data)throws IOException{
-        try(ImageInputStream in=ImageIO.createImageInputStream(new ByteArrayInputStream(data))){
-            ActivityManagementService.require(in!=null,"Ảnh không hợp lệ.");Iterator<ImageReader> readers=ImageIO.getImageReaders(in);ActivityManagementService.require(readers.hasNext(),"Chỉ hỗ trợ JPEG/PNG.");ImageReader reader=readers.next();
-            try{reader.setInput(in,true,true);String format=reader.getFormatName();ActivityManagementService.require(format.equalsIgnoreCase("JPEG")||format.equalsIgnoreCase("PNG"),"Chỉ hỗ trợ JPEG/PNG.");int w=reader.getWidth(0),h=reader.getHeight(0);ActivityManagementService.require(w>0&&h>0&&w<=5000&&h<=5000&&(long)w*h<=12_000_000,"Kích thước ảnh quá lớn.");BufferedImage img=reader.read(0);double scale=Math.min(1.0,1600.0/Math.max(w,h));BufferedImage rgb=new BufferedImage(Math.max(1,(int)(w*scale)),Math.max(1,(int)(h*scale)),BufferedImage.TYPE_INT_RGB);Graphics2D g=rgb.createGraphics();try{g.setColor(Color.WHITE);g.fillRect(0,0,rgb.getWidth(),rgb.getHeight());g.setRenderingHint(RenderingHints.KEY_INTERPOLATION,RenderingHints.VALUE_INTERPOLATION_BILINEAR);g.drawImage(img,0,0,rgb.getWidth(),rgb.getHeight(),null);}finally{g.dispose();img.flush();}ByteArrayOutputStream out=new ByteArrayOutputStream();ImageIO.write(rgb,"jpg",out);rgb.flush();ActivityManagementService.require(out.size()>0&&out.size()<=MAX,"Ảnh sau xử lý quá lớn.");return out.toByteArray();}finally{reader.dispose();}
+
+    public static byte[] bytes(Part p) throws IOException {
+        ActivityManagementService.require(p != null && p.getSize() > 0 && p.getSize() <= MAX, "Tệp phải nhỏ hơn hoặc bằng 5 MB.");
+        try (InputStream in = p.getInputStream()) {
+            byte[] b = in.readNBytes(MAX + 1);
+            ActivityManagementService.require(b.length <= MAX, "Tệp quá lớn.");
+            return b;
         }
     }
-    public static boolean pdf(byte[] b){return b.length>=5&&b[0]=='%'&&b[1]=='P'&&b[2]=='D'&&b[3]=='F'&&b[4]=='-';}
+
+    public static byte[] jpeg(byte[] data) throws IOException {
+        try (ImageInputStream in = ImageIO.createImageInputStream(new ByteArrayInputStream(data))) {
+            ActivityManagementService.require(in != null, "Ảnh không hợp lệ.");
+            Iterator<ImageReader> readers = ImageIO.getImageReaders(in);
+            ActivityManagementService.require(readers.hasNext(), "Chỉ hỗ trợ JPEG/PNG.");
+            ImageReader reader = readers.next();
+            try {
+                reader.setInput(in, true, true);
+                String format = reader.getFormatName();
+                ActivityManagementService.require(format.equalsIgnoreCase("JPEG") || format.equalsIgnoreCase("PNG"), "Chỉ hỗ trợ JPEG/PNG.");
+                int w = reader.getWidth(0);
+                int h = reader.getHeight(0);
+                ActivityManagementService.require(w > 0 && h > 0 && w <= 5000 && h <= 5000 && (long)w * h <= 12000000, "Kích thước ảnh quá lớn.");
+                BufferedImage img = reader.read(0);
+                double scale = Math.min(1.0, 1600.0 / Math.max(w, h));
+                BufferedImage rgb = new BufferedImage(Math.max(1, (int)(w * scale)), Math.max(1, (int)(h * scale)), BufferedImage.TYPE_INT_RGB);
+                Graphics2D g = rgb.createGraphics();
+                try {
+                    g.setColor(Color.WHITE);
+                    g.fillRect(0, 0, rgb.getWidth(), rgb.getHeight());
+                    g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+                    g.drawImage(img, 0, 0, rgb.getWidth(), rgb.getHeight(), null);
+                } finally {
+                    g.dispose();
+                    img.flush();
+                }
+                ByteArrayOutputStream out = new ByteArrayOutputStream();
+                ImageIO.write(rgb, "jpg", out);
+                rgb.flush();
+                ActivityManagementService.require(out.size() > 0 && out.size() <= MAX, "Ảnh sau xử lý quá lớn.");
+                return out.toByteArray();
+            } finally {
+                reader.dispose();
+            }
+        }
+    }
+
+    public static boolean pdf(byte[] b) {
+        return b.length >= 5 && b[0] == '%' && b[1] == 'P' && b[2] == 'D' && b[3] == 'F' && b[4] == '-';
+    }
 }
