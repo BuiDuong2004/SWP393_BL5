@@ -1,4 +1,4 @@
-package controller;
+package controller.activity;
 
 import service.ActivityManagementService;
 import common.ActivityAttachmentUtil;
